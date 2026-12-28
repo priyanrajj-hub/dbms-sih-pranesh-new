@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, FileArchive, GitBranch, Loader2, Upload } from 'lucide-react';
-import { ApiError, fetchHealth, streamScanEvents, submitScan } from '../api';
+import { AUTH_CHANGE_EVENT, ApiError, fetchHealth, openApiKeyModal, streamScanEvents, submitScan } from '../api';
 
 interface StageEvent {
   stage: string;
@@ -19,10 +19,20 @@ export function NewScanPage() {
   const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState(false);
   const [events, setEvents] = useState<StageEvent[]>([]);
   const [serverless, setServerless] = useState(false);
   const [gitAvailable, setGitAvailable] = useState(true);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const onAuth = () => {
+      setAuthError(false);
+      setError((prev) => (prev?.startsWith('Unauthorized (401)') ? null : prev));
+    };
+    window.addEventListener(AUTH_CHANGE_EVENT, onAuth);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, onAuth);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,6 +65,7 @@ export function NewScanPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setAuthError(false);
     setEvents([]);
     if (mode === 'zip' && !file) {
       setError('Select or drop a .zip archive of your repository.');
@@ -114,7 +125,8 @@ export function NewScanPage() {
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setError('Unauthorized (401). Click "API key" in the top bar and enter SBOMFORGE_API_KEY.');
+        setAuthError(true);
+        setError('Unauthorized (401). Enter SBOMFORGE_API_KEY to run scans.');
       } else if (err instanceof Error && err.name !== 'AbortError') {
         setError(err.message);
       }
@@ -278,15 +290,26 @@ export function NewScanPage() {
               {error && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-[4px] border px-3.5 py-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border px-3.5 py-2.5 text-xs"
                   style={{
                     borderColor: 'var(--danger-border)',
                     backgroundColor: 'var(--danger-soft)',
                     color: 'var(--danger)',
                   }}
                 >
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{error}</span>
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{error}</span>
+                  </div>
+                  {authError && (
+                    <button
+                      type="button"
+                      onClick={openApiKeyModal}
+                      className="btn-primary rounded-[4px] px-2.5 py-1 text-[11px] font-medium"
+                    >
+                      Enter API key
+                    </button>
+                  )}
                 </div>
               )}
 

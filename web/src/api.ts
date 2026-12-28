@@ -188,6 +188,9 @@ export interface HealthResponse {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';
 const KEY_STORAGE = 'sbomforge_api_key';
 
+export const AUTH_CHANGE_EVENT = 'sbomforge:auth-change';
+export const OPEN_KEY_MODAL_EVENT = 'sbomforge:open-key-modal';
+
 export function getApiKey(): string {
   return sessionStorage.getItem(KEY_STORAGE) || '';
 }
@@ -198,6 +201,11 @@ export function setApiKey(key: string): void {
   } else {
     sessionStorage.removeItem(KEY_STORAGE);
   }
+  window.dispatchEvent(new CustomEvent(AUTH_CHANGE_EVENT));
+}
+
+export function openApiKeyModal(): void {
+  window.dispatchEvent(new CustomEvent(OPEN_KEY_MODAL_EVENT));
 }
 
 export class ApiError extends Error {

@@ -13,13 +13,16 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AUTH_CHANGE_EVENT,
   ApiError,
   downloadSbom,
+  getApiKey,
   getScan,
   type ComponentItem,
   type ScanResult,
   type VulnerabilityFinding,
 } from '../api';
+import { AuthPrompt } from '../components/AuthPrompt';
 import { CopyButton } from '../components/CopyButton';
 import { DependencyGraph } from '../components/DependencyGraph';
 
@@ -69,6 +72,8 @@ export function ResultsPage() {
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [authState, setAuthState] = useState<'ok' | 'missing' | 'invalid'>('ok');
+  const [authTick, setAuthTick] = useState(0);
   const [dlError, setDlError] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement | null>(null);
@@ -83,8 +88,22 @@ export function ResultsPage() {
   const [vulnSeverityFilter, setVulnSeverityFilter] = useState('all');
 
   useEffect(() => {
+    const onAuth = () => setAuthTick((n) => n + 1);
+    window.addEventListener(AUTH_CHANGE_EVENT, onAuth);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, onAuth);
+  }, []);
+
+  useEffect(() => {
     if (!id) return;
     let cancelled = false;
+    if (!getApiKey()) {
+      setLoading(false);
+      setError(null);
+      setScan(null);
+      setAuthState('missing');
+      return;
+    }
+    setAuthState('ok');
     setLoading(true);
     setError(null);
     getScan(id)
@@ -94,7 +113,7 @@ export function ResultsPage() {
       .catch((err) => {
         if (!cancelled) {
           if (err instanceof ApiError && err.status === 401) {
-            setError('Unauthorized (401). Enter SBOMFORGE_API_KEY via "API key" in the top bar.');
+            setAuthState('invalid');
           } else {
             setError(err instanceof Error ? err.message : 'Failed to load scan');
           }
@@ -106,7 +125,7 @@ export function ResultsPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, authTick]);
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -184,6 +203,17 @@ export function ResultsPage() {
     return (
       <div className="flex items-center gap-2 py-20 text-xs font-mono text-[var(--ink-muted)]">
         <Loader2 className="h-4 w-4 animate-spin" /> Loading scan results...
+      </div>
+    );
+  }
+
+  if (authState !== 'ok') {
+    return (
+      <div className="space-y-4">
+        <Link to="/history" className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]">
+          <ArrowLeft className="h-3 w-3" aria-hidden="true" /> History
+        </Link>
+        <AuthPrompt invalid={authState === 'invalid'} context="scan results" />
       </div>
     );
   }

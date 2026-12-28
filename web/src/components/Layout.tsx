@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { KeyRound, Moon, Sun, X } from 'lucide-react';
-import { fetchHealth, getApiKey, setApiKey, type HealthResponse } from '../api';
+import { fetchHealth, getApiKey, OPEN_KEY_MODAL_EVENT, setApiKey, type HealthResponse } from '../api';
 
 interface LayoutProps {
   children: ReactNode;
@@ -43,6 +43,15 @@ export function Layout({ children }: LayoutProps) {
     document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem('sbomforge_theme', dark ? 'dark' : 'light');
   }, [dark]);
+
+  useEffect(() => {
+    const onOpen = () => {
+      setKeyInput(getApiKey());
+      setKeyOpen(true);
+    };
+    window.addEventListener(OPEN_KEY_MODAL_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_KEY_MODAL_EVENT, onOpen);
+  }, []);
 
   useEffect(() => {
     if (!keyOpen) return;

@@ -2,18 +2,23 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeftRight, Loader2, Plus } from 'lucide-react';
 import {
+  AUTH_CHANGE_EVENT,
   ApiError,
   diffSbomFiles,
   diffScansById,
+  getApiKey,
   listScans,
   type DiffResult,
   type ScanSummary,
 } from '../api';
+import { AuthPrompt } from '../components/AuthPrompt';
 
 export function HistoryPage() {
   const [scans, setScans] = useState<ScanSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [authState, setAuthState] = useState<'ok' | 'missing' | 'invalid'>('ok');
+  const [authTick, setAuthTick] = useState(0);
 
   const [oldId, setOldId] = useState('');
   const [newId, setNewId] = useState('');
@@ -25,7 +30,22 @@ export function HistoryPage() {
   const [diffing, setDiffing] = useState(false);
 
   useEffect(() => {
+    const onAuth = () => setAuthTick((n) => n + 1);
+    window.addEventListener(AUTH_CHANGE_EVENT, onAuth);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, onAuth);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
+    if (!getApiKey()) {
+      setLoading(false);
+      setError(null);
+      setScans([]);
+      setAuthState('missing');
+      return;
+    }
+    setAuthState('ok');
+    setError(null);
     setLoading(true);
     listScans(100)
       .then((list) => {
@@ -41,7 +61,7 @@ export function HistoryPage() {
       .catch((err) => {
         if (!cancelled) {
           if (err instanceof ApiError && err.status === 401) {
-            setError('Unauthorized (401). Set SBOMFORGE_API_KEY via "API key" in the top bar.');
+            setAuthState('invalid');
           } else {
             setError(err instanceof Error ? err.message : 'Failed to load scans');
           }
@@ -53,7 +73,7 @@ export function HistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authTick]);
 
   const runDiff = async () => {
     setDiffErr(null);
@@ -94,6 +114,8 @@ export function HistoryPage() {
         <div className="flex items-center gap-2 py-12 font-mono text-xs text-[var(--ink-muted)]">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading history...
         </div>
+      ) : authState !== 'ok' ? (
+        <AuthPrompt invalid={authState === 'invalid'} context="scan history" />
       ) : error ? (
         <div
           role="alert"
