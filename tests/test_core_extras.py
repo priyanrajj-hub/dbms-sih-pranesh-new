@@ -1,7 +1,10 @@
 """Additional unit tests covering git provenance, cross-format diffs, composer.json, conan v1, JAR MANIFEST.MF, and storage."""
 
+import shutil
 import zipfile
 from pathlib import Path
+
+import pytest
 
 from sbomforge_core.deep import run_deep_resolution
 from sbomforge_core.detect import read_git_info
@@ -108,7 +111,8 @@ def test_xml_and_tagvalue_diff_and_storage_crud(tmp_path: Path) -> None:
         storage.close()
 
 
-def test_deep_resolution_without_go_mod(tmp_path: Path) -> None:
+def test_deep_resolution_without_go_mod(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
     (tmp_path / "Cargo.toml").write_text('[package]\nname = "x"\nversion = "0.1.0"\n', encoding="utf-8")
     extra, issues, _ms = run_deep_resolution(tmp_path, timeout_sec=10)
     assert extra == []
