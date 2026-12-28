@@ -1,0 +1,55 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# Node / Web
+node_modules/
+web/dist/
+web/.vite/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Local databases & temp scan artifacts
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/
+tmp/
+temp_scans/
+
+# Benchmark scratch (keep committed docs/BENCHMARK.md)
+tests/benchmark/.work/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*.log

@@ -1,0 +1,41 @@
+# SBOMForge project configuration (self-configuration for SBOMForge)
+organization: "SBOMForge Project"
+supplier: "SBOMForge Project"
+author: "SBOMForge"
+
+# Packages/modules matching these prefixes or workspace paths are classified as
+# first-party and are NEVER sent to OSV.dev or any external API.
+internal_namespaces:
+  - "sbomforge"
+  - "sbomforge-"
+  - "sbomforge_"
+  - "@sbomforge/"
+  - "sbomforge.local"
+
+internal_registries:
+  - "registry.sbomforge.local"
+  - "pypi.sbomforge.local"
+
+# Paths excluded from source import and vendored scanning
+exclude_paths:
+  - ".git"
+  - "node_modules"
+  - ".venv"
+  - "venv"
+  - "__pycache__"
+  - "dist"
+  - "build"
+  - "tests/fixtures"
+  - "docs/self-sbom"
+
+policy:
+  # Severity threshold that triggers exit code 4 when --fail-on is not overridden
+  fail_on_severity: null
+  # SPDX license allow/deny lists (empty allow = allow anything not denied)
+  license_allow: []
+  license_deny:
+    - "GPL-3.0-only"
+    - "GPL-3.0-or-later"
+    - "AGPL-3.0-only"
+    - "AGPL-3.0-or-later"
+    - "SSPL-1.0"
