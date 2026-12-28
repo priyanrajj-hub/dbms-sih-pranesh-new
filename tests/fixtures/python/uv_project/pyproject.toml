@@ -1,0 +1,13 @@
+[project]
+name = "demo-py-app"
+version = "0.1.0"
+license = "MIT"
+dependencies = [
+    "httpx>=0.28,<1",
+    "internal-auth==1.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]

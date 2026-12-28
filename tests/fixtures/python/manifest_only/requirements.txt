@@ -1,0 +1,5 @@
+# Main runtime dependencies
+-r requirements-base.txt
+requests>=2.31.0
+flask==2.3.2 \
+    --hash=sha256:7d3b95254656099c62f4b86a93877b470c7e65d90c3e7e061013426f3e45c92b

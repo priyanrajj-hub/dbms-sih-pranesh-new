@@ -1,0 +1,50 @@
+[project]
+name = "sbomforge-workspace"
+version = "0.1.0"
+description = "SBOMForge monorepo workspace for custom and polyglot SBOM generation."
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv.workspace]
+members = ["core", "cli", "api"]
+
+[tool.uv.sources]
+sbomforge-core = { workspace = true }
+sbomforge-cli = { workspace = true }
+sbomforge-api = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<10",
+    "pytest-cov>=6.0,<8",
+    "ruff>=0.9,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: end-to-end integration tests",
+    "security: API and archive hardening security tests",
+    "network: tests that hit live public APIs (skipped offline)",
+]
+
+[tool.coverage.run]
+source = ["core/src/sbomforge_core"]
+branch = false
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["core/src", "cli/src", "api/src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S108"]

@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sbomforge-api"
+version = "0.1.0"
+description = "Hardened FastAPI REST service for SBOMForge."
+requires-python = ">=3.12"
+dependencies = [
+    "sbomforge-core",
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.34,<1",
+    "python-multipart>=0.0.20,<1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sbomforge_api"]

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sbomforge-core"
+version = "0.1.0"
+description = "Core scanning, parsing, resolution, validation, emission, and policy engine for SBOMForge."
+requires-python = ">=3.12"
+dependencies = [
+    "cyclonedx-python-lib[validation]>=11.14,<12",
+    "spdx-tools>=0.8.5,<0.9",
+    "packageurl-python>=0.17.6,<0.18",
+    "pydantic>=2.10,<3",
+    "pyyaml>=6.0.2,<7",
+    "packaging>=24.2,<27",
+    "httpx>=0.28,<1",
+    "sqlalchemy>=2.0.36,<3",
+    "defusedxml>=0.7.1,<0.8",
+    "cryptography>=44.0,<47",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sbomforge_core"]

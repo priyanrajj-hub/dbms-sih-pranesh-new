@@ -1,0 +1,171 @@
+"""Top-level scanning orchestrator — single entry point for CLI and API."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from sbomforge_core import __version__
+from sbomforge_core.config import SbomForgeConfig, load_config
+from sbomforge_core.detect import read_git_info, walk_project_files
+from sbomforge_core.models import (
+    Component,
+    Confidence,
+    Evidence,
+    Origin,
+    ScanMetadata,
+    ScanResult,
+    Scope,
+)
+from sbomforge_core.parsers import get_parsers
+from sbomforge_core.parsers.base import ParseContext, ParseResult, make_purl
+from sbomforge_core.resolve import merge_parse_results
+from sbomforge_core.validate import evaluate_ntia_minimum_elements
+
+ProgressCallback = Callable[[str, str], None]
+
+
+def scan_project(
+    path: str | Path,
+    *,
+    config_path: Path | None = None,
+    config_override: SbomForgeConfig | None = None,
+    deep: bool = False,
+    progress: ProgressCallback | None = None,
+) -> ScanResult:
+    """
+    Scan a project directory and return a canonical ScanResult.
+
+    Default mode never executes any code from the scanned repository.
+    """
+    t0 = time.perf_counter()
+    root = Path(path).resolve(strict=True)
+    if not root.is_dir():
+        raise NotADirectoryError(f"Scan target is not a directory: {root}")
+
+    def _emit(stage: str, msg: str) -> None:
+        if progress:
+            progress(stage, msg)
+
+    _emit("config", "Loading configuration and discovering files")
+    config = config_override or load_config(root, config_path)
+    files = walk_project_files(root, config.exclude_paths)
+    file_set = set(files)
+    git_info = read_git_info(root)
+
+    _emit("parse", f"Parsing manifests and lockfiles ({len(files)} files discovered)")
+    parsers = get_parsers()
+    parse_results: list[tuple[Path, ParseResult]] = []
+    files_scanned: list[str] = []
+    ecosystems: set[str] = set()
+    root_name = root.name
+    root_version: str | None = None
+    root_license: str | None = None
+
+    for fpath in files:
+        for plugin in parsers:
+            if plugin.match(fpath):
+                try:
+                    res = plugin.parse(
+                        ParseContext(
+                            project_root=root,
+                            file_path=fpath,
+                            config=config,
+                            all_files=file_set,
+                        )
+                    )
+                except Exception as exc:
+                    from sbomforge_core.models import CompletenessIssue
+
+                    rel = fpath.relative_to(root).as_posix()
+                    res = ParseResult(
+                        ecosystem=plugin.ecosystem,
+                        is_lockfile=plugin.is_lockfile,
+                        issues=[
+                            CompletenessIssue(
+                                file=rel,
+                                ecosystem=plugin.ecosystem,
+                                reason=f"Parser '{plugin.name}' failed: {exc}",
+                                severity="error",
+                            )
+                        ],
+                    )
+                rel_path = fpath.relative_to(root)
+                parse_results.append((rel_path, res))
+                files_scanned.append(rel_path.as_posix())
+                if res.components or res.issues:
+                    ecosystems.add(res.ecosystem)
+                # Prefer root-level manifest/lockfile name & version
+                if len(rel_path.parts) == 1:
+                    if res.root_name and (root_name == root.name or not res.is_lockfile):
+                        root_name = res.root_name
+                    if res.root_version and not root_version:
+                        root_version = res.root_version
+                    if res.root_license and not root_license:
+                        root_license = res.root_license
+                break  # highest-priority matching parser handles each file
+
+    root_props: dict[str, str] = {}
+    if git_info.commit:
+        root_props["git_commit"] = git_info.commit
+    if git_info.remote_url:
+        root_props["git_remote"] = git_info.remote_url
+
+    root_component = Component(
+        key=f"root:{root_name}@{root_version or 'local'}",
+        name=root_name,
+        version=root_version,
+        ecosystem="generic",
+        purl=make_purl("generic", root_name, root_version),
+        origin=Origin.FIRST_PARTY,
+        scope=Scope.RUNTIME,
+        is_direct=True,
+        licenses=[root_license] if root_license else [],
+        supplier=config.supplier if config.supplier != "NOASSERTION" else None,
+        evidence=[Evidence(file=".", method="git_module" if git_info.commit else "manifest", detail="Project root")],
+        confidence=Confidence.HIGH,
+        incomplete=False,
+        properties=root_props,
+    )
+
+    _emit("resolve", "Merging dependency graph and enforcing first-party isolation")
+    components, edges, issues, lockfiles_used, manifests_only = merge_parse_results(
+        parse_results,
+        root_component,
+        config,
+    )
+
+    duration_ms = (time.perf_counter() - t0) * 1000.0
+    incomplete = bool(manifests_only) or any(c.incomplete for c in components) or any(
+        i.severity == "error" for i in issues
+    )
+
+    metadata = ScanMetadata(
+        tool_name="SBOMForge",
+        tool_version=__version__,
+        author=config.author,
+        supplier=config.supplier,
+        organization=config.organization,
+        root_name=root_name,
+        root_version=root_version,
+        root_path=str(root),
+        ecosystems_detected=sorted(ecosystems),
+        files_scanned=sorted(set(files_scanned)),
+        lockfiles_used=lockfiles_used,
+        manifests_only=manifests_only,
+        git=git_info,
+        deep_mode=deep,
+        incomplete=incomplete,
+        completeness_issues=issues,
+        duration_ms=round(duration_ms, 2),
+    )
+
+    scan = ScanResult(
+        metadata=metadata,
+        root_component=root_component,
+        components=components,
+        edges=edges,
+    )
+    scan.ntia = evaluate_ntia_minimum_elements(scan)
+    return scan

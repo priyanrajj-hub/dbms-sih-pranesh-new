@@ -1,0 +1,9 @@
+organization: "Acme Internal"
+supplier: "Acme Internal"
+author: "Acme SecEng"
+internal_namespaces:
+  - "internal-"
+  - "@acme/"
+internal_registries:
+  - "pypi.acme.internal"
+  - "npm.acme.internal"

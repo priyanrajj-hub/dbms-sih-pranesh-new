@@ -1,0 +1,58 @@
+version = 1
+requires-python = ">=3.12"
+
+[[package]]
+name = "demo-py-app"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "httpx" },
+    { name = "internal-auth" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
+[[package]]
+name = "httpx"
+version = "0.28.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "idna" },
+]
+sdist = { url = "https://files.pythonhosted.org/httpx-0.28.1.tar.gz", hash = "sha256:75e98c5f16b0f35b567856f597f06ff2270a374470a5c2392242528e3e3e42fc", size = 141406 }
+wheels = [
+    { url = "https://files.pythonhosted.org/httpx-0.28.1-py3-none-any.whl", hash = "sha256:d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad", size = 73517 },
+]
+
+[[package]]
+name = "certifi"
+version = "2024.12.14"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/certifi-2024.12.14-py3-none-any.whl", hash = "sha256:127507d6be0b2a8267f10d455814974616f338451e9a49c1a1588f8f719c26b3", size = 164900 },
+]
+
+[[package]]
+name = "idna"
+version = "3.10"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/idna-3.10-py3-none-any.whl", hash = "sha256:946d195a0d259cbba61165e88e65941f16e9b16ea6ddb97f7745e597d589656f", size = 70442 },
+]
+
+[[package]]
+name = "internal-auth"
+version = "1.2.0"
+source = { registry = "https://pypi.acme.internal/simple" }
+
+[[package]]
+name = "pytest"
+version = "8.3.4"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/pytest-8.3.4-py3-none-any.whl", hash = "sha256:50e16d9532f20149811d2023309d2c5f9b4927a078102875996e4b644702f20c", size = 343100 },
+]

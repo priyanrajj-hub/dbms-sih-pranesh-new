@@ -1,0 +1,25 @@
+[[package]]
+name = "urllib3"
+version = "2.2.3"
+description = "HTTP library with thread-safe connection pooling"
+optional = false
+python-versions = ">=3.8"
+groups = ["main"]
+files = [
+    {file = "urllib3-2.2.3-py3-none-any.whl", hash = "sha256:ca899ca043dcb1bafa3e262d73aa25c465bfb49e0bd9dd5d59f1d0acba2f8fac"},
+]
+
+[[package]]
+name = "ruff"
+version = "0.8.4"
+description = "Fast Python linter"
+optional = false
+python-versions = ">=3.7"
+groups = ["dev"]
+files = [
+    {file = "ruff-0.8.4.whl", hash = "sha256:1111111111111111111111111111111111111111111111111111111111111111"},
+]
+
+[metadata]
+lock-version = "2.1"
+python-versions = ">=3.12"

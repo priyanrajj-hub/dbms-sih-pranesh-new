@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sbomforge-cli"
+version = "0.1.0"
+description = "Typer command-line interface for SBOMForge."
+requires-python = ">=3.12"
+dependencies = [
+    "sbomforge-core",
+    "typer>=0.15,<1",
+    "rich>=13.9,<15",
+]
+
+[project.scripts]
+sbomforge = "sbomforge_cli.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sbomforge_cli"]
