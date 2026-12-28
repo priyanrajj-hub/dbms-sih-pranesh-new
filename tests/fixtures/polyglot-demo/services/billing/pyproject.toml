@@ -1,0 +1,4 @@
+[project]
+name = "acme-billing-core"
+version = "2.1.0"
+license = "Proprietary"

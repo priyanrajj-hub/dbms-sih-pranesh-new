@@ -1,0 +1,325 @@
+export type Origin = 'third_party' | 'first_party' | 'vendored' | 'unmanaged';
+export type Scope = 'runtime' | 'dev' | 'optional' | 'test' | 'build' | 'unknown';
+export type Confidence = 'high' | 'medium' | 'low';
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+export type VulnStatus = 'vulnerable' | 'no_known_vulnerabilities' | 'not_checked';
+
+export interface HashInfo {
+  algorithm: string;
+  value: string;
+}
+
+export interface Evidence {
+  file: string;
+  method: string;
+  detail: string;
+  line?: number | null;
+}
+
+export interface ComponentItem {
+  key: string;
+  name: string;
+  namespace?: string | null;
+  version?: string | null;
+  version_constraint?: string | null;
+  ecosystem: string;
+  purl?: string | null;
+  origin: Origin;
+  scope: Scope;
+  is_direct?: boolean | null;
+  licenses: string[];
+  supplier?: string | null;
+  registry_url?: string | null;
+  hashes: HashInfo[];
+  evidence: Evidence[];
+  confidence: Confidence;
+  incomplete: boolean;
+  properties: Record<string, string>;
+}
+
+export interface DependencyEdge {
+  parent: string;
+  child: string;
+  scope: Scope;
+}
+
+export interface CompletenessIssue {
+  file: string;
+  ecosystem: string;
+  reason: string;
+  severity: string;
+}
+
+export interface VulnerabilityFinding {
+  id: string;
+  aliases: string[];
+  component_key: string;
+  component_name: string;
+  component_version?: string | null;
+  component_purl?: string | null;
+  severity: Severity;
+  cvss_score?: number | null;
+  summary: string;
+  fixed_versions: string[];
+  advisory_url?: string | null;
+  modified?: string | null;
+  source: string;
+}
+
+export interface VulnerabilitySummary {
+  checked: boolean;
+  offline: boolean;
+  checked_at?: string | null;
+  skipped_first_party: number;
+  skipped_no_purl: number;
+  lookup_errors: string[];
+  component_status: Record<string, VulnStatus>;
+  findings: VulnerabilityFinding[];
+}
+
+export interface PolicyViolation {
+  rule: string;
+  component_key: string;
+  component_name: string;
+  component_version?: string | null;
+  detail: string;
+}
+
+export interface PolicyResult {
+  passed: boolean;
+  fail_on_severity?: Severity | null;
+  license_violations: PolicyViolation[];
+  severity_violations: PolicyViolation[];
+}
+
+export interface NTIAElementResult {
+  element: string;
+  passed: boolean;
+  coverage_pct: number;
+  detail: string;
+  missing_examples: string[];
+}
+
+export interface NTIAReport {
+  passed: boolean;
+  elements: NTIAElementResult[];
+}
+
+export interface ScanMetadata {
+  tool_name: string;
+  tool_version: string;
+  timestamp: string;
+  author: string;
+  supplier: string;
+  organization?: string | null;
+  root_name: string;
+  root_version?: string | null;
+  root_path: string;
+  ecosystems_detected: string[];
+  files_scanned: string[];
+  lockfiles_used: string[];
+  manifests_only: string[];
+  git: { commit?: string | null; branch?: string | null; remote_url?: string | null };
+  deep_mode: boolean;
+  incomplete: boolean;
+  completeness_issues: CompletenessIssue[];
+  duration_ms: number;
+  extra: Record<string, unknown>;
+}
+
+export interface ScanResult {
+  id?: string;
+  status?: string;
+  source_type?: string;
+  source_label?: string;
+  created_at?: string;
+  metadata: ScanMetadata;
+  root_component: ComponentItem;
+  components: ComponentItem[];
+  edges: DependencyEdge[];
+  vulnerabilities: VulnerabilitySummary;
+  policy: PolicyResult;
+  ntia?: NTIAReport | null;
+  undeclared_imports: Array<{
+    ecosystem: string;
+    import_name: string;
+    candidate_package: string;
+    file: string;
+    line: number;
+  }>;
+}
+
+export interface ScanSummary {
+  id: string;
+  root_name: string;
+  root_version?: string | null;
+  source_type: string;
+  source_label: string;
+  created_at: string;
+  duration_ms: number;
+  clone_ms?: number | null;
+  vuln_lookup_ms?: number | null;
+  component_count: number;
+  vuln_count: number;
+  incomplete: boolean;
+  policy_passed: boolean;
+  status: string;
+  error_message?: string | null;
+}
+
+export interface DiffResult {
+  added: Array<{ identity: string; name: string; version?: string | null; purl?: string | null; ecosystem: string }>;
+  removed: Array<{ identity: string; name: string; version?: string | null; purl?: string | null; ecosystem: string }>;
+  upgraded: Array<{ identity: string; name: string; old_version?: string | null; new_version?: string | null; direction: string }>;
+  downgraded: Array<{ identity: string; name: string; old_version?: string | null; new_version?: string | null; direction: string }>;
+  changed: Array<{ identity: string; name: string; old_version?: string | null; new_version?: string | null; direction: string }>;
+  unchanged_count: number;
+}
+
+export interface HealthResponse {
+  status: string;
+  version: string;
+  uptime_sec: number;
+  database: string;
+}
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';
+const KEY_STORAGE = 'sbomforge_api_key';
+
+export function getApiKey(): string {
+  return sessionStorage.getItem(KEY_STORAGE) || '';
+}
+
+export function setApiKey(key: string): void {
+  if (key.trim()) {
+    sessionStorage.setItem(KEY_STORAGE, key.trim());
+  } else {
+    sessionStorage.removeItem(KEY_STORAGE);
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  const key = getApiKey();
+  if (key) {
+    headers.set('X-API-Key', key);
+  }
+  const resp = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  if (!resp.ok) {
+    let msg = `${resp.status} ${resp.statusText}`;
+    try {
+      const body = await resp.json();
+      if (body && typeof body.detail === 'string') {
+        msg = body.detail;
+      }
+    } catch {
+      // keep status text
+    }
+    throw new ApiError(resp.status, msg);
+  }
+  return resp.json() as Promise<T>;
+}
+
+export function fetchHealth(): Promise<HealthResponse> {
+  return apiFetch<HealthResponse>('/health');
+}
+
+export function listScans(limit = 100): Promise<ScanSummary[]> {
+  return apiFetch<ScanSummary[]>(`/scans?limit=${limit}`);
+}
+
+export function getScan(id: string): Promise<ScanResult> {
+  return apiFetch<ScanResult>(`/scans/${encodeURIComponent(id)}`);
+}
+
+export function submitScan(form: FormData): Promise<{ id: string; status: string }> {
+  return apiFetch<{ id: string; status: string }>('/scans', { method: 'POST', body: form });
+}
+
+export async function downloadSbom(id: string, format: string, fallbackName: string): Promise<void> {
+  const headers = new Headers();
+  const key = getApiKey();
+  if (key) {
+    headers.set('X-API-Key', key);
+  }
+  const resp = await fetch(
+    `${API_BASE}/scans/${encodeURIComponent(id)}/sbom?format=${encodeURIComponent(format)}`,
+    { headers },
+  );
+  if (!resp.ok) {
+    throw new ApiError(resp.status, `Download failed (${resp.status})`);
+  }
+  const blob = await resp.blob();
+  const cd = resp.headers.get('Content-Disposition') || '';
+  const match = cd.match(/filename="([^"]+)"/);
+  const filename = match ? match[1] : fallbackName;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export function diffScansById(oldScanId: string, newScanId: string): Promise<DiffResult> {
+  return apiFetch<DiffResult>('/diff', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ old_scan_id: oldScanId, new_scan_id: newScanId }),
+  });
+}
+
+export function diffSbomFiles(oldFile: File, newFile: File): Promise<DiffResult> {
+  const form = new FormData();
+  form.append('old_file', oldFile);
+  form.append('new_file', newFile);
+  return apiFetch<DiffResult>('/diff', { method: 'POST', body: form });
+}
+
+export async function streamScanEvents(
+  scanId: string,
+  onEvent: (ev: { stage: string; message: string }) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const headers = new Headers();
+  const key = getApiKey();
+  if (key) {
+    headers.set('X-API-Key', key);
+  }
+  const resp = await fetch(`${API_BASE}/scans/${encodeURIComponent(scanId)}/events`, {
+    headers,
+    signal,
+  });
+  if (!resp.ok || !resp.body) {
+    throw new ApiError(resp.status, `SSE stream failed (${resp.status})`);
+  }
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const parts = buf.split('\n\n');
+    buf = parts.pop() || '';
+    for (const block of parts) {
+      const line = block.split('\n').find((l) => l.startsWith('data: '));
+      if (!line) continue;
+      try {
+        onEvent(JSON.parse(line.slice(6)) as { stage: string; message: string });
+      } catch {
+        // skip malformed frame
+      }
+    }
+  }
+}

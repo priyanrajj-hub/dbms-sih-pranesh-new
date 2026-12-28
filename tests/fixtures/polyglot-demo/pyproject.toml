@@ -1,0 +1,8 @@
+[project]
+name = "polyglot-demo"
+version = "1.0.0"
+license = "Apache-2.0"
+dependencies = [
+    "requests==2.19.1",
+    "acme-token-svc==0.4.0",
+]
