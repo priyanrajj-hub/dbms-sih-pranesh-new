@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from sbomforge_core.parsers.base import ParserPlugin
+from sbomforge_core.parsers.go import GO_PARSERS
+from sbomforge_core.parsers.java import JAVA_PARSERS
 from sbomforge_core.parsers.javascript import JAVASCRIPT_PARSERS
 from sbomforge_core.parsers.python import PYTHON_PARSERS
 
 BUILTIN_PARSERS: list[ParserPlugin] = [
     *PYTHON_PARSERS,
     *JAVASCRIPT_PARSERS,
+    *JAVA_PARSERS,
+    *GO_PARSERS,
 ]
 
 

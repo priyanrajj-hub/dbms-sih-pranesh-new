@@ -31,6 +31,22 @@ class ValidationReport:
     errors: list[str] = field(default_factory=list)
 
 
+_CDX_JSON_VALIDATORS: dict[SchemaVersion, JsonStrictValidator] = {}
+_CDX_XML_VALIDATORS: dict[SchemaVersion, XmlValidator] = {}
+
+
+def _get_cdx_json_validator(sv: SchemaVersion) -> JsonStrictValidator:
+    if sv not in _CDX_JSON_VALIDATORS:
+        _CDX_JSON_VALIDATORS[sv] = JsonStrictValidator(schema_version=sv)
+    return _CDX_JSON_VALIDATORS[sv]
+
+
+def _get_cdx_xml_validator(sv: SchemaVersion) -> XmlValidator:
+    if sv not in _CDX_XML_VALIDATORS:
+        _CDX_XML_VALIDATORS[sv] = XmlValidator(schema_version=sv)
+    return _CDX_XML_VALIDATORS[sv]
+
+
 def _format_validation_errors(err: object) -> list[str]:
     items = err if isinstance(err, (list, tuple)) else [err]
     out: list[str] = []
@@ -54,7 +70,7 @@ def validate_cyclonedx_json(content: str, *, spec_version: str | None = None) ->
     sv = _CDX_VERSION_MAP.get(detected)
     if sv is None:
         return ValidationReport(False, "cyclonedx-json", detected, [f"Unsupported CycloneDX specVersion: {detected}"])
-    validator = JsonStrictValidator(schema_version=sv)
+    validator = _get_cdx_json_validator(sv)
     err = validator.validate_str(content, all_errors=True)
     if not err:
         return ValidationReport(True, "cyclonedx-json", detected)
@@ -71,7 +87,7 @@ def validate_cyclonedx_xml(content: str, *, spec_version: str = "1.7") -> Valida
     sv = _CDX_VERSION_MAP.get(detected)
     if sv is None:
         return ValidationReport(False, "cyclonedx-xml", detected, [f"Unsupported CycloneDX XML version: {detected}"])
-    validator = XmlValidator(schema_version=sv)
+    validator = _get_cdx_xml_validator(sv)
     err = validator.validate_str(content, all_errors=True)
     if not err:
         return ValidationReport(True, "cyclonedx-xml", detected)

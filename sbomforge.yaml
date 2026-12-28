@@ -26,6 +26,7 @@ exclude_paths:
   - "dist"
   - "build"
   - "tests/fixtures"
+  - "tests/benchmark"
   - "docs/self-sbom"
 
 policy:

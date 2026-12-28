@@ -9,9 +9,14 @@ from pathlib import Path
 from sbomforge_core import __version__
 from sbomforge_core.config import SbomForgeConfig, load_config
 from sbomforge_core.detect import read_git_info, walk_project_files
+from sbomforge_core.inhouse.ast_imports import detect_undeclared_imports
+from sbomforge_core.inhouse.first_party import detect_first_party_modules
+from sbomforge_core.inhouse.vendored import detect_vendored_libraries
 from sbomforge_core.models import (
+    CompletenessIssue,
     Component,
     Confidence,
+    DependencyEdge,
     Evidence,
     Origin,
     ScanMetadata,
@@ -32,6 +37,7 @@ def scan_project(
     config_path: Path | None = None,
     config_override: SbomForgeConfig | None = None,
     deep: bool = False,
+    enable_inhouse: bool = True,
     progress: ProgressCallback | None = None,
 ) -> ScanResult:
     """
@@ -76,8 +82,6 @@ def scan_project(
                         )
                     )
                 except Exception as exc:
-                    from sbomforge_core.models import CompletenessIssue
-
                     rel = fpath.relative_to(root).as_posix()
                     res = ParseResult(
                         ecosystem=plugin.ecosystem,
@@ -136,6 +140,44 @@ def scan_project(
         config,
     )
 
+    undeclared_imports: list[dict[str, object]] = []
+    if enable_inhouse:
+        _emit("inhouse", "Detecting first-party modules, vendored assets, and undeclared AST imports")
+        existing_keys = {c.key for c in components}
+
+        fp_modules = detect_first_party_modules(root, files, config, git_info)
+        for mod in fp_modules:
+            if mod.key not in existing_keys:
+                components.append(mod)
+                existing_keys.add(mod.key)
+                edges.append(DependencyEdge(parent=root_component.key, child=mod.key, scope=Scope.RUNTIME))
+
+        vendored = detect_vendored_libraries(root, files)
+        for vc in vendored:
+            if vc.key not in existing_keys:
+                components.append(vc)
+                existing_keys.add(vc.key)
+                edges.append(DependencyEdge(parent=root_component.key, child=vc.key, scope=Scope.RUNTIME))
+
+        # Pass current declared + first-party components so AST only flags truly unmanaged imports
+        unmanaged, undeclared_imports = detect_undeclared_imports(root, files, components, config)
+        for uc in unmanaged:
+            if uc.key not in existing_keys:
+                components.append(uc)
+                existing_keys.add(uc.key)
+                edges.append(DependencyEdge(parent=root_component.key, child=uc.key, scope=Scope.UNKNOWN))
+        if unmanaged:
+            issues.append(
+                CompletenessIssue(
+                    file="(source AST)",
+                    ecosystem="multi",
+                    reason=f"Detected {len(unmanaged)} import(s) not declared in any manifest/lockfile.",
+                    severity="warning",
+                )
+            )
+
+        components.sort(key=lambda c: (c.ecosystem, c.namespace or "", c.name, c.version or ""))
+
     duration_ms = (time.perf_counter() - t0) * 1000.0
     incomplete = bool(manifests_only) or any(c.incomplete for c in components) or any(
         i.severity == "error" for i in issues
@@ -166,6 +208,7 @@ def scan_project(
         root_component=root_component,
         components=components,
         edges=edges,
+        undeclared_imports=undeclared_imports,
     )
     scan.ntia = evaluate_ntia_minimum_elements(scan)
     return scan

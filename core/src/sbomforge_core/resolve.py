@@ -122,8 +122,9 @@ def merge_parse_results(
 
     for fpath, res in ordered:
         has_lock_in_dir = (fpath.parent, res.ecosystem) in lockfile_dirs
-        if not res.is_lockfile and not has_lock_in_dir and res.components:
-            manifests_only.append(fpath.as_posix())
+        if not res.is_lockfile and not has_lock_in_dir:
+            if res.components:
+                manifests_only.append(fpath.as_posix())
             issues.extend(res.issues)
         elif res.is_lockfile:
             issues.extend(res.issues)

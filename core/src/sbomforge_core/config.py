@@ -51,8 +51,10 @@ class SbomForgeConfig(BaseModel):
             p = prefix.strip().lower()
             if not p:
                 continue
+            p_norm = p.replace("_", "-")
             for c in candidates:
-                if c == p or c.startswith(p):
+                c_norm = c.replace("_", "-")
+                if c == p or c.startswith(p) or c_norm == p_norm or c_norm.startswith(p_norm):
                     return True
         return False
 
