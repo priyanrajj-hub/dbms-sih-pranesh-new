@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
+      - name: Install workspace from lockfile
+        run: uv sync --all-packages --frozen
+
+      - name: Lint with ruff
+        run: uv run ruff check core cli api tests scripts
+
+      - name: Run pytest with >=80% core coverage gate
+        run: uv run pytest --cov=core/src/sbomforge_core --cov-report=term-missing -v
+
+      - name: Generate and validate self-SBOMs
+        run: |
+          mkdir -p out-sbom
+          uv run sbomforge scan . --format cyclonedx --output out-sbom/sbomforge.cdx.json --html-report out-sbom/report.html --csv-report out-sbom/report.csv
+          uv run sbomforge scan . --format spdx --output out-sbom/sbomforge.spdx.json
+          uv run sbomforge scan . --format spdx --tag-value --output out-sbom/sbomforge.spdx
+          uv run sbomforge validate out-sbom/sbomforge.cdx.json
+          uv run sbomforge validate out-sbom/sbomforge.spdx.json
+          uv run sbomforge validate out-sbom/sbomforge.spdx
+
+      - name: Upload self-SBOM artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbomforge-self-sbom
+          path: out-sbom/
+
+  web-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Enable pinned pnpm via corepack
+        run: corepack enable && corepack prepare pnpm@12.31.0 --activate
+
+      - name: Install web deps from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck and build
+        run: pnpm run build

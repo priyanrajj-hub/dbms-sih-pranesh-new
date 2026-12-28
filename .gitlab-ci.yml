@@ -1,0 +1,26 @@
+# GitLab CI example for SBOMForge (pinned images; zero Trivy usage)
+stages:
+  - sbom
+
+sbomforge_scan:
+  stage: sbom
+  image: python:3.13.7-slim
+  variables:
+    SBOM_OUT: "sbom.cdx.json"
+    VEX_OUT: "sbom.vex.json"
+    SPDX_OUT: "sbom.spdx.json"
+    FAIL_ON_SEVERITY: "high"
+  before_script:
+    - pip install --no-cache-dir "./core" "./cli"
+  script:
+    - sbomforge scan . --format cyclonedx --spec-version 1.7 --output "$SBOM_OUT" --vex-output "$VEX_OUT" --vulns --fail-on "$FAIL_ON_SEVERITY"
+    - sbomforge scan . --format spdx --output "$SPDX_OUT"
+    - sbomforge validate "$SBOM_OUT"
+    - sbomforge validate "$SPDX_OUT"
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - sbom.cdx.json
+      - sbom.vex.json
+      - sbom.spdx.json

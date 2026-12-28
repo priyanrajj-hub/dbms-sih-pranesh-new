@@ -1,0 +1,22 @@
+# Non-root multi-stage Dockerfile for SBOMForge Web UI (pinned base images)
+FROM node:24.18.0-alpine AS build
+
+WORKDIR /web
+RUN corepack enable && corepack prepare pnpm@12.31.0 --activate
+
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+
+COPY web/ ./
+RUN pnpm run build
+
+FROM nginxinc/nginx-unprivileged:1.27.5-alpine AS runtime
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /web/dist /usr/share/nginx/html
+
+USER 101
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1

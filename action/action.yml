@@ -1,0 +1,103 @@
+name: "SBOMForge Scan"
+description: "Generate and validate CycloneDX/SPDX SBOMs, run OSV vulnerability checks (third-party only), upload artifacts, and enforce policy gates."
+author: "SBOMForge"
+
+inputs:
+  path:
+    description: "Repository path to scan"
+    required: false
+    default: "."
+  format:
+    description: "SBOM output format (cyclonedx or spdx)"
+    required: false
+    default: "cyclonedx"
+  spec-version:
+    description: "CycloneDX spec version (1.7 or 1.6)"
+    required: false
+    default: "1.7"
+  output:
+    description: "SBOM output file path"
+    required: false
+    default: "sbom.cdx.json"
+  vex-output:
+    description: "Separate VDR/VEX output file path"
+    required: false
+    default: "sbom.vex.json"
+  vulns:
+    description: "Query OSV.dev for public third-party PURLs (true/false)"
+    required: false
+    default: "false"
+  offline:
+    description: "Disable outbound network requests (true/false)"
+    required: false
+    default: "false"
+  fail-on:
+    description: "Fail build when findings meet or exceed severity (low|medium|high|critical)"
+    required: false
+    default: ""
+  config:
+    description: "Optional path to sbomforge.yaml"
+    required: false
+    default: ""
+  artifact-name:
+    description: "GitHub Actions artifact name"
+    required: false
+    default: "sbomforge-report"
+
+outputs:
+  sbom-path:
+    description: "Path to generated SBOM document"
+    value: ${{ inputs.output }}
+  vex-path:
+    description: "Path to generated VDR/VEX document"
+    value: ${{ inputs.vex-output }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python 3.13
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.13"
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.14.0"
+
+    - name: Install SBOMForge
+      shell: bash
+      run: |
+        uv pip install --system "${{ github.action_path }}/../core" "${{ github.action_path }}/../cli"
+
+    - name: Run SBOMForge scan and validate
+      id: scan
+      shell: bash
+      env:
+        TARGET_PATH: ${{ inputs.path }}
+        SBOM_FORMAT: ${{ inputs.format }}
+        SPEC_VER: ${{ inputs.spec-version }}
+        OUT_FILE: ${{ inputs.output }}
+        VEX_FILE: ${{ inputs.vex-output }}
+        CHECK_VULNS: ${{ inputs.vulns }}
+        OFFLINE: ${{ inputs.offline }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        CFG_PATH: ${{ inputs.config }}
+      run: |
+        set -euo pipefail
+        ARGS=(scan "$TARGET_PATH" --format "$SBOM_FORMAT" --spec-version "$SPEC_VER" --output "$OUT_FILE" --vex-output "$VEX_FILE")
+        if [ "$CHECK_VULNS" = "true" ]; then ARGS+=(--vulns); fi
+        if [ "$OFFLINE" = "true" ]; then ARGS+=(--offline); fi
+        if [ -n "$FAIL_ON" ]; then ARGS+=(--fail-on "$FAIL_ON"); fi
+        if [ -n "$CFG_PATH" ]; then ARGS+=(--config "$CFG_PATH"); fi
+        sbomforge "${ARGS[@]}"
+
+    - name: Upload SBOM artifact
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: |
+          ${{ inputs.output }}
+          ${{ inputs.vex-output }}
+        if-no-files-found: ignore
