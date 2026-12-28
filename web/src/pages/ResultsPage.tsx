@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
+  ChevronDown,
   Download,
   ExternalLink,
   Loader2,
@@ -19,22 +20,49 @@ import {
   type ScanResult,
   type VulnerabilityFinding,
 } from '../api';
+import { CopyButton } from '../components/CopyButton';
 import { DependencyGraph } from '../components/DependencyGraph';
 
-const ORIGIN_BADGE: Record<string, string> = {
-  first_party: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300',
-  third_party: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  vendored: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
-  unmanaged: 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300',
+const ORIGIN_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
+  first_party: { label: 'first-party', color: 'var(--ok)', bg: 'var(--ok-soft)', border: 'var(--ok-border)' },
+  third_party: { label: 'third-party', color: 'var(--ink-secondary)', bg: 'var(--surface-subtle)', border: 'var(--border)' },
+  vendored: { label: 'vendored', color: 'var(--warn)', bg: 'var(--warn-soft)', border: 'var(--warn-border)' },
+  unmanaged: { label: 'unmanaged', color: 'var(--danger)', bg: 'var(--danger-soft)', border: 'var(--danger-border)' },
 };
 
-const SEV_BADGE: Record<string, string> = {
-  critical: 'bg-rose-600 text-white',
-  high: 'bg-orange-600 text-white',
-  medium: 'bg-amber-500 text-slate-950',
-  low: 'bg-sky-600 text-white',
-  unknown: 'bg-slate-500 text-white',
+const SEV_STYLE: Record<string, { bg: string; color: string; border: string }> = {
+  critical: { bg: '#991b1b', color: '#ffffff', border: '#991b1b' },
+  high: { bg: '#c2410c', color: '#ffffff', border: '#c2410c' },
+  medium: { bg: 'var(--warn-soft)', color: 'var(--warn)', border: 'var(--warn-border)' },
+  low: { bg: 'var(--accent-soft)', color: 'var(--accent)', border: 'var(--border-strong)' },
+  unknown: { bg: 'var(--surface-subtle)', color: 'var(--ink-secondary)', border: 'var(--border)' },
 };
+
+const EXPORT_GROUPS = [
+  {
+    group: 'CycloneDX',
+    items: [
+      { fmt: 'cyclonedx-json', ext: 'cdx.json', label: 'CycloneDX 1.7 JSON' },
+      { fmt: 'cyclonedx-xml', ext: 'cdx.xml', label: 'CycloneDX 1.7 XML' },
+      { fmt: 'cyclonedx-1.6-json', ext: '1.6.cdx.json', label: 'CycloneDX 1.6 JSON' },
+    ],
+  },
+  {
+    group: 'SPDX',
+    items: [
+      { fmt: 'spdx-json', ext: 'spdx.json', label: 'SPDX 2.3 JSON' },
+      { fmt: 'spdx-tv', ext: 'spdx', label: 'SPDX 2.3 Tag-Value' },
+    ],
+  },
+  {
+    group: 'Reports & VEX',
+    items: [
+      { fmt: 'vex-json', ext: 'vex.json', label: 'VDR/VEX JSON' },
+      { fmt: 'csv', ext: 'csv', label: 'CSV inventory' },
+      { fmt: 'html', ext: 'html', label: 'HTML report (offline)' },
+    ],
+  },
+];
 
 export function ResultsPage() {
   const { id } = useParams<{ id: string }>();
@@ -42,6 +70,8 @@ export function ResultsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dlError, setDlError] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportRef = useRef<HTMLDivElement | null>(null);
 
   const [query, setQuery] = useState('');
   const [originFilter, setOriginFilter] = useState('all');
@@ -64,7 +94,7 @@ export function ResultsPage() {
       .catch((err) => {
         if (!cancelled) {
           if (err instanceof ApiError && err.status === 401) {
-            setError('Unauthorized (401). Enter SBOMFORGE_API_KEY via "API Key" in the top bar.');
+            setError('Unauthorized (401). Enter SBOMFORGE_API_KEY via "API key" in the top bar.');
           } else {
             setError(err instanceof Error ? err.message : 'Failed to load scan');
           }
@@ -77,6 +107,26 @@ export function ResultsPage() {
       cancelled = true;
     };
   }, [id]);
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setExportOpen(false);
+        setSelected(null);
+      }
+    };
+    const onClick = (ev: MouseEvent) => {
+      if (exportRef.current && !exportRef.current.contains(ev.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onClick);
+    };
+  }, []);
 
   const findingsByKey = useMemo(() => {
     const rank: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1, unknown: 0 };
@@ -121,6 +171,7 @@ export function ResultsPage() {
 
   const handleDownload = async (fmt: string, ext: string) => {
     if (!id || !scan) return;
+    setExportOpen(false);
     setDlError(null);
     try {
       await downloadSbom(id, fmt, `${scan.metadata.root_name}.${ext}`);
@@ -131,18 +182,25 @@ export function ResultsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500">
-        <Loader2 className="h-5 w-5 animate-spin" /> Loading scan results...
+      <div className="flex items-center gap-2 py-20 text-xs font-mono text-[var(--ink-muted)]">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading scan results...
       </div>
     );
   }
 
   if (error || !scan) {
     return (
-      <div className="rounded-xl border border-rose-300 bg-rose-50 p-6 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
-        <p className="font-semibold">Unable to load scan</p>
+      <div
+        className="rounded-[6px] border p-5 text-xs"
+        style={{
+          borderColor: 'var(--danger-border)',
+          backgroundColor: 'var(--danger-soft)',
+          color: 'var(--danger)',
+        }}
+      >
+        <p className="text-sm font-semibold">Unable to load scan</p>
         <p className="mt-1">{error || 'Scan data missing.'}</p>
-        <Link to="/history" className="mt-4 inline-block underline">Back to History</Link>
+        <Link to="/history" className="mt-3 inline-block underline">Back to history</Link>
       </div>
     );
   }
@@ -151,253 +209,315 @@ export function ResultsPage() {
   const vendoredCount = scan.components.filter((c) => c.origin === 'vendored').length;
   const unmanagedCount = scan.components.filter((c) => c.origin === 'unmanaged').length;
   const vulnsChecked = scan.vulnerabilities.checked;
+  const vulnCount = scan.vulnerabilities.findings.length;
+
+  const metrics: Array<{ label: string; value: string; tone?: string }> = [
+    { label: 'Components', value: String(scan.components.length) },
+    { label: 'First-party', value: String(firstPartyCount), tone: firstPartyCount > 0 ? 'var(--ok)' : undefined },
+    { label: 'Vendored', value: String(vendoredCount), tone: vendoredCount > 0 ? 'var(--warn)' : undefined },
+    { label: 'Unmanaged AST', value: String(unmanagedCount), tone: unmanagedCount > 0 ? 'var(--danger)' : undefined },
+    {
+      label: 'Vulnerabilities',
+      value: vulnsChecked ? String(vulnCount) : 'Not checked',
+      tone: vulnsChecked && vulnCount > 0 ? 'var(--danger)' : vulnsChecked ? 'var(--ok)' : 'var(--ink-muted)',
+    },
+    {
+      label: 'NTIA elements',
+      value: scan.ntia ? (scan.ntia.passed ? '7 / 7' : `${scan.ntia.elements.filter((e) => e.passed).length} / 7`) : 'N/A',
+      tone: scan.ntia ? (scan.ntia.passed ? 'var(--ok)' : 'var(--warn)') : 'var(--ink-muted)',
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link to="/history" className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-sky-600 dark:text-slate-400">
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to History
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] pb-5">
+        <div className="min-w-0">
+          <Link to="/history" className="mb-1.5 inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]">
+            <ArrowLeft className="h-3 w-3" aria-hidden="true" /> History
           </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">{scan.metadata.root_name}</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-tight">{scan.metadata.root_name}</h1>
             {scan.metadata.root_version && (
-              <span className="rounded bg-slate-200 px-2 py-0.5 font-mono text-xs dark:bg-slate-800">
+              <span className="rounded-[4px] border border-[var(--border)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ink-secondary)]">
                 v{scan.metadata.root_version}
               </span>
             )}
             {scan.metadata.incomplete && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
-                <AlertTriangle className="h-3 w-3" /> Incomplete
+              <span
+                className="inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-[11px]"
+                style={{
+                  borderColor: 'var(--warn-border)',
+                  backgroundColor: 'var(--warn-soft)',
+                  color: 'var(--warn)',
+                }}
+              >
+                <AlertTriangle className="h-3 w-3" /> incomplete
               </span>
             )}
           </div>
-          <p className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">
-            {scan.metadata.ecosystems_detected.join(', ') || 'no ecosystems'} · {scan.metadata.duration_ms.toFixed(1)} ms core scan · {scan.edges.length} edges · {scan.metadata.timestamp}
+          <p className="mt-1.5 font-mono text-[11px] text-[var(--ink-muted)]">
+            {scan.metadata.ecosystems_detected.join(', ') || 'none'} · {scan.metadata.duration_ms.toFixed(1)} ms · {scan.edges.length} edges · {scan.metadata.timestamp}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+
+        <div className="flex items-center gap-2 shrink-0">
           <Link
             to={`/compliance?scan=${encodeURIComponent(id || '')}`}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
+            className="btn-secondary inline-flex h-8 items-center rounded-[4px] px-3 text-xs font-medium"
           >
-            Compliance &amp; NTIA
+            Compliance
           </Link>
-          <button type="button" onClick={() => handleDownload('cyclonedx-json', 'cdx.json')} className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700">
-            <Download className="h-3.5 w-3.5" /> CDX 1.7 JSON
+          <button
+            type="button"
+            onClick={() => handleDownload('cyclonedx-json', 'cdx.json')}
+            className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Export CDX 1.7
           </button>
-          <button type="button" onClick={() => handleDownload('cyclonedx-xml', 'cdx.xml')} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
-            <Download className="h-3.5 w-3.5" /> CDX XML
-          </button>
-          <button type="button" onClick={() => handleDownload('cyclonedx-1.6-json', '1.6.cdx.json')} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
-            <Download className="h-3.5 w-3.5" /> CDX 1.6
-          </button>
-          <button type="button" onClick={() => handleDownload('spdx-json', 'spdx.json')} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
-            <Download className="h-3.5 w-3.5" /> SPDX JSON
-          </button>
-          <button type="button" onClick={() => handleDownload('spdx-tv', 'spdx')} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
-            <Download className="h-3.5 w-3.5" /> SPDX Tag-Value
-          </button>
-          <button type="button" onClick={() => handleDownload('vex-json', 'vex.json')} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
-            <Download className="h-3.5 w-3.5" /> VDR/VEX
-          </button>
-          <button type="button" onClick={() => handleDownload('csv', 'csv')} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
-            CSV
-          </button>
-          <button type="button" onClick={() => handleDownload('html', 'html')} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
-            HTML
-          </button>
+          <div ref={exportRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setExportOpen((v) => !v)}
+              aria-expanded={exportOpen}
+              aria-haspopup="menu"
+              className="btn-secondary inline-flex h-8 items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
+            >
+              All formats
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            {exportOpen && (
+              <div
+                role="menu"
+                className="panel absolute right-0 z-30 mt-1.5 w-52 rounded-[6px] py-1.5 shadow-lg"
+              >
+                {EXPORT_GROUPS.map((grp, gi) => (
+                  <div key={grp.group} className={gi > 0 ? 'mt-1 border-t border-[var(--border)] pt-1' : ''}>
+                    <div className="px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                      {grp.group}
+                    </div>
+                    {grp.items.map((item) => (
+                      <button
+                        key={item.fmt}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleDownload(item.fmt, item.ext)}
+                        className="flex w-full items-center justify-between px-3 py-1.5 text-left text-xs text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                      >
+                        <span>{item.label}</span>
+                        <Download className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {dlError && (
-        <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+        <div
+          role="alert"
+          className="rounded-[4px] border px-3.5 py-2 text-xs"
+          style={{
+            borderColor: 'var(--danger-border)',
+            backgroundColor: 'var(--danger-soft)',
+            color: 'var(--danger)',
+          }}
+        >
           {dlError}
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          { label: 'Total Components', val: String(scan.components.length) },
-          { label: 'First-Party', val: String(firstPartyCount) },
-          { label: 'Vendored', val: String(vendoredCount) },
-          { label: 'Unmanaged AST', val: String(unmanagedCount) },
-          {
-            label: 'Vulnerabilities',
-            val: vulnsChecked ? String(scan.vulnerabilities.findings.length) : 'Not checked',
-          },
-          {
-            label: 'NTIA Check',
-            val: scan.ntia ? (scan.ntia.passed ? 'PASS' : 'PARTIAL') : 'N/A',
-          },
-        ].map((card) => (
-          <div key={card.label} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              {card.label}
+      <div className="panel grid grid-cols-2 divide-x divide-y divide-[var(--border)] overflow-hidden rounded-[6px] sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+        {metrics.map((m) => (
+          <div key={m.label} className="px-4 py-3.5">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+              {m.label}
             </div>
-            <div className="mt-1 text-2xl font-bold">{card.val}</div>
+            <div
+              className="tabular mt-1 text-xl font-semibold tracking-tight"
+              style={{ color: m.tone || 'var(--ink)' }}
+            >
+              {m.value}
+            </div>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'table'}
-            onClick={() => setTab('table')}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium ${tab === 'table' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'}`}
-          >
-            Component Inventory ({filtered.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'graph'}
-            onClick={() => setTab('graph')}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium ${tab === 'graph' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'}`}
-          >
-            Dependency Graph
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'vulns'}
-            onClick={() => setTab('vulns')}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium ${tab === 'vulns' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'}`}
-          >
-            Vulnerabilities ({vulnsChecked ? scan.vulnerabilities.findings.length : 'not checked'})
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)]">
+        <div role="tablist" className="flex items-center gap-1">
+          {[
+            { key: 'table' as const, label: 'Inventory', count: String(filtered.length) },
+            { key: 'graph' as const, label: 'Dependency graph', count: String(scan.edges.length) },
+            { key: 'vulns' as const, label: 'Vulnerabilities', count: vulnsChecked ? String(vulnCount) : '—' },
+          ].map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              onClick={() => setTab(t.key)}
+              className={`relative inline-flex h-10 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                tab === t.key
+                  ? 'text-[var(--ink)] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[var(--ink)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {t.label}
+              <span className="tabular font-mono text-[11px] text-[var(--ink-muted)]">{t.count}</span>
+            </button>
+          ))}
         </div>
 
         {tab === 'vulns' && vulnsChecked && (
-          <select
-            aria-label="Filter vulnerabilities by severity"
-            value={vulnSeverityFilter}
-            onChange={(e) => setVulnSeverityFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
-          >
-            <option value="all">All severities</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-            <option value="unknown">Unknown</option>
-          </select>
+          <div className="pb-2">
+            <select
+              aria-label="Filter vulnerabilities by severity"
+              value={vulnSeverityFilter}
+              onChange={(e) => setVulnSeverityFilter(e.target.value)}
+              className="input-field h-7 rounded-[4px] px-2 text-xs"
+            >
+              <option value="all">All severities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+              <option value="unknown">Unknown</option>
+            </select>
+          </div>
         )}
+      </div>
 
-        {tab === 'table' && (
+      {tab === 'table' && (
+        <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+            <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-muted)]" />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search name, PURL, licence, file..."
-                className="w-60 rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-900"
+                placeholder="Filter name, PURL, licence, file"
+                className="input-field h-8 w-full rounded-[4px] pl-8 pr-3 text-xs"
               />
             </div>
-            <select aria-label="Filter by origin" value={originFilter} onChange={(e) => setOriginFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+            <select aria-label="Filter by origin" value={originFilter} onChange={(e) => setOriginFilter(e.target.value)} className="input-field h-8 rounded-[4px] px-2.5 text-xs">
               <option value="all">All origins</option>
               <option value="first_party">First-party</option>
               <option value="third_party">Third-party</option>
               <option value="vendored">Vendored</option>
               <option value="unmanaged">Unmanaged AST</option>
             </select>
-            <select aria-label="Filter by directness" value={directFilter} onChange={(e) => setDirectFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900">
-              <option value="all">Direct &amp; Transitive</option>
+            <select aria-label="Filter by directness" value={directFilter} onChange={(e) => setDirectFilter(e.target.value)} className="input-field h-8 rounded-[4px] px-2.5 text-xs">
+              <option value="all">All depths</option>
               <option value="direct">Direct only</option>
               <option value="transitive">Transitive only</option>
             </select>
-            <select aria-label="Filter by ecosystem" value={ecoFilter} onChange={(e) => setEcoFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+            <select aria-label="Filter by ecosystem" value={ecoFilter} onChange={(e) => setEcoFilter(e.target.value)} className="input-field h-8 rounded-[4px] px-2.5 text-xs">
               <option value="all">All ecosystems</option>
               {Array.from(new Set(scan.components.map((c) => c.ecosystem))).sort().map((eco) => (
                 <option key={eco} value={eco}>{eco}</option>
               ))}
             </select>
-            <select aria-label="Filter by vulnerability status" value={vulnFilter} onChange={(e) => setVulnFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+            <select aria-label="Filter by vulnerability status" value={vulnFilter} onChange={(e) => setVulnFilter(e.target.value)} className="input-field h-8 rounded-[4px] px-2.5 text-xs">
               <option value="all">All vuln states</option>
               <option value="vulnerable">Vulnerable</option>
-              <option value="no_known_vulnerabilities">No known vulns</option>
+              <option value="no_known_vulnerabilities">No known</option>
               <option value="not_checked">Not checked</option>
             </select>
           </div>
-        )}
-      </div>
 
-      {tab === 'table' ? (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-600 dark:bg-slate-950 dark:text-slate-400">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Component</th>
-                <th className="px-3 py-3 font-semibold">Version</th>
-                <th className="px-3 py-3 font-semibold">Ecosystem</th>
-                <th className="px-3 py-3 font-semibold">Origin</th>
-                <th className="px-3 py-3 font-semibold">Depth / Scope</th>
-                <th className="px-3 py-3 font-semibold">Licence</th>
-                <th className="px-3 py-3 font-semibold">Vuln Status</th>
-                <th className="px-3 py-3 font-semibold">Evidence</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {filtered.length === 0 ? (
+          <div className="panel overflow-x-auto rounded-[6px]">
+            <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+              <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-slate-500">
-                    No components match the current filters.
-                  </td>
+                  <th className="px-4 py-2.5 font-medium">Component</th>
+                  <th className="px-3 py-2.5 font-medium">Version</th>
+                  <th className="px-3 py-2.5 font-medium">Ecosystem</th>
+                  <th className="px-3 py-2.5 font-medium">Origin</th>
+                  <th className="px-3 py-2.5 font-medium">Depth / scope</th>
+                  <th className="px-3 py-2.5 font-medium">Licence</th>
+                  <th className="px-3 py-2.5 font-medium">Advisories</th>
+                  <th className="px-3 py-2.5 font-medium">Evidence</th>
                 </tr>
-              ) : (
-                filtered.map((c) => {
-                  const full = c.namespace ? `${c.namespace}/${c.name}` : c.name;
-                  const fList = findingsByKey.get(c.key) || [];
-                  const vs = scan.vulnerabilities.component_status[c.key] || 'not_checked';
-                  return (
-                    <tr
-                      key={c.key}
-                      onClick={() => setSelected(c)}
-                      onKeyDown={(ev) => {
-                        if (ev.key === 'Enter') setSelected(c);
-                      }}
-                      tabIndex={0}
-                      className="cursor-pointer hover:bg-sky-50/60 dark:hover:bg-slate-800/60"
-                    >
-                      <td className="px-4 py-2.5 font-medium">{full}</td>
-                      <td className="px-3 py-2.5 font-mono">{c.version || c.version_constraint || 'NOASSERTION'}</td>
-                      <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-400">{c.ecosystem}</td>
-                      <td className="px-3 py-2.5">
-                        <span className={`rounded px-2 py-0.5 text-[11px] font-medium ${ORIGIN_BADGE[c.origin] || ''}`}>
-                          {c.origin.replace('_', '-')}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">
-                        {c.is_direct === true ? 'direct' : c.is_direct === false ? 'transitive' : 'unknown'} · {c.scope}
-                      </td>
-                      <td className="px-3 py-2.5">{c.licenses.length > 0 ? c.licenses.join(', ') : 'NOASSERTION'}</td>
-                      <td className="px-3 py-2.5">
-                        {fList.length > 0 ? (
-                          <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold ${SEV_BADGE[fList[0].severity]}`}>
-                            <ShieldAlert className="h-3 w-3" /> {fList.length} ({fList[0].severity})
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-10 text-center text-[var(--ink-muted)]">
+                      No components match the current filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((c) => {
+                    const full = c.namespace ? `${c.namespace}/${c.name}` : c.name;
+                    const fList = findingsByKey.get(c.key) || [];
+                    const vs = scan.vulnerabilities.component_status[c.key] || 'not_checked';
+                    const om = ORIGIN_META[c.origin] || ORIGIN_META.third_party;
+                    const topSev = fList[0]?.severity;
+                    return (
+                      <tr
+                        key={c.key}
+                        onClick={() => setSelected(c)}
+                        onKeyDown={(ev) => {
+                          if (ev.key === 'Enter') setSelected(c);
+                        }}
+                        tabIndex={0}
+                        className="cursor-pointer transition-colors hover:bg-[var(--surface-subtle)]/70"
+                      >
+                        <td className="px-4 py-2 font-medium text-[var(--ink)]">{full}</td>
+                        <td className="tabular px-3 py-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+                          {c.version || c.version_constraint || 'NOASSERTION'}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-[11px] text-[var(--ink-muted)]">{c.ecosystem}</td>
+                        <td className="px-3 py-2">
+                          <span
+                            className="inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px]"
+                            style={{ color: om.color, backgroundColor: om.bg, borderColor: om.border }}
+                          >
+                            {om.label}
                           </span>
-                        ) : vs === 'no_known_vulnerabilities' ? (
-                          <span className="text-emerald-700 dark:text-emerald-400">No known</span>
-                        ) : (
-                          <span className="text-slate-500">Not checked</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500">
-                        {c.evidence[0] ? `${c.evidence[0].method}:${c.evidence[0].file}` : '—'}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                        </td>
+                        <td className="px-3 py-2 font-mono text-[11px] text-[var(--ink-muted)]">
+                          {c.is_direct === true ? 'direct' : c.is_direct === false ? 'transitive' : 'unknown'} / {c.scope}
+                        </td>
+                        <td className="px-3 py-2 text-[var(--ink-secondary)]">
+                          {c.licenses.length > 0 ? c.licenses.join(', ') : <span className="font-mono text-[10px] text-[var(--ink-muted)]">NOASSERTION</span>}
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          {fList.length > 0 && topSev ? (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
+                              style={{
+                                backgroundColor: SEV_STYLE[topSev].bg,
+                                color: SEV_STYLE[topSev].color,
+                                borderColor: SEV_STYLE[topSev].border,
+                              }}
+                            >
+                              {fList.length} · {topSev}
+                            </span>
+                          ) : vs === 'no_known_vulnerabilities' ? (
+                            <span className="font-mono text-[11px]" style={{ color: 'var(--ok)' }}>none known</span>
+                          ) : (
+                            <span className="font-mono text-[11px] text-[var(--ink-muted)]">not checked</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-[11px] text-[var(--ink-muted)]">
+                          {c.evidence[0] ? `${c.evidence[0].method}:${c.evidence[0].file}` : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      ) : tab === 'graph' ? (
+      )}
+
+      {tab === 'graph' && (
         <DependencyGraph
           root={scan.root_component}
           components={scan.components}
@@ -405,84 +525,107 @@ export function ResultsPage() {
           onSelect={setSelected}
           selectedKey={selected?.key}
         />
-      ) : (
+      )}
+
+      {tab === 'vulns' && (
         <div className="space-y-4">
           {!vulnsChecked ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-              <p className="font-semibold text-slate-900 dark:text-white">Vulnerabilities were not checked for this scan.</p>
-              <p className="mt-1 text-xs">
-                Re-scan with &ldquo;OSV Vulnerability Scan&rdquo; enabled to check eligible public third-party PURLs. First-party packages are always excluded and never sent to external APIs.
+            <div className="panel rounded-[6px] p-6">
+              <p className="text-sm font-medium">Vulnerabilities were not checked for this scan.</p>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                Re-scan with &ldquo;OSV check&rdquo; enabled to query eligible public third-party PURLs. First-party packages are always skipped and never leave the host.
               </p>
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="inline-flex items-center gap-2">
-                  {scan.vulnerabilities.findings.length === 0 ? (
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <div className="panel flex flex-wrap items-center justify-between gap-2 rounded-[6px] px-4 py-2.5 text-xs">
+                <div className="inline-flex items-center gap-2 text-[var(--ink-secondary)]">
+                  {vulnCount === 0 ? (
+                    <ShieldCheck className="h-4 w-4" style={{ color: 'var(--ok)' }} />
                   ) : (
-                    <ShieldAlert className="h-4 w-4 text-rose-600" />
+                    <ShieldAlert className="h-4 w-4" style={{ color: 'var(--danger)' }} />
                   )}
                   <span>
-                    {scan.vulnerabilities.offline ? 'Offline cache lookup' : 'Live OSV.dev lookup'} ·{' '}
-                    <strong>{scan.vulnerabilities.skipped_first_party}</strong> first-party package(s) isolated and skipped ·{' '}
-                    <strong>{scan.vulnerabilities.skipped_no_purl}</strong> unversioned/unsupported skipped
+                    {scan.vulnerabilities.offline ? 'Offline cache' : 'Live OSV.dev'} ·{' '}
+                    <strong className="tabular font-mono text-[var(--ink)]">{scan.vulnerabilities.skipped_first_party}</strong> first-party isolated ·{' '}
+                    <strong className="tabular font-mono text-[var(--ink)]">{scan.vulnerabilities.skipped_no_purl}</strong> unversioned/unsupported skipped
                   </span>
                 </div>
                 {scan.vulnerabilities.checked_at && (
-                  <span className="font-mono text-slate-500">Checked {scan.vulnerabilities.checked_at}</span>
+                  <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                    checked {scan.vulnerabilities.checked_at}
+                  </span>
                 )}
               </div>
 
               {scan.vulnerabilities.lookup_errors.length > 0 && (
-                <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                <div
+                  className="rounded-[4px] border px-4 py-2.5 text-xs"
+                  style={{
+                    borderColor: 'var(--warn-border)',
+                    backgroundColor: 'var(--warn-soft)',
+                    color: 'var(--warn)',
+                  }}
+                >
                   Lookup warning: {scan.vulnerabilities.lookup_errors.join(' | ')}
                 </div>
               )}
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
-                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-600 dark:bg-slate-950 dark:text-slate-400">
+              <div className="panel overflow-x-auto rounded-[6px]">
+                <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+                  <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Advisory ID</th>
-                      <th className="px-3 py-3 font-semibold">Severity</th>
-                      <th className="px-3 py-3 font-semibold">Package</th>
-                      <th className="px-3 py-3 font-semibold">Summary</th>
-                      <th className="px-3 py-3 font-semibold">Fixed Version(s)</th>
-                      <th className="px-3 py-3 font-semibold">Link</th>
+                      <th className="px-4 py-2.5 font-medium">Advisory</th>
+                      <th className="px-3 py-2.5 font-medium">Severity</th>
+                      <th className="px-3 py-2.5 font-medium">Package</th>
+                      <th className="px-3 py-2.5 font-medium">Summary</th>
+                      <th className="px-3 py-2.5 font-medium">Fixed in</th>
+                      <th className="px-3 py-2.5 font-medium">Ref</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {sortedFindings.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
-                          {scan.vulnerabilities.findings.length === 0
+                        <td colSpan={6} className="px-4 py-10 text-center text-[var(--ink-muted)]">
+                          {vulnCount === 0
                             ? 'No known vulnerabilities matched checked public third-party PURLs.'
                             : 'No findings match the selected severity filter.'}
                         </td>
                       </tr>
                     ) : (
                       sortedFindings.map((f, idx) => (
-                        <tr key={`${f.id}-${f.component_key}-${idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                          <td className="px-4 py-2.5 font-mono font-semibold whitespace-nowrap">{f.id}</td>
-                          <td className="px-3 py-2.5">
-                            <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${SEV_BADGE[f.severity]}`}>
+                        <tr key={`${f.id}-${f.component_key}-${idx}`} className="hover:bg-[var(--surface-subtle)]/60">
+                          <td className="whitespace-nowrap px-4 py-2.5 font-mono font-medium">{f.id}</td>
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <span
+                              className="tabular inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
+                              style={{
+                                backgroundColor: SEV_STYLE[f.severity].bg,
+                                color: SEV_STYLE[f.severity].color,
+                                borderColor: SEV_STYLE[f.severity].border,
+                              }}
+                            >
                               {f.severity}{f.cvss_score != null ? ` ${f.cvss_score}` : ''}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 font-mono whitespace-nowrap">
+                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-[var(--ink-secondary)]">
                             {f.component_name}@{f.component_version || '?'}
                           </td>
-                          <td className="max-w-md px-3 py-2.5 text-slate-700 dark:text-slate-300">
+                          <td className="max-w-md px-3 py-2.5 text-[var(--ink-secondary)]">
                             {f.summary || '—'}
                           </td>
-                          <td className="px-3 py-2.5 font-mono text-emerald-700 dark:text-emerald-400">
-                            {f.fixed_versions.length > 0 ? f.fixed_versions.join(', ') : 'None listed'}
+                          <td className="px-3 py-2.5 font-mono text-[11px]" style={{ color: f.fixed_versions.length > 0 ? 'var(--ok)' : 'var(--ink-muted)' }}>
+                            {f.fixed_versions.length > 0 ? f.fixed_versions.join(', ') : 'none listed'}
                           </td>
-                          <td className="px-3 py-2.5 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-3 py-2.5">
                             {f.advisory_url ? (
-                              <a href={f.advisory_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sky-700 underline dark:text-sky-400">
-                                View <ExternalLink className="h-3 w-3" />
+                              <a
+                                href={f.advisory_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--accent)] hover:underline"
+                              >
+                                link <ExternalLink className="h-3 w-3" />
                               </a>
                             ) : '—'}
                           </td>
@@ -498,79 +641,119 @@ export function ResultsPage() {
       )}
 
       {selected && (
-        <aside
-          aria-label="Component details"
-          className="fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto border-l border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-black/35"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelected(null);
+          }}
         >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold">{selected.namespace ? `${selected.namespace}/${selected.name}` : selected.name}</h2>
-              <p className="font-mono text-xs text-slate-500">{selected.purl || 'No PURL'}</p>
+          <aside
+            aria-label="Component details"
+            className="flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
+              <div className="min-w-0">
+                <h2 className="truncate text-base font-semibold">
+                  {selected.namespace ? `${selected.namespace}/${selected.name}` : selected.name}
+                </h2>
+                <div className="mt-1 flex items-center gap-2">
+                  <p className="truncate font-mono text-[11px] text-[var(--ink-muted)]">
+                    {selected.purl || 'No PURL'}
+                  </p>
+                  {selected.purl && <CopyButton text={selected.purl} label="Copy" />}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="rounded-[4px] p-1 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                aria-label="Close detail drawer"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <button type="button" onClick={() => setSelected(null)} className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close detail drawer">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <dl className="mt-5 grid grid-cols-2 gap-3 text-xs">
-            <div><dt className="text-slate-500">Version</dt><dd className="font-mono font-medium">{selected.version || 'NOASSERTION'}</dd></div>
-            <div><dt className="text-slate-500">Confidence</dt><dd className="font-medium capitalize">{selected.confidence}</dd></div>
-            <div><dt className="text-slate-500">Origin</dt><dd className="font-medium">{selected.origin}</dd></div>
-            <div><dt className="text-slate-500">Supplier</dt><dd className="font-medium">{selected.supplier || 'NOASSERTION'}</dd></div>
-            <div className="col-span-2"><dt className="text-slate-500">Licences</dt><dd className="font-medium">{selected.licenses.join(', ') || 'NOASSERTION'}</dd></div>
-          </dl>
 
-          <div className="mt-6">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Evidence ({selected.evidence.length})</h3>
-            <ul className="mt-2 space-y-2 text-xs">
-              {selected.evidence.map((ev, i) => (
-                <li key={i} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950">
-                  <div className="font-mono font-semibold text-sky-700 dark:text-sky-400">
-                    {ev.method} · {ev.file}{ev.line ? `:${ev.line}` : ''}
-                  </div>
-                  <div className="mt-0.5 text-slate-600 dark:text-slate-400">{ev.detail}</div>
-                </li>
-              ))}
-            </ul>
-          </div>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-[var(--border)] py-4 text-xs">
+              <div><dt className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Version</dt><dd className="tabular mt-0.5 font-mono">{selected.version || 'NOASSERTION'}</dd></div>
+              <div><dt className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Confidence</dt><dd className="mt-0.5 capitalize">{selected.confidence}</dd></div>
+              <div><dt className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Origin</dt><dd className="mt-0.5 font-mono">{selected.origin.replace('_', '-')}</dd></div>
+              <div><dt className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Supplier</dt><dd className="mt-0.5">{selected.supplier || 'NOASSERTION'}</dd></div>
+              <div className="col-span-2"><dt className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Licences</dt><dd className="mt-0.5">{selected.licenses.join(', ') || 'NOASSERTION'}</dd></div>
+            </dl>
 
-          {selected.hashes.length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Cryptographic Hashes</h3>
-              <ul className="mt-2 space-y-1.5 text-[11px] font-mono">
-                {selected.hashes.map((h, i) => (
-                  <li key={i} className="break-all rounded bg-slate-100 p-2 dark:bg-slate-950">
-                    <strong>{h.algorithm}:</strong> {h.value}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {(findingsByKey.get(selected.key) || []).length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-rose-600">Vulnerabilities</h3>
-              <ul className="mt-2 space-y-2 text-xs">
-                {(findingsByKey.get(selected.key) || []).map((f) => (
-                  <li key={f.id} className="rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/40">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-semibold">{f.id}</span>
-                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${SEV_BADGE[f.severity]}`}>{f.severity}</span>
+            <div className="border-b border-[var(--border)] py-4">
+              <h3 className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                Evidence ({selected.evidence.length})
+              </h3>
+              <ul className="mt-2.5 divide-y divide-[var(--border)] text-xs">
+                {selected.evidence.map((ev, i) => (
+                  <li key={i} className="py-2 first:pt-0 last:pb-0">
+                    <div className="font-mono text-[11px] font-medium text-[var(--accent)]">
+                      {ev.method} · {ev.file}{ev.line ? `:${ev.line}` : ''}
                     </div>
-                    {f.summary && <p className="mt-1 text-slate-700 dark:text-slate-300">{f.summary}</p>}
-                    {f.fixed_versions.length > 0 && (
-                      <p className="mt-1 font-mono text-[11px]">Fixed in: {f.fixed_versions.join(', ')}</p>
-                    )}
-                    {f.advisory_url && (
-                      <a href={f.advisory_url} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-sky-700 underline dark:text-sky-400">
-                        Advisory <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
+                    <div className="mt-0.5 text-[var(--ink-secondary)]">{ev.detail}</div>
                   </li>
                 ))}
               </ul>
             </div>
-          )}
-        </aside>
+
+            {selected.hashes.length > 0 && (
+              <div className="border-b border-[var(--border)] py-4">
+                <h3 className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                  Hashes
+                </h3>
+                <ul className="mt-2 space-y-1.5 font-mono text-[11px]">
+                  {selected.hashes.map((h, i) => (
+                    <li key={i} className="break-all rounded-[4px] border border-[var(--border)] bg-[var(--surface-subtle)] p-2">
+                      <span className="text-[var(--ink-muted)]">{h.algorithm} </span>
+                      <span>{h.value}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {(findingsByKey.get(selected.key) || []).length > 0 && (
+              <div className="py-4">
+                <h3 className="font-mono text-[10px] uppercase tracking-wider" style={{ color: 'var(--danger)' }}>
+                  Vulnerabilities
+                </h3>
+                <ul className="mt-2.5 space-y-2 text-xs">
+                  {(findingsByKey.get(selected.key) || []).map((f) => (
+                    <li
+                      key={f.id}
+                      className="rounded-[4px] border p-3"
+                      style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)' }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-medium text-[var(--ink)]">{f.id}</span>
+                        <span
+                          className="rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
+                          style={{
+                            backgroundColor: SEV_STYLE[f.severity].bg,
+                            color: SEV_STYLE[f.severity].color,
+                            borderColor: SEV_STYLE[f.severity].border,
+                          }}
+                        >
+                          {f.severity}
+                        </span>
+                      </div>
+                      {f.summary && <p className="mt-1.5 text-[var(--ink-secondary)]">{f.summary}</p>}
+                      {f.fixed_versions.length > 0 && (
+                        <p className="mt-1 font-mono text-[11px] text-[var(--ink)]">Fixed in: {f.fixed_versions.join(', ')}</p>
+                      )}
+                      {f.advisory_url && (
+                        <a href={f.advisory_url} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 font-mono text-[11px] text-[var(--accent)] hover:underline">
+                          Advisory <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </aside>
+        </div>
       )}
     </div>
   );

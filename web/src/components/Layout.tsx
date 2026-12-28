@@ -1,11 +1,31 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { KeyRound, Moon, Shield, Sun, X } from 'lucide-react';
+import { KeyRound, Moon, Sun, X } from 'lucide-react';
 import { fetchHealth, getApiKey, setApiKey, type HealthResponse } from '../api';
 
 interface LayoutProps {
   children: ReactNode;
 }
+
+function BrandMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" className="shrink-0">
+      <rect x="1.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="10.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="1.5" y="10.5" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="10.5" y="10.5" width="6" height="6" rx="1" fill="currentColor" />
+      <path d="M7.5 4.5H10.5M4.5 7.5V10.5M13.5 7.5V10.5M7.5 13.5H10.5" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Overview', end: true },
+  { to: '/scan', label: 'New Scan', end: false },
+  { to: '/history', label: 'History', end: false },
+  { to: '/compliance', label: 'Compliance', end: false },
+  { to: '/docs', label: 'Docs', end: false },
+];
 
 export function Layout({ children }: LayoutProps) {
   const [dark, setDark] = useState<boolean>(() => {
@@ -25,6 +45,15 @@ export function Layout({ children }: LayoutProps) {
   }, [dark]);
 
   useEffect(() => {
+    if (!keyOpen) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setKeyOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [keyOpen]);
+
+  useEffect(() => {
     let cancelled = false;
     fetchHealth()
       .then((h) => {
@@ -42,115 +71,140 @@ export function Layout({ children }: LayoutProps) {
   }, []);
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+    `relative flex h-12 items-center px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
       isActive
-        ? 'bg-sky-600 text-white'
-        : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+        ? 'text-[var(--ink)] after:absolute after:bottom-0 after:left-2.5 after:right-2.5 after:h-[2px] after:bg-[var(--ink)]'
+        : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
     }`;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-sky-600 focus:px-3 focus:py-2 focus:text-sm focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-[4px] focus:px-3 focus:py-2 focus:text-xs focus:font-medium btn-primary"
       >
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight text-slate-900 dark:text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white">
-              <Shield className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="text-base">SBOMForge</span>
-            <span className="hidden rounded border border-slate-300 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 sm:inline dark:border-slate-700 dark:text-slate-400">
-              SIH1449
-            </span>
-          </Link>
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-5">
+            <Link to="/" className="flex items-center gap-2 text-[var(--ink)] shrink-0">
+              <BrandMark />
+              <span className="text-[14px] font-semibold tracking-tight">SBOMForge</span>
+              <span className="hidden font-mono text-[10px] text-[var(--ink-muted)] sm:inline">
+                0.1.0
+              </span>
+            </Link>
 
-          <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-1">
-            <NavLink to="/" end className={navClass}>Overview</NavLink>
-            <NavLink to="/scan" className={navClass}>New Scan</NavLink>
-            <NavLink to="/history" className={navClass}>History &amp; Diff</NavLink>
-            <NavLink to="/compliance" className={navClass}>Compliance</NavLink>
-            <NavLink to="/docs" className={navClass}>Docs</NavLink>
-          </nav>
+            <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
+              {NAV_ITEMS.map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <span
-              className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs md:inline-flex ${
-                health
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : healthErr
-                  ? 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                  : 'border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
-              }`}
+              className="hidden items-center gap-1.5 pr-2 font-mono text-[11px] text-[var(--ink-muted)] lg:inline-flex"
               title={health ? `API v${health.version} (${health.database})` : 'API unreachable'}
             >
               <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  health ? 'bg-emerald-500' : healthErr ? 'bg-rose-500' : 'bg-slate-400'
-                }`}
+                className="h-1.5 w-1.5 rounded-full"
+                style={{
+                  backgroundColor: health
+                    ? 'var(--ok)'
+                    : healthErr
+                      ? 'var(--danger)'
+                      : 'var(--ink-muted)',
+                }}
               />
-              {health ? `API v${health.version}` : healthErr ? 'API Offline' : 'Connecting...'}
+              {health ? `api ${health.version}` : healthErr ? 'api offline' : 'checking'}
             </span>
 
             <button
               type="button"
               onClick={() => setKeyOpen(true)}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                hasKey
-                  ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/50'
-                  : 'border-amber-300 text-amber-800 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-950/50'
-              }`}
+              className="btn-secondary inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 text-[12px] font-medium"
               aria-label={hasKey ? 'API key configured — edit key' : 'Configure API key'}
             >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{hasKey ? 'Key Set' : 'API Key'}</span>
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" style={{ color: hasKey ? 'var(--ok)' : 'var(--warn)' }} />
+              <span className="hidden sm:inline">{hasKey ? 'Key set' : 'API key'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="btn-secondary inline-flex h-7 w-7 items-center justify-center rounded-[4px]"
               aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {dark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+              {dark ? <Sun className="h-3.5 w-3.5" aria-hidden="true" /> : <Moon className="h-3.5 w-3.5" aria-hidden="true" />}
             </button>
           </div>
         </div>
+
+        <nav
+          aria-label="Mobile navigation"
+          className="flex items-center gap-1 overflow-x-auto border-t border-[var(--border)] px-3 md:hidden"
+        >
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                `relative flex h-10 shrink-0 items-center px-2.5 text-[12px] font-medium ${
+                  isActive
+                    ? 'text-[var(--ink)] after:absolute after:bottom-0 after:left-2.5 after:right-2.5 after:h-[2px] after:bg-[var(--ink)]'
+                    : 'text-[var(--ink-muted)]'
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-8 sm:px-6">
         {children}
       </main>
 
-      <footer className="mt-12 border-t border-slate-200 py-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        SBOMForge — Custom &amp; polyglot SBOM generator. CycloneDX 1.7/1.6 · SPDX 2.3 · OSV.dev (third-party only) · Zero mock data.
+      <footer className="border-t border-[var(--border)]">
+        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2 px-4 py-4 font-mono text-[11px] text-[var(--ink-muted)] sm:px-6">
+          <span>SBOMForge · SIH1449</span>
+          <span>CycloneDX 1.7 / 1.6 · SPDX 2.3 · OSV.dev (third-party PURLs only)</span>
+        </div>
       </footer>
 
       {keyOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="apikey-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setKeyOpen(false);
+          }}
         >
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="panel w-full max-w-md rounded-[6px] p-5 shadow-lg">
             <div className="flex items-center justify-between">
-              <h2 id="apikey-title" className="text-base font-semibold">API Authentication Key</h2>
+              <h2 id="apikey-title" className="text-sm font-semibold">API authentication</h2>
               <button
                 type="button"
                 onClick={() => setKeyOpen(false)}
-                className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-[4px] p-1 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
                 aria-label="Close modal"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-              Stored in <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">sessionStorage</code> for this browser tab only and sent as <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">X-API-Key</code>. Matches <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">SBOMFORGE_API_KEY</code> on the server.
+            <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Kept in <code className="rounded bg-[var(--surface-subtle)] px-1 py-0.5 text-[11px]">sessionStorage</code> for this tab only and sent via{' '}
+              <code className="rounded bg-[var(--surface-subtle)] px-1 py-0.5 text-[11px]">X-API-Key</code>. Must match{' '}
+              <code className="rounded bg-[var(--surface-subtle)] px-1 py-0.5 text-[11px]">SBOMFORGE_API_KEY</code> on the server.
             </p>
             <form
               className="mt-4 space-y-3"
@@ -161,7 +215,7 @@ export function Layout({ children }: LayoutProps) {
                 setKeyOpen(false);
               }}
             >
-              <label htmlFor="api-key-input" className="block text-xs font-medium">
+              <label htmlFor="api-key-input" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
                 X-API-Key
               </label>
               <input
@@ -169,11 +223,11 @@ export function Layout({ children }: LayoutProps) {
                 type="password"
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
-                placeholder="Paste server SBOMFORGE_API_KEY"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-950"
+                placeholder="SBOMFORGE_API_KEY"
+                className="input-field w-full rounded-[4px] px-3 py-2 font-mono text-xs"
                 autoFocus
               />
-              <div className="flex justify-end gap-2">
+              <div className="flex items-center justify-between pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -182,16 +236,25 @@ export function Layout({ children }: LayoutProps) {
                     setHasKey(false);
                     setKeyOpen(false);
                   }}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                  className="text-xs text-[var(--ink-muted)] hover:text-[var(--danger)]"
                 >
-                  Clear
+                  Clear key
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700"
-                >
-                  Save Key
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setKeyOpen(false)}
+                    className="btn-secondary rounded-[4px] px-3 py-1.5 text-xs font-medium"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-primary rounded-[4px] px-3 py-1.5 text-xs font-medium"
+                  >
+                    Save
+                  </button>
+                </div>
               </div>
             </form>
           </div>

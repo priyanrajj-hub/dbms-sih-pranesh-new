@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Minus, Plus, RotateCcw } from 'lucide-react';
 import type { ComponentItem, DependencyEdge, Origin } from '../api';
 
 interface Props {
@@ -10,11 +11,11 @@ interface Props {
 }
 
 const ORIGIN_COLOR: Record<Origin | 'root', string> = {
-  root: '#0284c7',
-  first_party: '#059669',
-  vendored: '#d97706',
-  unmanaged: '#dc2626',
-  third_party: '#475569',
+  root: '#0f5f5c',
+  first_party: '#067647',
+  vendored: '#b45309',
+  unmanaged: '#b42318',
+  third_party: '#6b7280',
 };
 
 const MAX_NODES = 120;
@@ -28,7 +29,6 @@ export function DependencyGraph({ root, components, edges, onSelect, selectedKey
     allComps.set(root.key, root);
     for (const c of components) allComps.set(c.key, c);
 
-    // BFS layers from root, capped at MAX_NODES so large repos remain smooth & readable
     const adj = new Map<string, string[]>();
     for (const e of edges) {
       if (!allComps.has(e.parent) || !allComps.has(e.child)) continue;
@@ -63,7 +63,7 @@ export function DependencyGraph({ root, components, edges, onSelect, selectedKey
     }
 
     const colW = 280;
-    const rowH = 54;
+    const rowH = 52;
     const maxRows = Math.max(1, ...Array.from(layers.values()).map((a) => a.length));
     const width = Math.max(960, (layers.size + 0.5) * colW);
     const height = Math.max(360, Math.min(1800, maxRows * rowH + 80));
@@ -83,66 +83,82 @@ export function DependencyGraph({ root, components, edges, onSelect, selectedKey
   }, [root, components, edges]);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-xs dark:border-slate-800">
-        <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300">
+    <div className="panel rounded-[6px] overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-4 text-[var(--ink-secondary)]">
           {([
             ['root', 'Root'],
             ['first_party', 'First-party'],
             ['third_party', 'Third-party'],
             ['vendored', 'Vendored'],
-            ['unmanaged', 'Unmanaged AST'],
+            ['unmanaged', 'Unmanaged'],
           ] as const).map(([k, label]) => (
             <span key={k} className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: ORIGIN_COLOR[k] }} />
+              <span className="h-2.5 w-1 rounded-[1px]" style={{ backgroundColor: ORIGIN_COLOR[k] }} />
               {label}
             </span>
           ))}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {layout.truncated && (
             <button
               type="button"
               onClick={() => setShowAllHint((v) => !v)}
-              className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+              className="mr-1 rounded-[4px] border px-2 py-0.5 font-mono text-[10px]"
+              style={{
+                borderColor: 'var(--warn-border)',
+                backgroundColor: 'var(--warn-soft)',
+                color: 'var(--warn)',
+              }}
             >
-              Showing {layout.ordered.length}/{components.length + 1} nodes
+              {layout.ordered.length}/{components.length + 1} nodes
             </button>
           )}
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
-            className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="btn-secondary inline-flex h-6 w-6 items-center justify-center rounded-[4px]"
             aria-label="Zoom out graph"
           >
-            -
+            <Minus className="h-3 w-3" />
           </button>
-          <span className="w-10 text-center font-mono">{Math.round(zoom * 100)}%</span>
+          <span className="tabular w-10 text-center font-mono text-[11px] text-[var(--ink-secondary)]">
+            {Math.round(zoom * 100)}%
+          </span>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(2, Number((z + 0.15).toFixed(2))))}
-            className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="btn-secondary inline-flex h-6 w-6 items-center justify-center rounded-[4px]"
             aria-label="Zoom in graph"
           >
-            +
+            <Plus className="h-3 w-3" />
           </button>
           <button
             type="button"
             onClick={() => setZoom(1)}
-            className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="btn-secondary inline-flex h-6 items-center gap-1 rounded-[4px] px-2 text-[11px]"
+            aria-label="Reset zoom"
           >
+            <RotateCcw className="h-3 w-3" />
             Reset
           </button>
         </div>
       </div>
 
       {showAllHint && (
-        <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          Graph caps visual rendering at {MAX_NODES} BFS-closest nodes to keep SVG interaction responsive. Use the searchable table above to inspect all {components.length} components.
+        <p
+          className="border-b px-4 py-2 text-xs"
+          style={{
+            borderColor: 'var(--warn-border)',
+            backgroundColor: 'var(--warn-soft)',
+            color: 'var(--warn)',
+          }}
+        >
+          Graph caps rendering at {MAX_NODES} BFS-closest nodes to keep SVG interaction responsive. Use the Inventory tab to inspect all {components.length} components.
         </p>
       )}
 
-      <div className="max-h-[540px] overflow-auto p-3">
+      <div className="graph-canvas max-h-[560px] overflow-auto bg-[var(--bg)] p-4">
         <svg
           width={layout.width * zoom}
           height={layout.height * zoom}
@@ -159,11 +175,11 @@ export function DependencyGraph({ root, components, edges, onSelect, selectedKey
             return (
               <path
                 key={`${e.parent}-${e.child}-${i}`}
-                d={`M ${a.x + 105} ${a.y} C ${midX} ${a.y}, ${midX} ${b.y}, ${b.x - 105} ${b.y}`}
+                d={`M ${a.x + 106} ${a.y} C ${midX} ${a.y}, ${midX} ${b.y}, ${b.x - 106} ${b.y}`}
                 fill="none"
-                stroke={active ? '#0284c7' : '#94a3b8'}
-                strokeOpacity={selectedKey ? (active ? 0.95 : 0.15) : 0.4}
-                strokeWidth={active ? 2.2 : 1.2}
+                stroke={active ? 'var(--accent)' : 'var(--graph-edge)'}
+                strokeOpacity={selectedKey ? (active ? 1 : 0.14) : 0.55}
+                strokeWidth={active ? 1.8 : 1.1}
               />
             );
           })}
@@ -174,11 +190,11 @@ export function DependencyGraph({ root, components, edges, onSelect, selectedKey
             const color = isRoot ? ORIGIN_COLOR.root : ORIGIN_COLOR[item.origin];
             const isSel = selectedKey === k;
             const rawLabel = item.namespace ? `${item.namespace}/${item.name}` : item.name;
-            const label = rawLabel.length > 30 ? `${rawLabel.slice(0, 29)}…` : rawLabel;
+            const label = rawLabel.length > 26 ? `${rawLabel.slice(0, 25)}…` : rawLabel;
             return (
               <g
                 key={k}
-                transform={`translate(${p.x - 105}, ${p.y - 18})`}
+                transform={`translate(${p.x - 106}, ${p.y - 18})`}
                 onClick={() => onSelect(isRoot ? null : item)}
                 onKeyDown={(ev) => {
                   if (ev.key === 'Enter' || ev.key === ' ') {
@@ -193,20 +209,32 @@ export function DependencyGraph({ root, components, edges, onSelect, selectedKey
               >
                 <title>{`${rawLabel}${item.version ? `@${item.version}` : ''}`}</title>
                 <rect
-                  width="210"
+                  width="212"
                   height="36"
-                  rx="7"
-                  fill="currentColor"
-                  className="text-white dark:text-slate-950"
-                  stroke={isSel ? '#0284c7' : color}
-                  strokeWidth={isSel ? 2.8 : 1.6}
+                  rx="4"
+                  fill="var(--surface)"
+                  stroke={isSel ? 'var(--accent)' : 'var(--border-strong)'}
+                  strokeWidth={isSel ? 2 : 1}
                 />
-                <circle cx="13" cy="18" r="4.5" fill={color} />
-                <text x="24" y="15" fontSize="11" fontWeight="600" fill="currentColor" className="text-slate-900 dark:text-slate-100">
+                <rect x="0" y="0" width="4" height="36" rx="1" fill={color} />
+                <text
+                  x="13"
+                  y="15"
+                  fontSize="11"
+                  fontWeight="500"
+                  fill="var(--ink)"
+                  style={{ fontFamily: '"IBM Plex Mono", ui-monospace, monospace' }}
+                >
                   {label}
                 </text>
-                <text x="24" y="28" fontSize="9.5" fill="currentColor" className="text-slate-500 dark:text-slate-400">
-                  {item.version ? `@${item.version.slice(0, 16)}` : item.ecosystem}
+                <text
+                  x="13"
+                  y="28"
+                  fontSize="9.5"
+                  fill="var(--ink-muted)"
+                  style={{ fontFamily: '"IBM Plex Mono", ui-monospace, monospace' }}
+                >
+                  {item.version ? item.version.slice(0, 22) : item.ecosystem}
                 </text>
               </g>
             );

@@ -1,107 +1,149 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, FileCode2, GitBranch, Lock, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { CopyButton } from '../components/CopyButton';
+
+const CLI_SNIPPET = `# Generate validated CycloneDX 1.7 + separate VDR/VEX
+sbomforge scan . \\
+  --format cyclonedx \\
+  --output sbom.cdx.json \\
+  --vulns \\
+  --fail-on high
+
+# Emit SPDX 2.3 JSON and verify against official schema
+sbomforge scan . --format spdx --output sbom.spdx.json
+sbomforge validate sbom.cdx.json`;
 
 const ECOSYSTEMS = [
-  { name: 'Python', files: 'uv.lock, poetry.lock, Pipfile.lock, pyproject.toml, requirements*.txt' },
-  { name: 'JavaScript / TS', files: 'package-lock.json, yarn.lock (v1 & Berry), pnpm-lock.yaml, package.json' },
-  { name: 'Java', files: 'pom.xml, gradle.lockfile, build.gradle(.kts)' },
-  { name: 'Go', files: 'go.mod (MVS selection) + go.sum (dirhash only)' },
-  { name: 'Rust', files: 'Cargo.lock, Cargo.toml' },
-  { name: '.NET', files: 'packages.lock.json, *.csproj' },
-  { name: 'PHP', files: 'composer.lock, composer.json' },
-  { name: 'Ruby', files: 'Gemfile.lock' },
-  { name: 'C / C++', files: 'conan.lock, vcpkg.json' },
+  { name: 'Python', files: 'uv.lock · poetry.lock · Pipfile.lock · pyproject.toml · requirements*.txt', notes: 'Lockfile precedence; AST undeclared import detection' },
+  { name: 'JavaScript / TS', files: 'package-lock.json · yarn.lock · pnpm-lock.yaml · package.json', notes: 'Yarn v1 & Berry, pnpm v9, tree-sitter ES/CJS imports' },
+  { name: 'Java', files: 'pom.xml · gradle.lockfile · build.gradle(.kts)', notes: 'defusedxml parsing, BOM properties, JAR META-INF' },
+  { name: 'Go', files: 'go.mod · go.sum', notes: 'MVS version list from go.mod; go.sum dirhash only' },
+  { name: 'Rust', files: 'Cargo.lock · Cargo.toml', notes: 'Full crate checksums and dependency edges' },
+  { name: '.NET', files: 'packages.lock.json · *.csproj', notes: 'Direct, transitive, and project references' },
+  { name: 'PHP', files: 'composer.lock · composer.json', notes: 'Runtime/dev scopes and dist SHA-1 digests' },
+  { name: 'Ruby', files: 'Gemfile.lock', notes: 'GEM, PATH local gems, and CHECKSUMS blocks' },
+  { name: 'C / C++', files: 'conan.lock · vcpkg.json', notes: 'Conan v1/v2 refs and vcpkg overrides' },
 ];
 
 export function LandingPage() {
   return (
-    <div className="space-y-12">
-      <section className="rounded-2xl border border-slate-200 bg-white px-6 py-12 shadow-sm sm:px-10 dark:border-slate-800 dark:bg-slate-900">
-        <div className="max-w-3xl space-y-5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            SIH1449 · NTRO Smart Automation
+    <div className="space-y-14">
+      <section className="grid gap-10 border-b border-[var(--border)] pb-12 lg:grid-cols-12 lg:items-start">
+        <div className="space-y-6 lg:col-span-7">
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+            SIH1449 / NTRO Smart Automation
           </div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-5xl dark:text-white">
-            Complete SBOMs for open-source and in-house software.
+          <h1 className="max-w-2xl text-3xl font-semibold leading-[1.12] tracking-[-0.025em] sm:text-[44px]">
+            Software bills of materials for third-party and in-house code.
           </h1>
-          <p className="text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-300">
-            SBOMForge parses lockfiles and manifests across 9 ecosystems, uncovers first-party modules, vendored code, and undeclared AST imports, and emits schema-validated CycloneDX 1.7/1.6 and SPDX 2.3 documents with separate VDR/VEX reports.
+          <p className="max-w-xl text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+            Custom lockfile and manifest parsers across nine ecosystems, paired with first-party module discovery, vendored file inspection, and AST import detection. Every output validates against official CycloneDX 1.7/1.6 or SPDX 2.3 schemas.
           </p>
-          <div className="flex flex-wrap gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
               to="/scan"
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-700"
+              className="btn-primary inline-flex h-9 items-center gap-2 rounded-[4px] px-4 text-[13px] font-medium"
             >
               Scan a project
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             <Link
               to="/history"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="btn-secondary inline-flex h-9 items-center rounded-[4px] px-4 text-[13px] font-medium"
             >
-              View History &amp; Diff
+              History &amp; diff
             </Link>
             <Link
               to="/docs"
-              className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              className="inline-flex h-9 items-center gap-1 px-2 text-[13px] font-medium text-[var(--accent)] hover:underline"
             >
-              CLI &amp; CI Setup
+              CLI &amp; CI docs
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5">
+          <div className="overflow-hidden rounded-[6px] border border-[var(--border-strong)] bg-[var(--code-bg)] text-[var(--code-ink)]">
+            <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2">
+              <span className="font-mono text-[11px] text-white/60">cli — quickstart</span>
+              <CopyButton
+                text={CLI_SNIPPET}
+                label="Copy"
+                className="!border-white/15 !bg-white/5 !text-white/80 hover:!border-white/30 hover:!text-white"
+              />
+            </div>
+            <pre className="overflow-x-auto p-4 text-[12px] leading-[1.6]">{CLI_SNIPPET}</pre>
+          </div>
+          <div className="mt-3 grid grid-cols-3 border-t border-[var(--border)] pt-3 font-mono text-[11px]">
+            <div>
+              <div className="text-[var(--ink-muted)]">Formats</div>
+              <div className="mt-0.5 text-[var(--ink)]">CDX 1.7/1.6 · SPDX 2.3</div>
+            </div>
+            <div>
+              <div className="text-[var(--ink-muted)]">Advisories</div>
+              <div className="mt-0.5 text-[var(--ink)]">OSV.dev / VEX</div>
+            </div>
+            <div>
+              <div className="text-[var(--ink-muted)]">Default exec</div>
+              <div className="mt-0.5 text-[var(--ink)]">Static only</div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-8 md:grid-cols-3">
         {[
           {
-            icon: FileCode2,
-            title: 'In-House & Unmanaged Code',
-            desc: 'Detects first-party modules (git commit, SHA-256), vendored assets, JAR metadata, and undeclared Python/JS/TS AST imports via tree-sitter.',
+            idx: '01',
+            title: 'In-house & unmanaged discovery',
+            desc: 'Tags monorepo services with git commit and SHA-256 digests, inspects vendored banners and JAR META-INF, and flags undeclared Python and JS/TS imports via AST.',
           },
           {
-            icon: Lock,
-            title: 'Private Package Isolation',
-            desc: 'Internal namespaces and registries declared in sbomforge.yaml are tagged first-party and never sent to OSV.dev or any external API.',
+            idx: '02',
+            title: 'Private namespace isolation',
+            desc: 'Internal namespaces and registries listed in sbomforge.yaml are marked first-party and never transmitted to OSV.dev or any public API.',
           },
           {
-            icon: Zap,
-            title: 'Strict Standards & Speed',
-            desc: 'Validates every CycloneDX 1.7/1.6 (JSON/XML) and SPDX 2.3 (JSON/tag-value) document against official schemas with NTIA minimum-element checks.',
+            idx: '03',
+            title: 'Strict schema & policy gates',
+            desc: 'Validates JSON, XML, and tag-value output before returning, audits all 7 NTIA minimum elements without invented values, and exposes exit codes for CI.',
           },
-        ].map(({ icon: Icon, title, desc }) => (
-          <div
-            key={title}
-            className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <Icon className="h-5 w-5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-            <h2 className="mt-3 text-base font-semibold">{title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{desc}</p>
+        ].map((item) => (
+          <div key={item.idx} className="border-t border-[var(--ink)] pt-4">
+            <div className="font-mono text-[11px] text-[var(--ink-muted)]">{item.idx}</div>
+            <h2 className="mt-2 text-[15px] font-semibold tracking-tight">{item.title}</h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-[var(--ink-secondary)]">{item.desc}</p>
           </div>
         ))}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">Supported Ecosystems (Custom Built-in Parsers)</h2>
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-            <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
-            Zero project code execution by default
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[15px] font-semibold tracking-tight">Supported ecosystems</h2>
+          <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+            9 custom parsers · lockfiles preferred · manifest-only flagged incomplete
           </span>
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {ECOSYSTEMS.map((eco) => (
-            <div
-              key={eco.name}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950"
-            >
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                {eco.name}
-              </div>
-              <p className="mt-1 font-mono text-xs text-slate-600 dark:text-slate-400">{eco.files}</p>
-            </div>
-          ))}
+        <div className="panel overflow-x-auto rounded-[6px]">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-[13px]">
+            <thead className="bg-[var(--surface-subtle)] font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">Ecosystem</th>
+                <th className="px-4 py-2.5 font-medium">Files parsed</th>
+                <th className="px-4 py-2.5 font-medium">Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {ECOSYSTEMS.map((eco) => (
+                <tr key={eco.name} className="hover:bg-[var(--surface-subtle)]/60">
+                  <td className="whitespace-nowrap px-4 py-2.5 font-medium">{eco.name}</td>
+                  <td className="px-4 py-2.5 font-mono text-[12px] text-[var(--ink-secondary)]">{eco.files}</td>
+                  <td className="px-4 py-2.5 text-[12px] text-[var(--ink-muted)]">{eco.notes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
     </div>

@@ -1,78 +1,30 @@
-export function DocsPage() {
-  return (
-    <div className="mx-auto max-w-4xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Documentation</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          CLI usage, stable exit codes, versioned REST API endpoints, and CI/CD integration snippets.
-        </p>
-      </div>
+import { CopyButton } from '../components/CopyButton';
 
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-lg font-semibold">CLI Usage</h2>
-        <pre className="overflow-x-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100">{`# Generate validated CycloneDX 1.7 JSON (with OSV check & separate VEX)
+const CLI_EXAMPLES = `# CycloneDX 1.7 JSON with OSV check and separate VDR/VEX
 sbomforge scan . --format cyclonedx --output sbom.cdx.json --vulns --fail-on high
 
-# CycloneDX 1.6 for older consumers + XML
+# CycloneDX 1.6 XML for older consumers
 sbomforge scan . --format cyclonedx --spec-version 1.6 --xml --output sbom.cdx.xml
 
 # SPDX 2.3 JSON and tag-value
 sbomforge scan . --format spdx --output sbom.spdx.json
 sbomforge scan . --format spdx --tag-value --output sbom.spdx
 
-# Validate, diff, HTML/CSV reports, and REST server
+# Validate, diff, reports, and REST server
 sbomforge validate sbom.cdx.json
 sbomforge diff old.cdx.json new.spdx.json
 sbomforge report . --format html --output report.html
-sbomforge serve --host 0.0.0.0 --port 8000`}</pre>
-        <div className="overflow-x-auto pt-2">
-          <table className="min-w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800">
-                <th className="py-2 font-semibold">Exit Code</th>
-                <th className="py-2 font-semibold">Meaning</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800 font-mono">
-              <tr><td className="py-1.5">0</td><td className="font-sans">Success — valid SBOM, policy passed</td></tr>
-              <tr><td className="py-1.5">1</td><td className="font-sans">Runtime / I/O error</td></tr>
-              <tr><td className="py-1.5">2</td><td className="font-sans">Invalid CLI arguments or config</td></tr>
-              <tr><td className="py-1.5">3</td><td className="font-sans">Official schema validation failure</td></tr>
-              <tr><td className="py-1.5">4</td><td className="font-sans">Vulnerability severity threshold exceeded (--fail-on)</td></tr>
-              <tr><td className="py-1.5">5</td><td className="font-sans">SPDX licence allow/deny policy violation</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+sbomforge serve --host 0.0.0.0 --port 8000`;
 
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-lg font-semibold">REST API (v1)</h2>
-        <p className="text-xs text-slate-600 dark:text-slate-400">
-          All endpoints except <code>/health</code> require header <code>X-API-Key</code>. Interactive OpenAPI docs are served by the API at <code>/api/docs</code> (spec at <code>/api/v1/openapi.json</code>).
-        </p>
-        <ul className="space-y-1.5 font-mono text-xs text-slate-700 dark:text-slate-300">
-          <li>POST   /api/v1/scans               (zip upload or public https git_url)</li>
-          <li>GET    /api/v1/scans               (list persisted scans)</li>
-          <li>GET    /api/v1/scans/&#123;id&#125;          (full ScanResult JSON + evidence + NTIA)</li>
-          <li>GET    /api/v1/scans/&#123;id&#125;/events   (SSE live scan progress)</li>
-          <li>GET    /api/v1/scans/&#123;id&#125;/sbom?format=cyclonedx-json|cyclonedx-xml|cyclonedx-1.6-json|spdx-json|spdx-tv|vex-json|csv|html</li>
-          <li>GET    /api/v1/scans/&#123;id&#125;/vulnerabilities</li>
-          <li>POST   /api/v1/diff                (scan IDs JSON or multipart files)</li>
-          <li>GET    /health  &amp;  /api/v1/health</li>
-        </ul>
-      </section>
-
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-lg font-semibold">GitHub Composite Action (SHA-pinned)</h2>
-        <pre className="overflow-x-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100">{`- uses: priyanrajj-hub/dbms-sih-pranesh-new/action@<FULL_40_CHAR_COMMIT_SHA>
+const ACTION_SNIPPET = `- uses: priyanrajj-hub/dbms-sih-pranesh-new/action@<FULL_40_CHAR_COMMIT_SHA>
   with:
     path: "."
     format: "cyclonedx"
     spec-version: "1.7"
     vulns: "true"
-    fail-on: "high"`}</pre>
-        <h3 className="pt-2 text-sm font-semibold">sbomforge.yaml</h3>
-        <pre className="overflow-x-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100">{`organization: "Acme Corp"
+    fail-on: "high"`;
+
+const YAML_SNIPPET = `organization: "Acme Corp"
 supplier: "Acme Corp"
 internal_namespaces:
   - "acme-"
@@ -83,7 +35,121 @@ policy:
   fail_on_severity: high
   license_deny:
     - "GPL-3.0-only"
-    - "AGPL-3.0-only"`}</pre>
+    - "AGPL-3.0-only"`;
+
+const ENDPOINTS = [
+  { method: 'POST', path: '/api/v1/scans', desc: 'Start scan from multipart zip upload or public https git_url' },
+  { method: 'GET', path: '/api/v1/scans', desc: 'List persisted scans' },
+  { method: 'GET', path: '/api/v1/scans/{id}', desc: 'Full ScanResult JSON with evidence and NTIA check' },
+  { method: 'GET', path: '/api/v1/scans/{id}/events', desc: 'SSE live scan progress stream' },
+  { method: 'GET', path: '/api/v1/scans/{id}/sbom?format=...', desc: 'cyclonedx-json, cyclonedx-xml, cyclonedx-1.6-json, spdx-json, spdx-tv, vex-json, csv, html' },
+  { method: 'GET', path: '/api/v1/scans/{id}/vulnerabilities', desc: 'Tri-state vulnerability report' },
+  { method: 'POST', path: '/api/v1/diff', desc: 'Compare two scan IDs (JSON) or two uploaded SBOM files' },
+  { method: 'GET', path: '/health · /api/v1/health', desc: 'Unauthenticated liveness, DB, and runtime status' },
+];
+
+const EXIT_CODES = [
+  ['0', 'Success — valid SBOM, policy passed'],
+  ['1', 'Runtime or I/O error'],
+  ['2', 'Invalid CLI arguments or config'],
+  ['3', 'Official schema validation failure'],
+  ['4', 'Vulnerability severity threshold exceeded (--fail-on)'],
+  ['5', 'SPDX licence allow/deny policy violation'],
+];
+
+function CodeBlock({ title, code }: { title: string; code: string }) {
+  return (
+    <div className="overflow-hidden rounded-[6px] border border-[var(--border-strong)] bg-[var(--code-bg)] text-[var(--code-ink)]">
+      <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2">
+        <span className="font-mono text-[11px] text-white/60">{title}</span>
+        <CopyButton
+          text={code}
+          label="Copy"
+          className="!border-white/15 !bg-white/5 !text-white/80 hover:!border-white/30 hover:!text-white"
+        />
+      </div>
+      <pre className="overflow-x-auto p-4 text-[12px] leading-[1.6]">{code}</pre>
+    </div>
+  );
+}
+
+export function DocsPage() {
+  return (
+    <div className="max-w-4xl space-y-10">
+      <div className="border-b border-[var(--border)] pb-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Documentation</h1>
+        <p className="mt-1 text-[13px] text-[var(--ink-secondary)]">
+          CLI reference, exit codes, versioned REST API, and SHA-pinned GitHub Action setup.
+        </p>
+      </div>
+
+      <section className="space-y-4">
+        <h2 className="text-[15px] font-semibold tracking-tight">CLI usage</h2>
+        <CodeBlock title="shell" code={CLI_EXAMPLES} />
+        <div className="panel overflow-hidden rounded-[6px]">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+              <tr>
+                <th className="w-24 px-4 py-2.5 font-medium">Exit code</th>
+                <th className="px-4 py-2.5 font-medium">Meaning</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {EXIT_CODES.map(([code, desc]) => (
+                <tr key={code}>
+                  <td className="tabular px-4 py-2 font-mono font-medium">{code}</td>
+                  <td className="px-4 py-2 text-[var(--ink-secondary)]">{desc}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <div className="space-y-1">
+          <h2 className="text-[15px] font-semibold tracking-tight">REST API (v1)</h2>
+          <p className="text-xs text-[var(--ink-secondary)]">
+            Every route except <code className="font-mono">/health</code> requires header <code className="font-mono">X-API-Key</code>. Interactive OpenAPI docs are served at <code className="font-mono">/api/docs</code> (spec at <code className="font-mono">/api/v1/openapi.json</code>).
+          </p>
+        </div>
+        <div className="panel overflow-x-auto rounded-[6px]">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+              <tr>
+                <th className="w-20 px-4 py-2.5 font-medium">Method</th>
+                <th className="px-3 py-2.5 font-medium">Endpoint</th>
+                <th className="px-4 py-2.5 font-medium">Description</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {ENDPOINTS.map((ep) => (
+                <tr key={`${ep.method}-${ep.path}`}>
+                  <td className="px-4 py-2.5">
+                    <span
+                      className="inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-medium"
+                      style={
+                        ep.method === 'POST'
+                          ? { borderColor: 'var(--warn-border)', backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }
+                          : { borderColor: 'var(--ok-border)', backgroundColor: 'var(--ok-soft)', color: 'var(--ok)' }
+                      }
+                    >
+                      {ep.method}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-[var(--ink)]">{ep.path}</td>
+                  <td className="px-4 py-2.5 text-[var(--ink-secondary)]">{ep.desc}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-[15px] font-semibold tracking-tight">CI integration</h2>
+        <CodeBlock title=".github/workflows/sbom.yml" code={ACTION_SNIPPET} />
+        <CodeBlock title="sbomforge.yaml" code={YAML_SNIPPET} />
       </section>
     </div>
   );
