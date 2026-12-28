@@ -1,0 +1,509 @@
+"""FastAPI REST service (versioned /api/v1) for SBOMForge."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import tempfile
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
+from pydantic import BaseModel
+
+from sbomforge_api.security import (
+    SecurityValidationError,
+    SlidingWindowRateLimiter,
+    clone_public_repo,
+    safe_extract_zip,
+    verify_api_key,
+)
+from sbomforge_api.settings import ApiSettings
+from sbomforge_core import __version__
+from sbomforge_core.diff import diff_sbom_contents, diff_scan_results
+from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
+from sbomforge_core.emit.reports import emit_csv, emit_html
+from sbomforge_core.emit.spdx import emit_spdx
+from sbomforge_core.models import ScanResult, Severity
+from sbomforge_core.scanner import scan_project
+from sbomforge_core.storage import Storage
+
+_STARTED_AT = time.monotonic()
+
+
+class DiffByIdRequest(BaseModel):
+    old_scan_id: str
+    new_scan_id: str
+
+
+class ProgressBus:
+    """In-memory scan stage event history for SSE streaming."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._events: dict[str, list[dict[str, str]]] = {}
+
+    def push(self, scan_id: str, stage: str, message: str) -> None:
+        with self._lock:
+            self._events.setdefault(scan_id, []).append({"stage": stage, "message": message})
+
+    def list_from(self, scan_id: str, idx: int) -> list[dict[str, str]]:
+        with self._lock:
+            evs = self._events.get(scan_id, [])
+            return list(evs[idx:])
+
+
+def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
+    settings = settings_override or ApiSettings()
+    storage = Storage(settings.database_url)
+    limiter = SlidingWindowRateLimiter(settings.rate_limit_per_min)
+    bus = ProgressBus()
+    executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="sbomforge-scan")
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        executor.shutdown(wait=False)
+        storage.close()
+
+    app = FastAPI(
+        title="SBOMForge API",
+        version=__version__,
+        description="Versioned REST API for generating, validating, diffing, and auditing polyglot & in-house SBOMs.",
+        openapi_url="/openapi.json",
+        docs_url="/docs",
+        redoc_url="/redoc",
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.state.storage = storage
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "X-API-Key"],
+    )
+
+    @app.middleware("http")
+    async def security_headers_middleware(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def require_auth(
+        request: Request,
+        x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    ) -> str:
+        verify_api_key(x_api_key, settings.api_key)
+        client_id = (request.client.host if request.client else "unknown") + ":" + (x_api_key or "")[:8]
+        if not limiter.allow(client_id):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Rate limit exceeded. Retry shortly.",
+            )
+        return client_id
+
+    def _run_scan_job(
+        scan_id: str,
+        *,
+        source_type: str,
+        source_label: str,
+        zip_temp_file: Path | None,
+        git_url: str | None,
+        check_vulns: bool,
+        offline: bool,
+        fail_on: Severity | None,
+    ) -> dict[str, Any]:
+        tmp_dir = Path(tempfile.mkdtemp(prefix="sbomforge-api-"))
+        clone_ms: float | None = None
+        try:
+            bus.push(scan_id, "prepare", "Preparing isolated temporary workspace")
+            if source_type == "zip" and zip_temp_file is not None:
+                extract_root = tmp_dir / "src"
+                extract_root.mkdir(parents=True, exist_ok=True)
+                bus.push(scan_id, "extract", "Validating and extracting archive")
+                safe_extract_zip(
+                    zip_temp_file,
+                    extract_root,
+                    max_uncompressed_bytes=settings.max_uncompressed_bytes,
+                    max_files=settings.max_files,
+                    max_compression_ratio=settings.max_compression_ratio,
+                )
+                # If archive contains a single top-level wrapper folder, scan inside it cleanly
+                children = [p for p in extract_root.iterdir()]
+                target = children[0] if (len(children) == 1 and children[0].is_dir()) else extract_root
+            elif source_type == "git" and git_url is not None:
+                target = tmp_dir / "repo"
+                bus.push(scan_id, "clone", "Cloning validated public HTTPS repository")
+                clone_ms = clone_public_repo(git_url, target, timeout_sec=settings.git_timeout_sec)
+            else:
+                raise SecurityValidationError("Missing scan source.")
+
+            # HARD RULE: deep=False on all API scans (never execute uploaded code)
+            result = scan_project(
+                target,
+                deep=False,
+                enable_inhouse=True,
+                check_vulns=check_vulns,
+                offline=offline,
+                fail_on=fail_on,
+                storage=storage if check_vulns else None,
+                progress=lambda st, msg: bus.push(scan_id, st, msg),
+            )
+            result.metadata.root_path = source_label
+            if clone_ms is not None:
+                result.metadata.extra["clone_ms"] = clone_ms
+            vuln_ms = result.metadata.extra.get("vuln_lookup_ms")
+
+            storage.save_scan(
+                scan_id=scan_id,
+                root_name=result.metadata.root_name,
+                root_version=result.metadata.root_version,
+                source_type=source_type,
+                source_label=source_label,
+                duration_ms=result.metadata.duration_ms,
+                clone_ms=clone_ms,
+                vuln_lookup_ms=float(vuln_ms) if isinstance(vuln_ms, (int, float)) else None,
+                component_count=len(result.components),
+                vuln_count=len(result.vulnerabilities.findings),
+                incomplete=result.metadata.incomplete,
+                policy_passed=result.policy.passed,
+                status="completed",
+                result_json=result.model_dump_json(),
+            )
+            bus.push(scan_id, "completed", f"Scan complete: {len(result.components)} components")
+            return {
+                "id": scan_id,
+                "status": "completed",
+                "root_name": result.metadata.root_name,
+                "component_count": len(result.components),
+                "vuln_count": len(result.vulnerabilities.findings),
+                "incomplete": result.metadata.incomplete,
+                "policy_passed": result.policy.passed,
+                "duration_ms": result.metadata.duration_ms,
+            }
+        except Exception as exc:
+            bus.push(scan_id, "failed", str(exc))
+            storage.save_scan(
+                scan_id=scan_id,
+                root_name=source_label[:120] or "failed-scan",
+                root_version=None,
+                source_type=source_type,
+                source_label=source_label,
+                duration_ms=0.0,
+                clone_ms=clone_ms,
+                component_count=0,
+                vuln_count=0,
+                incomplete=True,
+                policy_passed=False,
+                status="failed",
+                error_message=str(exc),
+                result_json="{}",
+            )
+            raise
+        finally:
+            if zip_temp_file is not None:
+                zip_temp_file.unlink(missing_ok=True)
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    @app.get("/health", tags=["health"])
+    @app.get("/api/v1/health", tags=["health"])
+    def health() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "version": __version__,
+            "uptime_sec": round(time.monotonic() - _STARTED_AT, 1),
+            "database": "ok",
+        }
+
+    @app.post("/api/v1/scans", tags=["scans"], dependencies=[Depends(require_auth)])
+    async def create_scan(
+        file: UploadFile | None = File(default=None),  # noqa: B008
+        git_url: str | None = Form(default=None),
+        check_vulns: bool = Form(default=False),
+        offline: bool = Form(default=False),
+        fail_on: Severity | None = Form(default=None),  # noqa: B008
+        async_scan: bool = Form(default=False),
+    ) -> Response:
+        if (file is None and not git_url) or (file is not None and git_url):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Provide either a ZIP 'file' upload or a public https 'git_url' (not both).",
+            )
+
+        scan_id = uuid.uuid4().hex
+        zip_temp_file: Path | None = None
+        if file is not None:
+            source_type = "zip"
+            source_label = (file.filename or "upload.zip")[:255]
+            fd, raw_tmp = tempfile.mkstemp(prefix="sbomforge-up-", suffix=".zip")
+            zip_temp_file = Path(raw_tmp)
+            total_written = 0
+            try:
+                with open(fd, "wb") as out:
+                    while True:
+                        chunk = await file.read(65536)
+                        if not chunk:
+                            break
+                        total_written += len(chunk)
+                        if total_written > settings.max_upload_bytes:
+                            raise HTTPException(
+                                status_code=status.HTTP_413_CONTENT_ENTITY_TOO_LARGE,
+                                detail=f"Upload exceeds limit of {settings.max_upload_bytes // (1024 * 1024)} MB.",
+                            )
+                        out.write(chunk)
+            except Exception:
+                zip_temp_file.unlink(missing_ok=True)
+                raise
+        else:
+            source_type = "git"
+            source_label = (git_url or "").strip()
+
+        storage.save_scan(
+            scan_id=scan_id,
+            root_name=source_label[:120] or "pending",
+            root_version=None,
+            source_type=source_type,
+            source_label=source_label,
+            duration_ms=0.0,
+            component_count=0,
+            vuln_count=0,
+            incomplete=False,
+            policy_passed=True,
+            status="running",
+            result_json="{}",
+        )
+        bus.push(scan_id, "queued", "Scan accepted")
+
+        fut = executor.submit(
+            _run_scan_job,
+            scan_id,
+            source_type=source_type,
+            source_label=source_label,
+            zip_temp_file=zip_temp_file,
+            git_url=git_url,
+            check_vulns=check_vulns,
+            offline=offline,
+            fail_on=fail_on,
+        )
+
+        if async_scan:
+            return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content={"id": scan_id, "status": "running"})
+
+        try:
+            summary = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: fut.result(timeout=settings.scan_timeout_sec),
+            )
+            return JSONResponse(status_code=status.HTTP_201_CREATED, content=summary)
+        except FuturesTimeout as exc:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail=f"Scan timed out after {settings.scan_timeout_sec}s.",
+            ) from exc
+        except SecurityValidationError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    @app.get("/api/v1/scans", tags=["scans"], dependencies=[Depends(require_auth)])
+    def list_scans(
+        limit: int = Query(default=100, ge=1, le=500),
+    ) -> list[dict[str, Any]]:
+        recs = storage.list_scans(limit=limit)
+        return [
+            {
+                "id": r.id,
+                "root_name": r.root_name,
+                "root_version": r.root_version,
+                "source_type": r.source_type,
+                "source_label": r.source_label,
+                "created_at": r.created_at.isoformat(),
+                "duration_ms": r.duration_ms,
+                "clone_ms": r.clone_ms,
+                "vuln_lookup_ms": r.vuln_lookup_ms,
+                "component_count": r.component_count,
+                "vuln_count": r.vuln_count,
+                "incomplete": r.incomplete,
+                "policy_passed": r.policy_passed,
+                "status": r.status,
+                "error_message": r.error_message,
+            }
+            for r in recs
+        ]
+
+    @app.get("/api/v1/scans/{scan_id}", tags=["scans"], dependencies=[Depends(require_auth)])
+    def get_scan(scan_id: str) -> dict[str, Any]:
+        rec = storage.get_scan(scan_id)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Scan not found.")
+        if rec.status != "completed":
+            return {"id": rec.id, "status": rec.status, "error_message": rec.error_message}
+        data = json.loads(rec.result_json)
+        data["id"] = rec.id
+        data["status"] = rec.status
+        data["source_type"] = rec.source_type
+        data["source_label"] = rec.source_label
+        data["created_at"] = rec.created_at.isoformat()
+        return data
+
+    @app.get("/api/v1/scans/{scan_id}/events", tags=["scans"], dependencies=[Depends(require_auth)])
+    async def scan_events(scan_id: str) -> StreamingResponse:
+        rec = storage.get_scan(scan_id)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Scan not found.")
+
+        async def _stream():
+            idx = 0
+            for _ in range(300):
+                events = bus.list_from(scan_id, idx)
+                for ev in events:
+                    idx += 1
+                    yield f"data: {json.dumps(ev)}\n\n"
+                    if ev["stage"] in {"completed", "failed"}:
+                        return
+                cur = storage.get_scan(scan_id)
+                if cur and cur.status in {"completed", "failed"} and not bus.list_from(scan_id, idx):
+                    yield f"data: {json.dumps({'stage': cur.status, 'message': cur.error_message or 'Done'})}\n\n"
+                    return
+                await asyncio.sleep(0.25)
+
+        return StreamingResponse(_stream(), media_type="text/event-stream")
+
+    @app.get("/api/v1/scans/{scan_id}/sbom", tags=["scans"], dependencies=[Depends(require_auth)])
+    def download_sbom(
+        scan_id: str,
+        format: str = Query(default="cyclonedx-json"),
+    ) -> Response:
+        rec = storage.get_scan(scan_id)
+        if rec is None or rec.status != "completed":
+            raise HTTPException(status_code=404, detail="Completed scan not found.")
+        scan = ScanResult.model_validate_json(rec.result_json)
+        fmt = format.lower()
+        name_slug = rec.root_name.replace("/", "_").replace(":", "_")[:60] or scan_id[:8]
+
+        if fmt in {"cyclonedx-json", "cyclonedx", "cdx"}:
+            return Response(
+                content=emit_cyclonedx(scan, output_format="json", spec_version="1.7"),
+                media_type="application/vnd.cyclonedx+json",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}.cdx.json"'},
+            )
+        if fmt == "cyclonedx-1.6-json":
+            return Response(
+                content=emit_cyclonedx(scan, output_format="json", spec_version="1.6"),
+                media_type="application/vnd.cyclonedx+json",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}-1.6.cdx.json"'},
+            )
+        if fmt == "cyclonedx-xml":
+            return Response(
+                content=emit_cyclonedx(scan, output_format="xml", spec_version="1.7"),
+                media_type="application/vnd.cyclonedx+xml",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}.cdx.xml"'},
+            )
+        if fmt == "cyclonedx-1.6-xml":
+            return Response(
+                content=emit_cyclonedx(scan, output_format="xml", spec_version="1.6"),
+                media_type="application/vnd.cyclonedx+xml",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}-1.6.cdx.xml"'},
+            )
+        if fmt in {"spdx-json", "spdx"}:
+            return Response(
+                content=emit_spdx(scan, output_format="json"),
+                media_type="application/spdx+json",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}.spdx.json"'},
+            )
+        if fmt in {"spdx-tv", "spdx-tag-value"}:
+            return PlainTextResponse(
+                content=emit_spdx(scan, output_format="tag-value"),
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}.spdx"'},
+            )
+        if fmt == "vex-json":
+            return Response(
+                content=emit_cyclonedx_vex(scan, output_format="json", spec_version="1.7"),
+                media_type="application/vnd.cyclonedx+json",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}.vex.json"'},
+            )
+        if fmt == "vex-xml":
+            return Response(
+                content=emit_cyclonedx_vex(scan, output_format="xml", spec_version="1.7"),
+                media_type="application/vnd.cyclonedx+xml",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}.vex.xml"'},
+            )
+        if fmt == "csv":
+            return Response(
+                content=emit_csv(scan),
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}.csv"'},
+            )
+        if fmt == "html":
+            return Response(
+                content=emit_html(scan),
+                media_type="text/html; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}.html"'},
+            )
+        raise HTTPException(status_code=400, detail=f"Unsupported format: {format}")
+
+    @app.get("/api/v1/scans/{scan_id}/vulnerabilities", tags=["scans"], dependencies=[Depends(require_auth)])
+    def get_vulnerabilities(scan_id: str) -> dict[str, Any]:
+        rec = storage.get_scan(scan_id)
+        if rec is None or rec.status != "completed":
+            raise HTTPException(status_code=404, detail="Completed scan not found.")
+        scan = ScanResult.model_validate_json(rec.result_json)
+        return scan.vulnerabilities.model_dump(mode="json")
+
+    @app.post("/api/v1/diff", tags=["diff"], dependencies=[Depends(require_auth)])
+    async def diff_endpoint(request: Request) -> dict[str, Any]:
+        ctype = request.headers.get("content-type", "")
+        if "multipart/form-data" in ctype:
+            form = await request.form()
+            old_f = form.get("old_file")
+            new_f = form.get("new_file")
+            if not old_f or not new_f or not hasattr(old_f, "read") or not hasattr(new_f, "read"):
+                raise HTTPException(status_code=400, detail="Provide 'old_file' and 'new_file' SBOM uploads.")
+            old_txt = (await old_f.read()).decode("utf-8", errors="replace")
+            new_txt = (await new_f.read()).decode("utf-8", errors="replace")
+            diff = diff_sbom_contents(
+                old_txt,
+                new_txt,
+                old_name=getattr(old_f, "filename", "old.json"),
+                new_name=getattr(new_f, "filename", "new.json"),
+            )
+            return diff.model_dump(mode="json")
+
+        body = DiffByIdRequest.model_validate(await request.json())
+        old_rec = storage.get_scan(body.old_scan_id)
+        new_rec = storage.get_scan(body.new_scan_id)
+        if old_rec is None or new_rec is None or old_rec.status != "completed" or new_rec.status != "completed":
+            raise HTTPException(status_code=404, detail="One or both scan IDs were not found or not completed.")
+        diff = diff_scan_results(json.loads(old_rec.result_json), json.loads(new_rec.result_json))
+        return diff.model_dump(mode="json")
+
+    return app
+
+
+# Module-level app for `uvicorn sbomforge_api.main:app`
+app = create_app()
