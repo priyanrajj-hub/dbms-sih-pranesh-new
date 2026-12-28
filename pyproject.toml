@@ -3,7 +3,10 @@ name = "sbomforge-workspace"
 version = "0.1.0"
 description = "SBOMForge monorepo workspace for custom and polyglot SBOM generation."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "sbomforge-api",
+    "sbomforge-core",
+]
 
 [tool.uv.workspace]
 members = ["core", "cli", "api"]

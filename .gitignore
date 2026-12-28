@@ -53,3 +53,6 @@ tests/benchmark/.work/
 Thumbs.db
 .idea/
 .vscode/*.log
+
+.vercel
+.env*

@@ -1390,6 +1390,10 @@ requires-dist = [
 name = "sbomforge-workspace"
 version = "0.1.0"
 source = { virtual = "." }
+dependencies = [
+    { name = "sbomforge-api" },
+    { name = "sbomforge-core" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -1399,6 +1403,10 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [
+    { name = "sbomforge-api", editable = "api" },
+    { name = "sbomforge-core", editable = "core" },
+]
 
 [package.metadata.requires-dev]
 dev = [
