@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from enum import StrEnum
 from pathlib import Path
@@ -12,11 +11,14 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from sbomforge_core.diff import diff_sbom_contents
 from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
 from sbomforge_core.emit.reports import emit_csv, emit_html
+from sbomforge_core.emit.sign import sign_sbom_bytes
 from sbomforge_core.emit.spdx import emit_spdx
 from sbomforge_core.models import Severity
 from sbomforge_core.scanner import scan_project
+from sbomforge_core.storage import Storage
 from sbomforge_core.validate import (
     validate_cyclonedx_json,
     validate_cyclonedx_xml,
@@ -53,12 +55,14 @@ def scan(
     spec_version: Annotated[str, typer.Option("--spec-version", help="CycloneDX spec version (1.7 or 1.6).")] = "1.7",
     xml: Annotated[bool, typer.Option("--xml", help="Emit CycloneDX XML instead of JSON.")] = False,
     tag_value: Annotated[bool, typer.Option("--tag-value", help="Emit SPDX tag-value instead of JSON.")] = False,
-    vulns: Annotated[bool, typer.Option("--vulns", help="Check third-party PURLs against OSV.dev (Phase 3).")] = False,
-    offline: Annotated[bool, typer.Option("--offline", help="Disable outbound network calls.")] = False,
-    deep: Annotated[bool, typer.Option("--deep", help="Run sandboxed native resolvers (opt-in, Phase 3).")] = False,
-    fail_on: Annotated[Severity | None, typer.Option("--fail-on", help="Exit 4 if findings meet or exceed severity.")] = None,
+    vulns: Annotated[bool, typer.Option("--vulns", help="Query OSV.dev for public third-party PURLs.")] = False,
+    offline: Annotated[bool, typer.Option("--offline", help="Disable outbound network calls (use cache only).")] = False,
+    deep: Annotated[bool, typer.Option("--deep", help="Opt-in sandboxed native resolver check.")] = False,
+    fail_on: Annotated[Severity | None, typer.Option("--fail-on", help="Exit 4 if vulns meet/exceed severity.")] = None,
     vex_output: Annotated[Path | None, typer.Option("--vex-output", help="Separate CycloneDX VDR/VEX output path.")] = None,
+    sign_key: Annotated[Path | None, typer.Option("--sign-key", help="Ed25519 PEM private key for detached signing.")] = None,
     config: Annotated[Path | None, typer.Option("--config", "-c", help="Path to sbomforge.yaml.")] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", help="SQLAlchemy DB URL for OSV cache.")] = None,
     report_html: Annotated[Path | None, typer.Option("--html-report", help="Write HTML summary report.")] = None,
     report_csv: Annotated[Path | None, typer.Option("--csv-report", help="Write CSV summary report.")] = None,
 ) -> None:
@@ -71,16 +75,24 @@ def scan(
         console.print(f"[red]Error:[/red] --spec-version must be 1.7 or 1.6 (got {spec_version})")
         raise typer.Exit(EXIT_USAGE)
 
+    if sign_key is not None and not sign_key.is_file():
+        console.print(f"[red]Error:[/red] signing key not found: {sign_key}")
+        raise typer.Exit(EXIT_USAGE)
+
+    storage = Storage(db_url) if (vulns or db_url) else None
     try:
-        result = scan_project(path, config_path=config, deep=deep)
+        result = scan_project(
+            path,
+            config_path=config,
+            deep=deep,
+            check_vulns=vulns,
+            offline=offline,
+            fail_on=fail_on,
+            storage=storage,
+        )
     except Exception as exc:
         console.print(f"[red]Scan failed:[/red] {exc}")
         raise typer.Exit(EXIT_ERROR) from exc
-
-    if vulns or offline:
-        result.vulnerabilities.offline = offline
-        if vulns:
-            console.print("[yellow]Note:[/yellow] OSV vulnerability lookup is scheduled for Phase 3; marking components not_checked.")
 
     try:
         if format == OutputFmt.CYCLONEDX:
@@ -108,13 +120,20 @@ def scan(
     if output is not None:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(payload, encoding="utf-8")
+        if sign_key is not None:
+            sig_env = sign_sbom_bytes(payload.encode("utf-8"), sign_key, artifact_name=output.name)
+            output.with_suffix(output.suffix + ".sig.json").write_text(sig_env, encoding="utf-8")
     else:
         sys.stdout.write(payload)
 
-    if vex_output is not None:
+    # Emit separate VDR/VEX document by default when --vulns is enabled (and path given or --vex-output set)
+    vex_target = vex_output
+    if vex_target is None and vulns and output is not None:
+        vex_target = output.with_suffix(output.suffix + ".vex.json" if not xml else output.suffix + ".vex.xml")
+    if vex_target is not None:
         vex_payload = emit_cyclonedx_vex(result, output_format="xml" if xml else "json", spec_version=spec_version)
-        vex_output.parent.mkdir(parents=True, exist_ok=True)
-        vex_output.write_text(vex_payload, encoding="utf-8")
+        vex_target.parent.mkdir(parents=True, exist_ok=True)
+        vex_target.write_text(vex_payload, encoding="utf-8")
 
     if report_html is not None:
         report_html.parent.mkdir(parents=True, exist_ok=True)
@@ -127,12 +146,22 @@ def scan(
     console.print(
         f"[green]OK[/green] {len(result.components)} components | "
         f"{len(result.edges)} edges | "
+        f"vulns={len(result.vulnerabilities.findings)} | "
         f"incomplete={result.metadata.incomplete} | "
         f"{result.metadata.duration_ms:.1f} ms | "
         f"validated {vreport.format} {vreport.spec_version}"
     )
-    if fail_on is not None and not result.policy.passed:
+
+    if result.policy.severity_violations:
+        console.print(f"[red]Policy failed (severity threshold):[/red] {len(result.policy.severity_violations)} violation(s)")
+        for v in result.policy.severity_violations[:10]:
+            console.print(f"  - {v.component_name}: {v.detail}")
         raise typer.Exit(EXIT_VULN_THRESHOLD)
+    if result.policy.license_violations:
+        console.print(f"[red]Policy failed (license):[/red] {len(result.policy.license_violations)} violation(s)")
+        for v in result.policy.license_violations[:10]:
+            console.print(f"  - {v.component_name}: {v.detail}")
+        raise typer.Exit(EXIT_LICENSE_POLICY)
 
 
 @app.command()
@@ -187,14 +216,40 @@ def report(
 def diff(
     old_sbom: Annotated[Path, typer.Argument(help="Baseline SBOM file.")],
     new_sbom: Annotated[Path, typer.Argument(help="Target SBOM file.")],
+    json_output: Annotated[bool, typer.Option("--json", help="Emit diff as JSON.")] = False,
 ) -> None:
-    """Compare two SBOMs (added, removed, upgraded). Full engine lands in Phase 3."""
+    """Compare two SBOMs (CycloneDX or SPDX) for added, removed, upgraded, and downgraded components."""
     if not old_sbom.is_file() or not new_sbom.is_file():
         console.print("[red]Error:[/red] both SBOM files must exist.")
         raise typer.Exit(EXIT_USAGE)
-    # Minimal honest notice until Phase 3 implements full cross-format diff
-    console.print(json.dumps({"status": "pending_phase_3", "old": str(old_sbom), "new": str(new_sbom)}))
-    raise typer.Exit(EXIT_ERROR)
+    try:
+        res = diff_sbom_contents(
+            old_sbom.read_text(encoding="utf-8"),
+            new_sbom.read_text(encoding="utf-8"),
+            old_name=old_sbom.name,
+            new_name=new_sbom.name,
+        )
+    except Exception as exc:
+        console.print(f"[red]Diff failed:[/red] {exc}")
+        raise typer.Exit(EXIT_ERROR) from exc
+
+    if json_output:
+        sys.stdout.write(res.model_dump_json(indent=2) + "\n")
+        raise typer.Exit(EXIT_OK)
+
+    console.print(
+        f"Added: {len(res.added)} | Removed: {len(res.removed)} | "
+        f"Upgraded: {len(res.upgraded)} | Downgraded: {len(res.downgraded)} | "
+        f"Unchanged: {res.unchanged_count}"
+    )
+    for item in res.added:
+        console.print(f"  [green]+[/green] {item.name}@{item.version or 'UNKNOWN'}")
+    for item in res.removed:
+        console.print(f"  [red]-[/red] {item.name}@{item.version or 'UNKNOWN'}")
+    for ch in res.upgraded:
+        console.print(f"  [cyan]↑[/cyan] {ch.name}: {ch.old_version} -> {ch.new_version}")
+    for ch in res.downgraded:
+        console.print(f"  [yellow]↓[/yellow] {ch.name}: {ch.old_version} -> {ch.new_version}")
 
 
 @app.command()
@@ -202,14 +257,10 @@ def serve(
     host: Annotated[str, typer.Option("--host", help="Bind address.")] = "127.0.0.1",
     port: Annotated[int, typer.Option("--port", help="Port to listen on.")] = 8000,
 ) -> None:
-    """Start the SBOMForge REST API server (implemented in Phase 4)."""
-    try:
-        import uvicorn
+    """Start the SBOMForge REST API server."""
+    import uvicorn
 
-        uvicorn.run("sbomforge_api.main:app", host=host, port=port, reload=False)
-    except ModuleNotFoundError as exc:
-        console.print(f"[red]API module not ready yet (Phase 4):[/red] {exc}")
-        raise typer.Exit(EXIT_ERROR) from exc
+    uvicorn.run("sbomforge_api.main:app", host=host, port=port, reload=False)
 
 
 if __name__ == "__main__":

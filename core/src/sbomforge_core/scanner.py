@@ -8,6 +8,7 @@ from pathlib import Path
 
 from sbomforge_core import __version__
 from sbomforge_core.config import SbomForgeConfig, load_config
+from sbomforge_core.deep import run_deep_resolution
 from sbomforge_core.detect import read_git_info, walk_project_files
 from sbomforge_core.inhouse.ast_imports import detect_undeclared_imports
 from sbomforge_core.inhouse.first_party import detect_first_party_modules
@@ -22,11 +23,15 @@ from sbomforge_core.models import (
     ScanMetadata,
     ScanResult,
     Scope,
+    Severity,
 )
 from sbomforge_core.parsers import get_parsers
 from sbomforge_core.parsers.base import ParseContext, ParseResult, make_purl
+from sbomforge_core.policy import evaluate_policy
 from sbomforge_core.resolve import merge_parse_results
+from sbomforge_core.storage import Storage
 from sbomforge_core.validate import evaluate_ntia_minimum_elements
+from sbomforge_core.vuln.osv import check_vulnerabilities_osv
 
 ProgressCallback = Callable[[str, str], None]
 
@@ -38,6 +43,10 @@ def scan_project(
     config_override: SbomForgeConfig | None = None,
     deep: bool = False,
     enable_inhouse: bool = True,
+    check_vulns: bool = False,
+    offline: bool = False,
+    fail_on: Severity | None = None,
+    storage: Storage | None = None,
     progress: ProgressCallback | None = None,
 ) -> ScanResult:
     """
@@ -178,6 +187,19 @@ def scan_project(
 
         components.sort(key=lambda c: (c.ecosystem, c.namespace or "", c.name, c.version or ""))
 
+    deep_ms: float | None = None
+    if deep:
+        _emit("deep", "Running sandboxed native resolvers (--deep)")
+        deep_comps, deep_issues, deep_ms = run_deep_resolution(root)
+        existing_keys = {c.key for c in components}
+        for dc in deep_comps:
+            if dc.key not in existing_keys:
+                components.append(dc)
+                existing_keys.add(dc.key)
+                edges.append(DependencyEdge(parent=root_component.key, child=dc.key, scope=dc.scope))
+        issues.extend(deep_issues)
+        components.sort(key=lambda c: (c.ecosystem, c.namespace or "", c.name, c.version or ""))
+
     duration_ms = (time.perf_counter() - t0) * 1000.0
     incomplete = bool(manifests_only) or any(c.incomplete for c in components) or any(
         i.severity == "error" for i in issues
@@ -201,6 +223,7 @@ def scan_project(
         incomplete=incomplete,
         completeness_issues=issues,
         duration_ms=round(duration_ms, 2),
+        extra={"deep_ms": deep_ms} if deep_ms is not None else {},
     )
 
     scan = ScanResult(
@@ -210,5 +233,16 @@ def scan_project(
         edges=edges,
         undeclared_imports=undeclared_imports,
     )
+
+    if check_vulns:
+        _emit("vulns", "Checking third-party PURLs against OSV.dev" + (" (offline cache)" if offline else ""))
+        vuln_summary, vuln_ms = check_vulnerabilities_osv(scan, storage=storage, offline=offline)
+        scan.vulnerabilities = vuln_summary
+        scan.metadata.extra["vuln_lookup_ms"] = vuln_ms
+    elif offline:
+        scan.vulnerabilities.offline = True
+
+    _emit("policy", "Evaluating licence policy, severity thresholds, and NTIA minimum elements")
+    scan.policy = evaluate_policy(scan, config.policy, fail_on_override=fail_on)
     scan.ntia = evaluate_ntia_minimum_elements(scan)
     return scan
