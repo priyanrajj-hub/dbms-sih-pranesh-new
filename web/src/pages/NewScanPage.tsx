@@ -1,7 +1,7 @@
-import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, FileArchive, GitBranch, Loader2, Upload } from 'lucide-react';
-import { ApiError, streamScanEvents, submitScan } from '../api';
+import { AlertCircle, CheckCircle2, FileArchive, GitBranch, Info, Loader2, Upload } from 'lucide-react';
+import { ApiError, fetchHealth, streamScanEvents, submitScan } from '../api';
 
 interface StageEvent {
   stage: string;
@@ -20,7 +20,26 @@ export function NewScanPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [events, setEvents] = useState<StageEvent[]>([]);
+  const [serverless, setServerless] = useState(false);
+  const [gitAvailable, setGitAvailable] = useState(true);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchHealth()
+      .then((h) => {
+        if (!cancelled) {
+          setServerless(Boolean(h.serverless));
+          if (h.git_available === false) setGitAvailable(false);
+        }
+      })
+      .catch(() => {
+        // leave defaults
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -55,10 +74,21 @@ export function NewScanPage() {
     form.append('check_vulns', String(checkVulns));
     form.append('offline', String(offline));
     if (failOn) form.append('fail_on', failOn);
-    form.append('async_scan', 'true');
+    form.append('async_scan', serverless ? 'false' : 'true');
 
     setSubmitting(true);
     try {
+      if (serverless) {
+        setEvents([
+          { stage: 'queued', message: 'Submitting scan to serverless API' },
+          { stage: 'scanning', message: 'Parsing manifests, AST imports, vendored files, and optional OSV lookup...' },
+        ]);
+        const { id } = await submitScan(form);
+        setEvents((prev) => [...prev, { stage: 'completed', message: `Scan ${id.slice(0, 8)} completed` }]);
+        navigate(`/scans/${id}`);
+        return;
+      }
+
       const { id } = await submitScan(form);
       setEvents([{ stage: 'queued', message: `Scan ${id.slice(0, 8)} queued` }]);
 
@@ -158,7 +188,9 @@ export function NewScanPage() {
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {file
                 ? `${(file.size / 1024).toFixed(1)} KB selected — zip-slip, symlinks & zip bombs are blocked server-side.`
-                : 'Max 50 MB compressed / 200 MB uncompressed.'}
+                : serverless
+                  ? 'Max 4.5 MB payload on serverless hosting (50 MB on Docker Compose).'
+                  : 'Max 50 MB compressed / 200 MB uncompressed.'}
             </p>
             <label className="mt-4 cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
               Choose file
@@ -188,7 +220,17 @@ export function NewScanPage() {
             />
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Private IPs, loopback, metadata endpoints, embedded credentials, and non-HTTPS schemes are rejected.
+              {!gitAvailable && ' Note: git binary is unavailable in this serverless runtime — use ZIP Archive upload here, or run Docker Compose for git URL cloning.'}
             </p>
+          </div>
+        )}
+
+        {serverless && (
+          <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Running on serverless hosting: scans execute synchronously inside one invocation and SQLite history in <code>/tmp</code> may reset on cold starts. Connect PostgreSQL via <code>SBOMFORGE_DATABASE_URL</code> or run <code>docker compose up</code> for durable storage and 50 MB uploads.
+            </span>
           </div>
         )}
 

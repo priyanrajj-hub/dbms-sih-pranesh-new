@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import tempfile
 import threading
@@ -90,9 +91,9 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         title="SBOMForge API",
         version=__version__,
         description="Versioned REST API for generating, validating, diffing, and auditing polyglot & in-house SBOMs.",
-        openapi_url="/openapi.json",
-        docs_url="/docs",
-        redoc_url="/redoc",
+        openapi_url="/api/v1/openapi.json",
+        docs_url="/api/docs",
+        redoc_url="/api/redoc",
         lifespan=lifespan,
     )
     app.state.settings = settings
@@ -240,6 +241,8 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             "version": __version__,
             "uptime_sec": round(time.monotonic() - _STARTED_AT, 1),
             "database": "ok",
+            "serverless": bool(os.environ.get("VERCEL")),
+            "git_available": shutil.which("git") is not None,
         }
 
     @app.post("/api/v1/scans", tags=["scans"], dependencies=[Depends(require_auth)])

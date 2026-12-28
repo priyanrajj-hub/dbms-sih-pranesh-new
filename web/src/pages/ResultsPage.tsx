@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   Download,
   ExternalLink,
   Loader2,
   Search,
   ShieldAlert,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import {
@@ -47,7 +49,8 @@ export function ResultsPage() {
   const [ecoFilter, setEcoFilter] = useState('all');
   const [vulnFilter, setVulnFilter] = useState('all');
   const [selected, setSelected] = useState<ComponentItem | null>(null);
-  const [tab, setTab] = useState<'table' | 'graph'>('table');
+  const [tab, setTab] = useState<'table' | 'graph' | 'vulns'>('table');
+  const [vulnSeverityFilter, setVulnSeverityFilter] = useState('all');
 
   useEffect(() => {
     if (!id) return;
@@ -108,6 +111,14 @@ export function ResultsPage() {
     });
   }, [scan, query, originFilter, directFilter, ecoFilter, vulnFilter]);
 
+  const sortedFindings = useMemo(() => {
+    const rank: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1, unknown: 0 };
+    if (!scan) return [];
+    return [...scan.vulnerabilities.findings]
+      .filter((f) => vulnSeverityFilter === 'all' || f.severity === vulnSeverityFilter)
+      .sort((a, b) => (rank[b.severity] ?? 0) - (rank[a.severity] ?? 0));
+  }, [scan, vulnSeverityFilter]);
+
   const handleDownload = async (fmt: string, ext: string) => {
     if (!id || !scan) return;
     setDlError(null);
@@ -145,6 +156,9 @@ export function ResultsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
+          <Link to="/history" className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-sky-600 dark:text-slate-400">
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to History
+          </Link>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight">{scan.metadata.root_name}</h1>
             {scan.metadata.root_version && (
@@ -246,7 +260,32 @@ export function ResultsPage() {
           >
             Dependency Graph
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'vulns'}
+            onClick={() => setTab('vulns')}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium ${tab === 'vulns' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'}`}
+          >
+            Vulnerabilities ({vulnsChecked ? scan.vulnerabilities.findings.length : 'not checked'})
+          </button>
         </div>
+
+        {tab === 'vulns' && vulnsChecked && (
+          <select
+            aria-label="Filter vulnerabilities by severity"
+            value={vulnSeverityFilter}
+            onChange={(e) => setVulnSeverityFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+          >
+            <option value="all">All severities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+            <option value="unknown">Unknown</option>
+          </select>
+        )}
 
         {tab === 'table' && (
           <div className="flex flex-wrap items-center gap-2">
@@ -358,7 +397,7 @@ export function ResultsPage() {
             </tbody>
           </table>
         </div>
-      ) : (
+      ) : tab === 'graph' ? (
         <DependencyGraph
           root={scan.root_component}
           components={scan.components}
@@ -366,6 +405,96 @@ export function ResultsPage() {
           onSelect={setSelected}
           selectedKey={selected?.key}
         />
+      ) : (
+        <div className="space-y-4">
+          {!vulnsChecked ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+              <p className="font-semibold text-slate-900 dark:text-white">Vulnerabilities were not checked for this scan.</p>
+              <p className="mt-1 text-xs">
+                Re-scan with &ldquo;OSV Vulnerability Scan&rdquo; enabled to check eligible public third-party PURLs. First-party packages are always excluded and never sent to external APIs.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="inline-flex items-center gap-2">
+                  {scan.vulnerabilities.findings.length === 0 ? (
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <ShieldAlert className="h-4 w-4 text-rose-600" />
+                  )}
+                  <span>
+                    {scan.vulnerabilities.offline ? 'Offline cache lookup' : 'Live OSV.dev lookup'} ·{' '}
+                    <strong>{scan.vulnerabilities.skipped_first_party}</strong> first-party package(s) isolated and skipped ·{' '}
+                    <strong>{scan.vulnerabilities.skipped_no_purl}</strong> unversioned/unsupported skipped
+                  </span>
+                </div>
+                {scan.vulnerabilities.checked_at && (
+                  <span className="font-mono text-slate-500">Checked {scan.vulnerabilities.checked_at}</span>
+                )}
+              </div>
+
+              {scan.vulnerabilities.lookup_errors.length > 0 && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                  Lookup warning: {scan.vulnerabilities.lookup_errors.join(' | ')}
+                </div>
+              )}
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
+                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-600 dark:bg-slate-950 dark:text-slate-400">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Advisory ID</th>
+                      <th className="px-3 py-3 font-semibold">Severity</th>
+                      <th className="px-3 py-3 font-semibold">Package</th>
+                      <th className="px-3 py-3 font-semibold">Summary</th>
+                      <th className="px-3 py-3 font-semibold">Fixed Version(s)</th>
+                      <th className="px-3 py-3 font-semibold">Link</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    {sortedFindings.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
+                          {scan.vulnerabilities.findings.length === 0
+                            ? 'No known vulnerabilities matched checked public third-party PURLs.'
+                            : 'No findings match the selected severity filter.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      sortedFindings.map((f, idx) => (
+                        <tr key={`${f.id}-${f.component_key}-${idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                          <td className="px-4 py-2.5 font-mono font-semibold whitespace-nowrap">{f.id}</td>
+                          <td className="px-3 py-2.5">
+                            <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${SEV_BADGE[f.severity]}`}>
+                              {f.severity}{f.cvss_score != null ? ` ${f.cvss_score}` : ''}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 font-mono whitespace-nowrap">
+                            {f.component_name}@{f.component_version || '?'}
+                          </td>
+                          <td className="max-w-md px-3 py-2.5 text-slate-700 dark:text-slate-300">
+                            {f.summary || '—'}
+                          </td>
+                          <td className="px-3 py-2.5 font-mono text-emerald-700 dark:text-emerald-400">
+                            {f.fixed_versions.length > 0 ? f.fixed_versions.join(', ') : 'None listed'}
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">
+                            {f.advisory_url ? (
+                              <a href={f.advisory_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sky-700 underline dark:text-sky-400">
+                                View <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ) : '—'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       {selected && (

@@ -1,6 +1,6 @@
 # SBOMForge REST API (v1)
 
-Interactive OpenAPI docs are served live by the API at `/docs` (Swagger UI), `/redoc`, and `/openapi.json`.
+Interactive OpenAPI docs are served live by the API at `/api/docs` (Swagger UI), `/api/redoc`, and `/api/v1/openapi.json`.
 
 ## Authentication
 All `/api/v1/*` endpoints except `/health` require:

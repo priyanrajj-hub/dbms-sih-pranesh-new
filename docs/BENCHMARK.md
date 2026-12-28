@@ -16,7 +16,7 @@ Recall target: **>95%** with lockfiles. Ecosystems without native toolchains ins
 
 | Ecosystem | Ground-Truth Tool | Truth | Found | TP | FP | FN | Precision | Recall | Status |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Python (lockfile: repo uv.lock vs installed .venv) | `importlib.metadata (Python 3.13.7)` | 78 | 1080 | 78 | 1002 | 0 | 7.2% | 100.0% | measured |
+| Python (lockfile: repo uv.lock vs installed .venv) | `importlib.metadata (Python 3.13.7)` | 78 | 79 | 78 | 1 | 0 | 98.7% | 100.0% | measured (re-run after adding `tests/benchmark` to `sbomforge.yaml` excludes) |
 | JavaScript/TS (lockfile: package-lock.json v3) | `npm ls --all --json` | 70 | 70 | 70 | 0 | 0 | 100.0% | 100.0% | measured |
 | Go (go.mod + go.sum) | `go list -m -json all` | 1 | 1 | 1 | 0 | 0 | 100.0% | 100.0% | measured |
 | Java (Maven) | — | — | — | — | — | — | — | — | skipped (`mvn` not installed on host) |

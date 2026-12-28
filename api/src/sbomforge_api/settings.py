@@ -18,10 +18,19 @@ def _env_origins() -> list[str]:
     return [o.strip() for o in raw.split(",") if o.strip()]
 
 
+def _default_db_url() -> str:
+    env_url = os.environ.get("SBOMFORGE_DATABASE_URL")
+    if env_url:
+        return env_url
+    if os.environ.get("VERCEL"):
+        return "sqlite:////tmp/sbomforge.db"  # noqa: S108 - Vercel serverless only allows writes in /tmp
+    return "sqlite:///./data/sbomforge.db"
+
+
 @dataclass(slots=True)
 class ApiSettings:
     api_key: str = field(default_factory=lambda: os.environ.get("SBOMFORGE_API_KEY", ""))
-    database_url: str = field(default_factory=lambda: os.environ.get("SBOMFORGE_DATABASE_URL", "sqlite:///./data/sbomforge.db"))
+    database_url: str = field(default_factory=_default_db_url)
     max_upload_bytes: int = field(default_factory=lambda: _env_int("SBOMFORGE_MAX_UPLOAD_MB", 50) * 1024 * 1024)
     max_uncompressed_bytes: int = field(default_factory=lambda: _env_int("SBOMFORGE_MAX_UNCOMPRESSED_MB", 200) * 1024 * 1024)
     max_files: int = field(default_factory=lambda: _env_int("SBOMFORGE_MAX_FILES", 10_000))

@@ -54,7 +54,7 @@ cp .env.example .env
 docker compose up --build
 ```
 - Web UI: `http://localhost:8080`
-- REST API & OpenAPI docs: `http://localhost:8000/docs`
+- REST API & OpenAPI docs: `http://localhost:8000/api/docs`
 
 ### 2. Local Development (`uv` + `pnpm`)
 ```bash

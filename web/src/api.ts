@@ -181,6 +181,8 @@ export interface HealthResponse {
   version: string;
   uptime_sec: number;
   database: string;
+  serverless?: boolean;
+  git_available?: boolean;
 }
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';

@@ -48,7 +48,7 @@ sbomforge serve --host 0.0.0.0 --port 8000`}</pre>
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-lg font-semibold">REST API (v1)</h2>
         <p className="text-xs text-slate-600 dark:text-slate-400">
-          All endpoints except <code>/health</code> require header <code>X-API-Key</code>. Interactive OpenAPI docs are served by the API at <code>/docs</code>.
+          All endpoints except <code>/health</code> require header <code>X-API-Key</code>. Interactive OpenAPI docs are served by the API at <code>/api/docs</code> (spec at <code>/api/v1/openapi.json</code>).
         </p>
         <ul className="space-y-1.5 font-mono text-xs text-slate-700 dark:text-slate-300">
           <li>POST   /api/v1/scans               (zip upload or public https git_url)</li>

@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import DateTime, Float, Integer, String, Text, create_engine, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 DEFAULT_DB_URL = "sqlite:///./data/sbomforge.db"
 
@@ -62,6 +63,8 @@ def create_db_engine(db_url: str | None = None) -> Engine:
     kwargs: dict[str, Any] = {"future": True}
     if url.startswith("sqlite:"):
         kwargs["connect_args"] = {"check_same_thread": False}
+        if ":memory:" in url:
+            kwargs["poolclass"] = StaticPool
     engine = create_engine(url, **kwargs)
     Base.metadata.create_all(engine)
     return engine
