@@ -52,6 +52,7 @@ from sbomforge_core.emit.spdx import emit_spdx
 from sbomforge_core.models import ScanResult, Severity
 from sbomforge_core.scanner import scan_project
 from sbomforge_core.storage import Storage
+from sbomforge_core.web_audit import run_passive_web_audit
 
 _STARTED_AT = time.monotonic()
 
@@ -65,6 +66,10 @@ class AiTriageRequest(BaseModel):
     provider: str | None = None
     base_url: str | None = None
     model: str | None = None
+
+
+class WebAuditRequest(BaseModel):
+    url: str
 
 
 class ProgressBus:
@@ -573,6 +578,21 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             result_json=scan.model_dump_json(),
         )
         return report.model_dump(mode="json")
+
+    @app.post("/api/v1/web-audit", tags=["security"], dependencies=[Depends(require_auth)])
+    def web_audit_endpoint(body: WebAuditRequest) -> dict[str, Any]:
+        target_url = body.url.strip()
+        try:
+            validate_public_https_git_url(target_url, resolve_dns=True)
+            report = run_passive_web_audit(
+                target_url,
+                validate_url_fn=lambda u: validate_public_https_git_url(u, resolve_dns=True),
+            )
+            return report.model_dump(mode="json")
+        except SecurityValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Web audit failed: {exc}") from exc
 
     @app.post("/api/v1/diff", tags=["diff"], dependencies=[Depends(require_auth)])
     async def diff_endpoint(request: Request) -> dict[str, Any]:

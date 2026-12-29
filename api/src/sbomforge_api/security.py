@@ -58,7 +58,11 @@ _SPARSE_MANIFEST_NAMES = {
     "docker-compose.yml",
     "docker-compose.yaml",
 }
-_SPARSE_SOURCE_EXTS = {".py", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs"}
+_SPARSE_SOURCE_EXTS = {
+    ".py", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs",
+    ".go", ".java", ".c", ".cc", ".cpp", ".h", ".hpp",
+    ".rs", ".php", ".rb", ".cs", ".sh", ".bash", ".sql", ".yml", ".yaml",
+}
 _SPARSE_VENDOR_DIRS = {"vendor", "third_party"}
 _SPARSE_MAX_SOURCE_FILES = 150
 _SPARSE_MAX_MANIFEST_BYTES = 5 * 1024 * 1024

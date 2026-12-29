@@ -121,6 +121,30 @@ export interface AITriageReport {
   note?: string | null;
 }
 
+export interface WebHeaderCheck {
+  header: string;
+  present: boolean;
+  value?: string | null;
+  status: 'pass' | 'warn' | 'fail' | string;
+  detail: string;
+}
+
+export interface WebAuditReport {
+  url: string;
+  final_url: string;
+  status_code: number;
+  checked_at: string;
+  https_used: boolean;
+  checks_passed: number;
+  checks_total: number;
+  headers: WebHeaderCheck[];
+  findings: SecurityFinding[];
+  browser_checked: boolean;
+  browser_note?: string | null;
+  console_errors: string[];
+  failed_requests: string[];
+}
+
 export interface PolicyViolation {
   rule: string;
   component_key: string;
@@ -351,6 +375,14 @@ export function runAiTriage(scanId: string): Promise<AITriageReport> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
+  });
+}
+
+export function runWebAudit(url: string): Promise<WebAuditReport> {
+  return apiFetch<WebAuditReport>('/web-audit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
   });
 }
 

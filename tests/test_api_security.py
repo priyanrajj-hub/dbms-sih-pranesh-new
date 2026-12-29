@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import shutil
+import socket
 import stat
 import tempfile
 import zipfile
@@ -259,6 +260,11 @@ def test_github_archive_fallback_and_redirect_ssrf(tmp_path: Path, monkeypatch: 
 
     # Without git binary, non-GitHub URLs must return 400 (never unhandled 500)
     monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *_args, **_kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
+    )
     headers = {"X-API-Key": TEST_KEY}
     with _make_client(tmp_path) as client:
         r = client.post("/api/v1/scans", headers=headers, data={"git_url": "https://gitlab.com/org/repo.git"})

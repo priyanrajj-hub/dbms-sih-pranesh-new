@@ -464,7 +464,7 @@ export function ResultsPage() {
               <option value="all">All categories</option>
               <option value="sast">SAST</option>
               <option value="secret">Secrets (redacted)</option>
-              <option value="iac">Dockerfile / Compose</option>
+              <option value="iac">IaC / K8s / CI</option>
             </select>
           </div>
         )}

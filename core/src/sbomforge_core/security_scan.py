@@ -574,8 +574,203 @@ def _scan_compose(rel: str, text: str, out: list[SecurityFinding]) -> None:
             )
 
 
+_MULTI_LANG_RULES: dict[str, list[tuple[str, str, Severity, str, str, str, re.Pattern[str]]]] = {
+    ".go": [
+        ("GO-EXEC-SHELL", "Shell command execution via exec.Command", Severity.HIGH, "CWE-78", "A03:2021-Injection", "Invoke binaries directly without 'sh -c' and validate arguments strictly.", re.compile(r'exec\.Command(?:Context)?\s*\([^)]*["\'](?:sh|bash)["\']\s*,\s*["\']-c["\']')),
+        ("GO-TLS-SKIP", "TLS certificate verification skipped", Severity.HIGH, "CWE-295", "A02:2021-Cryptographic Failures", "Remove InsecureSkipVerify: true and configure trusted RootCAs.", re.compile(r"InsecureSkipVerify\s*:\s*true")),
+        ("GO-WEAK-HASH", "Weak hash (MD5/SHA-1) used", Severity.MEDIUM, "CWE-327", "A02:2021-Cryptographic Failures", "Use crypto/sha256 or crypto/sha512 (bcrypt/argon2 for passwords).", re.compile(r"\b(?:md5|sha1)\.(?:New|Sum)\s*\(")),
+        ("GO-TEMPLATE-HTML", "Unescaped HTML template cast", Severity.MEDIUM, "CWE-79", "A03:2021-Injection", "Use html/template auto-escaping instead of template.HTML on untrusted input.", re.compile(r"\btemplate\.(?:HTML|JS|URL)\s*\(")),
+        ("GO-SQL-CONCAT", "Potential SQL injection via formatted query", Severity.HIGH, "CWE-89", "A03:2021-Injection", "Use parameterized queries ($1, ?) instead of fmt.Sprintf in SQL calls.", re.compile(r"\.(?:Query|QueryRow|Exec)(?:Context)?\s*\([^)]*fmt\.Sprintf\s*\(")),
+    ],
+    ".java": [
+        ("JAVA-RUNTIME-EXEC", "Command execution via Runtime.exec()", Severity.HIGH, "CWE-78", "A03:2021-Injection", "Use ProcessBuilder with explicit argument arrays and strict input validation.", re.compile(r"Runtime\.getRuntime\(\)\.exec\s*\(")),
+        ("JAVA-DESER", "Unsafe Java deserialization (ObjectInputStream)", Severity.HIGH, "CWE-502", "A08:2021-Software and Data Integrity Failures", "Replace ObjectInputStream with JSON/Protobuf or apply an ObjectInputFilter allowlist.", re.compile(r"\bnew\s+ObjectInputStream\s*\(")),
+        ("JAVA-SQL-CONCAT", "Potential SQL injection via string concatenation", Severity.HIGH, "CWE-89", "A03:2021-Injection", "Use PreparedStatement with bound parameters instead of concatenated SQL.", re.compile(r"\.(?:executeQuery|executeUpdate|execute)\s*\([^;]*\+")),
+        ("JAVA-WEAK-HASH", "Weak MessageDigest algorithm (MD5/SHA-1)", Severity.MEDIUM, "CWE-327", "A02:2021-Cryptographic Failures", "Use SHA-256/SHA-512 or bcrypt/Argon2id.", re.compile(r'MessageDigest\.getInstance\s*\(\s*["\'](?:MD5|SHA-?1)["\']', re.IGNORECASE)),
+        ("JAVA-XXE", "XML parser without explicit XXE hardening", Severity.MEDIUM, "CWE-611", "A05:2021-Security Misconfiguration", "Disable DOCTYPE declarations and external entity resolution on DocumentBuilderFactory/SAXParserFactory.", re.compile(r"DocumentBuilderFactory\.newInstance\s*\(")),
+        ("JAVA-TRUST-ALL", "Empty X509TrustManager checkServerTrusted", Severity.HIGH, "CWE-295", "A02:2021-Cryptographic Failures", "Never bypass certificate validation; rely on the JVM truststore.", re.compile(r"checkServerTrusted\s*\([^)]*\)\s*\{\s*\}")),
+    ],
+    ".c": [
+        ("C-UNSAFE-FUNC", "Memory-unsafe C library call", Severity.HIGH, "CWE-120", "A06:2021-Vulnerable and Outdated Components", "Replace gets/strcpy/strcat/sprintf with bounded fgets/strncpy/snprintf equivalents.", re.compile(r"\b(?:gets|strcpy|strcat|sprintf|vsprintf)\s*\(")),
+        ("C-SYSTEM-POPEN", "Shell execution via system()/popen()", Severity.HIGH, "CWE-78", "A03:2021-Injection", "Use execve/posix_spawn with explicit argv arrays instead of shell strings.", re.compile(r"\b(?:system|popen)\s*\(")),
+        ("C-MKTEMP", "Insecure temporary file creation (mktemp)", Severity.MEDIUM, "CWE-377", "A01:2021-Broken Access Control", "Use mkstemp() with restrictive permissions instead of mktemp().", re.compile(r"\bmktemp\s*\(")),
+    ],
+    ".rs": [
+        ("RS-UNSAFE-BLOCK", "Rust unsafe block usage (manual memory-safety review)", Severity.LOW, "CWE-119", "A04:2021-Insecure Design", "Audit invariants strictly and isolate unsafe blocks to minimal audited wrappers.", re.compile(r"\bunsafe\s*\{")),
+        ("RS-SHELL-EXEC", "Rust shell execution via sh -c", Severity.HIGH, "CWE-78", "A03:2021-Injection", "Pass the executable and arguments directly via Command::new(bin).args([...]).", re.compile(r'Command::new\s*\(\s*["\'](?:sh|bash)["\']\s*\)')),
+        ("RS-TRANSMUTE", "mem::transmute usage (type/memory-safety risk)", Severity.MEDIUM, "CWE-843", "A04:2021-Insecure Design", "Prefer safe conversions (TryFrom/bytemuck) over mem::transmute.", re.compile(r"\btransmute\s*(?:::<[^>]+>)?\s*\(")),
+        ("RS-TLS-OFF", "reqwest TLS verification disabled", Severity.HIGH, "CWE-295", "A02:2021-Cryptographic Failures", "Remove danger_accept_invalid_certs(true) outside isolated tests.", re.compile(r"danger_accept_invalid_certs\s*\(\s*true\s*\)")),
+    ],
+    ".php": [
+        ("PHP-EVAL", "Dynamic PHP code execution via eval()", Severity.HIGH, "CWE-94", "A03:2021-Injection", "Remove eval(); use explicit logic or JSON decoding.", re.compile(r"\beval\s*\(")),
+        ("PHP-SHELL", "OS command execution in PHP", Severity.HIGH, "CWE-78", "A03:2021-Injection", "Avoid shell functions on untrusted input; strictly escape with escapeshellarg().", re.compile(r"\b(?:shell_exec|passthru|system|proc_open|exec)\s*\(")),
+        ("PHP-UNSERIALIZE", "Unsafe PHP unserialize()", Severity.HIGH, "CWE-502", "A08:2021-Software and Data Integrity Failures", "Use json_decode() or pass ['allowed_classes' => false].", re.compile(r"\bunserialize\s*\(")),
+        ("PHP-WEAK-HASH", "Weak hash (md5/sha1) in PHP", Severity.MEDIUM, "CWE-327", "A02:2021-Cryptographic Failures", "Use password_hash() for passwords and hash('sha256', ...) for digests.", re.compile(r"\b(?:md5|sha1)\s*\(")),
+        ("PHP-SQL-CONCAT", "Potential SQL injection in mysqli_query/mysql_query", Severity.HIGH, "CWE-89", "A03:2021-Injection", "Use PDO/mysqli prepared statements with bound parameters.", re.compile(r"\b(?:mysqli_query|mysql_query)\s*\([^;]*\$")),
+    ],
+    ".rb": [
+        ("RB-EVAL", "Dynamic Ruby execution via eval()", Severity.HIGH, "CWE-94", "A03:2021-Injection", "Remove eval() and use safe dispatch tables.", re.compile(r"\beval\s*\(")),
+        ("RB-MARSHAL", "Unsafe Ruby Marshal.load()", Severity.HIGH, "CWE-502", "A08:2021-Software and Data Integrity Failures", "Replace Marshal.load with JSON.parse for untrusted payloads.", re.compile(r"\bMarshal\.load\s*\(")),
+        ("RB-YAML", "Unsafe Ruby YAML.load()", Severity.HIGH, "CWE-502", "A08:2021-Software and Data Integrity Failures", "Use YAML.safe_load instead of YAML.load.", re.compile(r"\bYAML\.load\s*\(")),
+        ("RB-TLS-OFF", "Ruby TLS verification disabled (VERIFY_NONE)", Severity.HIGH, "CWE-295", "A02:2021-Cryptographic Failures", "Use OpenSSL::SSL::VERIFY_PEER with valid CA certificates.", re.compile(r"VERIFY_NONE")),
+        ("RB-WEAK-HASH", "Weak hash (MD5/SHA1) in Ruby", Severity.MEDIUM, "CWE-327", "A02:2021-Cryptographic Failures", "Use Digest::SHA256 or bcrypt/argon2.", re.compile(r"Digest::(?:MD5|SHA1)\b")),
+    ],
+    ".cs": [
+        ("CS-BINARY-FORMATTER", "Unsafe .NET BinaryFormatter deserialization", Severity.HIGH, "CWE-502", "A08:2021-Software and Data Integrity Failures", "Migrate away from BinaryFormatter to System.Text.Json.", re.compile(r"\bBinaryFormatter\b")),
+        ("CS-TLS-OFF", "Disabled .NET TLS certificate validation", Severity.HIGH, "CWE-295", "A02:2021-Cryptographic Failures", "Validate server certificates properly instead of returning true.", re.compile(r"ServerCertificateValidationCallback\s*\+?=.*=>\s*true")),
+        ("CS-WEAK-HASH", "Weak .NET hash (MD5/SHA1)", Severity.MEDIUM, "CWE-327", "A02:2021-Cryptographic Failures", "Use SHA256.Create() or Argon2/PBKDF2.", re.compile(r"\b(?:MD5|SHA1)\.Create\s*\(")),
+        ("CS-SQL-INTERP", "Potential SQL injection in SqlCommand", Severity.HIGH, "CWE-89", "A03:2021-Injection", "Use SqlParameter bound values instead of string interpolation/concatenation.", re.compile(r'new\s+SqlCommand\s*\(\s*(?:\$"|[^,]*\+)')),
+    ],
+    ".sh": [
+        ("SH-CURL-PIPE", "Remote script piped directly to shell", Severity.HIGH, "CWE-829", "A08:2021-Software and Data Integrity Failures", "Download script, verify SHA-256 checksum/signature, then inspect and execute.", re.compile(r"\b(?:curl|wget)\b[^|;\n]*\|\s*(?:sudo\s+)?(?:sh|bash)\b")),
+        ("SH-CHMOD-777", "World-writable chmod 777 permission", Severity.MEDIUM, "CWE-732", "A05:2021-Security Misconfiguration", "Apply least-privilege permissions (e.g. 755/750/640).", re.compile(r"\bchmod\s+(?:-R\s+)?777\b")),
+        ("SH-EVAL", "Dynamic shell eval usage", Severity.MEDIUM, "CWE-78", "A03:2021-Injection", "Avoid eval with interpolated variables; use shell arrays.", re.compile(r'\beval\s+"?\$')),
+    ],
+    ".sql": [
+        ("SQL-GRANT-ALL", "Overly broad GRANT ALL PRIVILEGES", Severity.MEDIUM, "CWE-250", "A01:2021-Broken Access Control", "Grant only minimal table/operation privileges to application roles.", re.compile(r"\bGRANT\s+ALL\s+PRIVILEGES\b", re.IGNORECASE)),
+        ("SQL-INLINE-PW", "Inline password in SQL DDL statement", Severity.HIGH, "CWE-798", "A07:2021-Identification and Authentication Failures", "Provision database role passwords via secret manager or runtime env, not committed SQL.", re.compile(r"\b(?:IDENTIFIED\s+BY|WITH\s+PASSWORD)\s+'[^']{4,}'", re.IGNORECASE)),
+    ],
+}
+_EXT_ALIAS = {".cc": ".c", ".cpp": ".c", ".cxx": ".c", ".h": ".c", ".hpp": ".c", ".bash": ".sh"}
+
+
+def _scan_multi_lang(rel: str, ext: str, text: str, out: list[SecurityFinding]) -> None:
+    key = _EXT_ALIAS.get(ext, ext)
+    rules = _MULTI_LANG_RULES.get(key)
+    if not rules:
+        return
+    is_test = _is_test_or_example(rel)
+    for idx, line in enumerate(text.splitlines(), start=1):
+        if len(out) >= _MAX_FINDINGS:
+            return
+        for rule_id, title, sev, cwe, owasp, rem, pat in rules:
+            if pat.search(line):
+                snippet = "REDACTED: inline SQL password" if rule_id == "SQL-INLINE-PW" else line.strip()[:140]
+                out.append(
+                    SecurityFinding(
+                        id=_finding_id(rule_id, rel, idx),
+                        rule_id=rule_id,
+                        category="sast",
+                        severity=sev,
+                        confidence=Confidence.LOW if is_test else Confidence.MEDIUM,
+                        title=title,
+                        description=f"Matched defensive security rule on line {idx} of {rel}.",
+                        remediation=rem,
+                        file=rel,
+                        line=idx,
+                        cwe=cwe,
+                        owasp=owasp,
+                        snippet=snippet,
+                    )
+                )
+
+
+def _scan_yaml_iac(rel: str, text: str, out: list[SecurityFinding]) -> None:
+    low_rel = rel.lower()
+    is_gha = ".github/workflows/" in low_rel
+    has_pr_target = "pull_request_target" in text
+    for idx, raw in enumerate(text.splitlines(), start=1):
+        if len(out) >= _MAX_FINDINGS:
+            return
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if is_gha:
+            if "trivy-action" in line.lower():
+                out.append(
+                    SecurityFinding(
+                        id=_finding_id("CI-TRIVY-COMPROMISED", rel, idx),
+                        rule_id="CI-TRIVY-COMPROMISED",
+                        category="iac",
+                        severity=Severity.CRITICAL,
+                        confidence=Confidence.HIGH,
+                        title="Compromised trivy-action reference (CVE-2026-33634)",
+                        description="trivy-action experienced a supply-chain compromise in March 2026 (CVE-2026-33634).",
+                        remediation="Remove trivy-action immediately, rotate any CI secrets accessible to the workflow, and use SHA-pinned clean alternatives.",
+                        file=rel,
+                        line=idx,
+                        cwe="CWE-506",
+                        owasp="A08:2021-Software and Data Integrity Failures",
+                        snippet=line[:140],
+                    )
+                )
+            elif re.match(r"^(?:-\s+)?uses:\s*[^@\s]+@(?:main|master|latest|v\d+(?:\.\d+)*)\s*(?:#.*)?$", line, re.IGNORECASE):
+                out.append(
+                    SecurityFinding(
+                        id=_finding_id("CI-UNPINNED-ACTION", rel, idx),
+                        rule_id="CI-UNPINNED-ACTION",
+                        category="iac",
+                        severity=Severity.MEDIUM,
+                        confidence=Confidence.HIGH,
+                        title="GitHub Action not pinned to full 40-char commit SHA",
+                        description="Mutable branch/version tags can be moved upstream to run altered code inside CI.",
+                        remediation="Pin the action to its full 40-character commit SHA.",
+                        file=rel,
+                        line=idx,
+                        cwe="CWE-829",
+                        owasp="A08:2021-Software and Data Integrity Failures",
+                        snippet=line[:140],
+                    )
+                )
+            if has_pr_target and "github.event.pull_request.head" in line:
+                out.append(
+                    SecurityFinding(
+                        id=_finding_id("CI-PR-TARGET-HEAD", rel, idx),
+                        rule_id="CI-PR-TARGET-HEAD",
+                        category="iac",
+                        severity=Severity.HIGH,
+                        confidence=Confidence.HIGH,
+                        title="pull_request_target checks out untrusted PR head ref",
+                        description="Combining pull_request_target with untrusted fork code can expose repository secrets.",
+                        remediation="Use pull_request without secrets or avoid checking out untrusted head refs under pull_request_target.",
+                        file=rel,
+                        line=idx,
+                        cwe="CWE-94",
+                        owasp="A08:2021-Software and Data Integrity Failures",
+                        snippet=line[:140],
+                    )
+                )
+        else:
+            if re.search(r"\b(?:hostNetwork|hostPID|hostIPC)\s*:\s*true\b", line):
+                out.append(
+                    SecurityFinding(
+                        id=_finding_id("K8S-HOST-NS", rel, idx),
+                        rule_id="K8S-HOST-NS",
+                        category="iac",
+                        severity=Severity.HIGH,
+                        confidence=Confidence.HIGH,
+                        title="Kubernetes pod shares host namespace",
+                        description="hostNetwork/hostPID/hostIPC weakens pod isolation from the node.",
+                        remediation="Remove hostNetwork/hostPID/hostIPC unless strictly required for node-level infrastructure.",
+                        file=rel,
+                        line=idx,
+                        cwe="CWE-250",
+                        owasp="A05:2021-Security Misconfiguration",
+                        snippet=line[:140],
+                    )
+                )
+            if re.search(r"\brunAsUser\s*:\s*0\b", line):
+                out.append(
+                    SecurityFinding(
+                        id=_finding_id("K8S-RUN-AS-ROOT", rel, idx),
+                        rule_id="K8S-RUN-AS-ROOT",
+                        category="iac",
+                        severity=Severity.MEDIUM,
+                        confidence=Confidence.HIGH,
+                        title="Container explicitly runs as UID 0 (root)",
+                        description="Running containers as UID 0 increases privilege-escalation impact.",
+                        remediation="Set runAsNonRoot: true and a non-zero runAsUser.",
+                        file=rel,
+                        line=idx,
+                        cwe="CWE-250",
+                        owasp="A05:2021-Security Misconfiguration",
+                        snippet=line[:140],
+                    )
+                )
+
+
 def run_security_scan(root: Path, files: list[Path]) -> SecuritySummary:
-    """Run static SAST, redacted secret scanning, and Dockerfile/Compose checks across project files."""
+    """Run multi-language static SAST, redacted secret scanning, and IaC/CI checks across project files."""
     findings: list[SecurityFinding] = []
     scanned = 0
     resolved_root = root.resolve(strict=False)
@@ -594,11 +789,13 @@ def run_security_scan(root: Path, files: list[Path]) -> SecuritySummary:
         ext = fpath.suffix.lower()
         is_dockerfile = name_low == "dockerfile" or name_low.startswith("dockerfile.")
         is_compose = name_low.startswith("docker-compose") and ext in {".yml", ".yaml"}
+        is_yaml = ext in {".yml", ".yaml"}
         is_py = ext == ".py"
         is_js = ext in _JS_EXTS
+        is_multi = _EXT_ALIAS.get(ext, ext) in _MULTI_LANG_RULES
         is_secret_target = ext in _TEXT_SECRET_EXTS or name_low.startswith(".env")
 
-        if not (is_dockerfile or is_compose or is_py or is_js or is_secret_target):
+        if not (is_dockerfile or is_compose or is_yaml or is_py or is_js or is_multi or is_secret_target):
             continue
 
         try:
@@ -611,10 +808,14 @@ def run_security_scan(root: Path, files: list[Path]) -> SecuritySummary:
             _scan_python_ast(rel, text, text.splitlines(), findings)
         elif is_js:
             _scan_js(rel, text, findings)
+        elif is_multi:
+            _scan_multi_lang(rel, ext, text, findings)
         if is_dockerfile:
             _scan_dockerfile(rel, text, findings)
         if is_compose:
             _scan_compose(rel, text, findings)
+        elif is_yaml:
+            _scan_yaml_iac(rel, text, findings)
         if is_secret_target:
             _scan_secrets(rel, text, findings)
 

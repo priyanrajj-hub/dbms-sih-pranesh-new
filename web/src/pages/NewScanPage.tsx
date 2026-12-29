@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, FileArchive, GitBranch, Loader2, Upload } from 'lucide-react';
-import { AUTH_CHANGE_EVENT, ApiError, fetchHealth, openApiKeyModal, streamScanEvents, submitScan } from '../api';
+import { AlertCircle, CheckCircle2, FileArchive, GitBranch, Globe, Loader2, Upload } from 'lucide-react';
+import { AUTH_CHANGE_EVENT, ApiError, fetchHealth, openApiKeyModal, runWebAudit, streamScanEvents, submitScan, type WebAuditReport } from '../api';
 
 interface StageEvent {
   stage: string;
@@ -10,9 +10,11 @@ interface StageEvent {
 
 export function NewScanPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'zip' | 'git'>('zip');
+  const [mode, setMode] = useState<'zip' | 'git' | 'web'>('zip');
   const [file, setFile] = useState<File | null>(null);
   const [gitUrl, setGitUrl] = useState('');
+  const [webUrl, setWebUrl] = useState('');
+  const [webAudit, setWebAudit] = useState<WebAuditReport | null>(null);
   const [checkVulns, setCheckVulns] = useState(false);
   const [offline, setOffline] = useState(false);
   const [failOn, setFailOn] = useState<string>('');
@@ -67,6 +69,27 @@ export function NewScanPage() {
     setError(null);
     setAuthError(false);
     setEvents([]);
+    setWebAudit(null);
+    if (mode === 'web') {
+      if (!webUrl.trim().startsWith('https://')) {
+        setError('Provide a public https:// website URL to audit.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        setWebAudit(await runWebAudit(webUrl.trim()));
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthError(true);
+          setError('Unauthorized (401). Enter SBOMFORGE_API_KEY to run audits.');
+        } else if (err instanceof Error) {
+          setError(err.message);
+        }
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     if (mode === 'zip' && !file) {
       setError('Select or drop a .zip archive of your repository.');
       return;
@@ -176,6 +199,20 @@ export function NewScanPage() {
                 <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
                 Public git URL
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'web'}
+                onClick={() => setMode('web')}
+                className={`relative inline-flex h-10 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors ${
+                  mode === 'web'
+                    ? 'text-[var(--ink)] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[var(--ink)]'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                Web URL audit
+              </button>
             </div>
 
             <div className="space-y-6 p-5 sm:p-6">
@@ -217,6 +254,23 @@ export function NewScanPage() {
                     />
                   </label>
                 </div>
+              ) : mode === 'web' ? (
+                <div className="space-y-2">
+                  <label htmlFor="web-url-input" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+                    Public Website HTTPS URL (Passive Audit)
+                  </label>
+                  <input
+                    id="web-url-input"
+                    type="url"
+                    value={webUrl}
+                    onChange={(e) => setWebUrl(e.target.value)}
+                    placeholder="https://example.com"
+                    className="input-field w-full rounded-[4px] px-3 py-2 font-mono text-[13px]"
+                  />
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    Read-only defensive inspection: security headers (HSTS, CSP, XFO, XCTO, Referrer/Permissions-Policy), cookie flags, CORS, SRI, mixed content, and redacted client secrets. Zero exploit payloads or fuzzing.
+                  </p>
+                </div>
               ) : (
                 <div className="space-y-2">
                   <label htmlFor="git-url-input" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
@@ -237,6 +291,7 @@ export function NewScanPage() {
                 </div>
               )}
 
+              {mode !== 'web' && (
               <div className="grid gap-4 border-t border-[var(--border)] pt-5 sm:grid-cols-3">
                 <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
                   <input
@@ -286,6 +341,7 @@ export function NewScanPage() {
                   </select>
                 </div>
               </div>
+              )}
 
               {checkVulns && offline && (
                 <div
@@ -336,11 +392,88 @@ export function NewScanPage() {
                   className="btn-primary inline-flex h-9 items-center gap-2 rounded-[4px] px-5 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                  {submitting ? 'Scanning...' : 'Run scan'}
+                  {submitting ? (mode === 'web' ? 'Auditing...' : 'Scanning...') : (mode === 'web' ? 'Run passive audit' : 'Run scan')}
                 </button>
               </div>
             </div>
           </form>
+
+          {webAudit && (
+            <div className="space-y-4">
+              <div className="panel rounded-[6px] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div className="font-mono font-medium text-[var(--ink)]">{webAudit.final_url}</div>
+                    <div className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+                      HTTP {webAudit.status_code} · {webAudit.checks_passed}/{webAudit.checks_total} header checks passed · {webAudit.findings.length} finding(s)
+                    </div>
+                  </div>
+                  <span
+                    className="tabular rounded-[3px] border px-2 py-0.5 font-mono text-[11px]"
+                    style={
+                      webAudit.findings.length === 0
+                        ? { borderColor: 'var(--ok-border)', backgroundColor: 'var(--ok-soft)', color: 'var(--ok)' }
+                        : { borderColor: 'var(--warn-border)', backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }
+                    }
+                  >
+                    {webAudit.checks_passed}/{webAudit.checks_total} headers
+                  </span>
+                </div>
+                {webAudit.browser_note && (
+                  <p className="mt-2 border-t border-[var(--border)] pt-2 text-[11px] text-[var(--ink-muted)]">
+                    {webAudit.browser_note}
+                  </p>
+                )}
+              </div>
+
+              <div className="panel overflow-x-auto rounded-[6px]">
+                <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+                  <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                    <tr>
+                      <th className="px-4 py-2 font-medium">Header</th>
+                      <th className="px-3 py-2 font-medium">Status</th>
+                      <th className="px-3 py-2 font-medium">Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {webAudit.headers.map((h) => (
+                      <tr key={h.header}>
+                        <td className="whitespace-nowrap px-4 py-2 font-mono text-[11px]">{h.header}</td>
+                        <td className="px-3 py-2 font-mono text-[11px] uppercase" style={{ color: h.status === 'pass' ? 'var(--ok)' : h.status === 'warn' ? 'var(--warn)' : 'var(--danger)' }}>
+                          {h.status}
+                        </td>
+                        <td className="px-3 py-2 text-[var(--ink-secondary)]">{h.detail}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {webAudit.findings.length > 0 && (
+                <div className="panel overflow-hidden rounded-[6px]">
+                  <ul className="divide-y divide-[var(--border)] text-xs">
+                    {webAudit.findings.map((wf) => (
+                      <li key={wf.id} className="space-y-1 px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] font-medium uppercase" style={{ color: wf.severity === 'critical' || wf.severity === 'high' ? 'var(--danger)' : wf.severity === 'medium' ? 'var(--warn)' : 'var(--ink-muted)' }}>
+                            [{wf.severity}]
+                          </span>
+                          <span className="font-medium text-[var(--ink)]">{wf.title}</span>
+                          {wf.cwe && <span className="font-mono text-[10px] text-[var(--ink-muted)]">{wf.cwe}</span>}
+                        </div>
+                        <p className="text-[var(--ink-secondary)]">{wf.remediation}</p>
+                        {wf.snippet && (
+                          <code className="block truncate rounded bg-[var(--surface-subtle)] px-2 py-1 font-mono text-[10px] text-[var(--ink-muted)]">
+                            {wf.snippet}
+                          </code>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
 
           {events.length > 0 && (
             <div className="panel rounded-[6px] p-4" aria-live="polite">

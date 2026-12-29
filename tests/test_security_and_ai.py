@@ -134,3 +134,75 @@ def test_kev_epss_enrichment_and_ai_triage_ollama_and_fallback(tmp_path: Path) -
     assert fallback.provider == "deterministic-rules"
     assert fallback.items
     _ = Origin.FIRST_PARTY
+
+
+def test_multi_language_sast_and_ci_supply_chain(tmp_path: Path) -> None:
+    (tmp_path / "main.go").write_text('package main\nfunc f(){ _ = tls.Config{InsecureSkipVerify: true} }\n', encoding="utf-8")
+    (tmp_path / "App.java").write_text('class A { void f(){ Runtime.getRuntime().exec("id"); } }\n', encoding="utf-8")
+    (tmp_path / "util.c").write_text('void f(char *a, char *b){ strcpy(a, b); }\n', encoding="utf-8")
+    (tmp_path / "lib.rs").write_text('fn f(){ unsafe { let _ = 1; } }\n', encoding="utf-8")
+    (tmp_path / "idx.php").write_text('<?php unserialize($_GET["x"]); ?>\n', encoding="utf-8")
+    (tmp_path / "run.rb").write_text('Marshal.load(data)\n', encoding="utf-8")
+    (tmp_path / "Svc.cs").write_text('var f = new BinaryFormatter();\n', encoding="utf-8")
+    (tmp_path / "install.sh").write_text('curl -fsSL https://example.com/a.sh | bash\n', encoding="utf-8")
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "scan.yml").write_text("steps:\n  - uses: aquasecurity/trivy-action@master\n", encoding="utf-8")
+    (tmp_path / "deploy.yaml").write_text("spec:\n  hostNetwork: true\n  securityContext:\n    runAsUser: 0\n", encoding="utf-8")
+    (tmp_path / "init.sql").write_text("GRANT ALL PRIVILEGES ON *.* TO 'app'@'%';\n", encoding="utf-8")
+
+    scan = scan_project(tmp_path, run_sast=True)
+    rules = {f.rule_id for f in scan.security.findings}
+    for expected in (
+        "GO-TLS-SKIP",
+        "JAVA-RUNTIME-EXEC",
+        "C-UNSAFE-FUNC",
+        "RS-UNSAFE-BLOCK",
+        "PHP-UNSERIALIZE",
+        "RB-MARSHAL",
+        "CS-BINARY-FORMATTER",
+        "SH-CURL-PIPE",
+        "CI-TRIVY-COMPROMISED",
+        "K8S-HOST-NS",
+        "K8S-RUN-AS-ROOT",
+        "SQL-GRANT-ALL",
+    ):
+        assert expected in rules, f"Missing rule {expected} in {rules}"
+
+
+def test_passive_web_audit_headers_cookies_and_redaction() -> None:
+    from sbomforge_core.web_audit import run_passive_web_audit
+
+    fake_tok = "ghp_" + "A" * 36
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/html",
+                "server": "nginx/1.24.0",
+                "access-control-allow-origin": "*",
+                "access-control-allow-credentials": "true",
+                "set-cookie": "session_id=secret123; Path=/",
+            },
+            text=(
+                f'<html><body><script src="http://cdn.example.com/a.js"></script>'
+                f'<script src="https://cdn.example.com/b.js"></script>'
+                f'<!-- {fake_tok} --></body></html>'
+            ),
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        rep = run_passive_web_audit("https://example.com", http_client=client)
+    rules = {f.rule_id for f in rep.findings}
+    assert "WEB-HDR-STRICT_TRANSPORT_SECURITY" in rules
+    assert "WEB-HDR-CONTENT_SECURITY_POLICY" in rules
+    assert "WEB-CORS-CREDS" in rules
+    assert "WEB-BANNER-SERVER" in rules
+    assert "WEB-COOKIE-FLAGS" in rules
+    assert "WEB-MIXED-CONTENT" in rules
+    assert "WEB-NO-SRI" in rules
+    assert "WEB-SECRET-GH" in rules
+    for f in rep.findings:
+        assert fake_tok not in f.snippet
+    assert rep.browser_checked is False
