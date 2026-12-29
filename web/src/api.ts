@@ -84,7 +84,7 @@ export interface VulnerabilitySummary {
 export interface SecurityFinding {
   id: string;
   rule_id: string;
-  category: 'sast' | 'secret' | 'iac' | 'web' | string;
+  category: 'sast' | 'taint' | 'api' | 'ai_deep' | 'secret' | 'iac' | 'web' | string;
   severity: Severity;
   confidence: Confidence;
   title: string;
@@ -96,6 +96,10 @@ export interface SecurityFinding {
   owasp?: string | null;
   snippet: string;
   context?: string | null;
+  call_chain?: string[];
+  data_flow?: string | null;
+  verification?: string | null;
+  patch_suggestion?: string | null;
 }
 
 export interface SecuritySummary {

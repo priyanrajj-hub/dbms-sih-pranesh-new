@@ -490,6 +490,9 @@ export function ResultsPage() {
               className="input-field h-7 rounded-[4px] px-2 text-xs"
             >
               <option value="all">All categories</option>
+              <option value="taint">Taint &amp; call chains</option>
+              <option value="api">API auth &amp; logic</option>
+              <option value="ai_deep">Deep AI (line-audited)</option>
               <option value="sast">SAST</option>
               <option value="secret">Secrets (redacted)</option>
               <option value="iac">IaC / K8s / CI</option>
@@ -777,10 +780,13 @@ export function ResultsPage() {
             <>
               <div className="panel flex flex-wrap items-center justify-between gap-2 rounded-[6px] px-4 py-2.5 text-xs text-[var(--ink-secondary)]">
                 <span>
-                  Static scan across <strong className="tabular font-mono text-[var(--ink)]">{scan.security?.files_scanned || 0}</strong> file(s) ·{' '}
-                  <strong className="tabular font-mono text-[var(--ink)]">{secCount}</strong> finding(s) (secrets are always redacted)
+                  <strong className="tabular font-mono text-[var(--ink)]">{scan.security?.files_scanned || 0}</strong> file(s) ·{' '}
+                  <strong className="tabular font-mono text-[var(--ink)]">{secCount}</strong> finding(s) ·{' '}
+                  <strong className="tabular font-mono text-[var(--ink)]">{(scan.security?.findings || []).filter((f) => f.category === 'taint').length}</strong> taint ·{' '}
+                  <strong className="tabular font-mono text-[var(--ink)]">{(scan.security?.findings || []).filter((f) => f.category === 'api').length}</strong> API/auth ·{' '}
+                  <strong className="tabular font-mono text-[var(--ink)]">{(scan.security?.findings || []).filter((f) => f.category === 'ai_deep').length}</strong> deep AI
                 </span>
-                <span className="font-mono text-[11px] text-[var(--ink-muted)]">Python AST · JS/TS tree-sitter · Go/Java/C/Rust/PHP/Ruby/C#/Kt/Scala/Swift · Terraform/K8s/CI</span>
+                <span className="font-mono text-[11px] text-[var(--ink-muted)]">AST call-chain taint · API auth audit · Tree-sitter · Local LLM</span>
               </div>
 
               <div className="panel overflow-x-auto rounded-[6px]">
@@ -822,6 +828,14 @@ export function ResultsPage() {
                           </td>
                           <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] uppercase text-[var(--ink-muted)]">
                             <div>{sf.category}</div>
+                            {sf.verification && (
+                              <div
+                                className="mt-0.5 text-[10px] lowercase"
+                                style={{ color: sf.verification === 'verified_lines' || sf.verification === 'ast_taint' ? 'var(--ok)' : 'var(--ink-muted)' }}
+                              >
+                                {sf.verification.replace(/_/g, ' ')}
+                              </div>
+                            )}
                             {sf.context && sf.context !== 'production' && (
                               <div className="mt-0.5 text-[10px] lowercase text-[var(--warn)]">{sf.context}</div>
                             )}
@@ -834,9 +848,24 @@ export function ResultsPage() {
                               </div>
                             )}
                           </td>
-                          <td className="max-w-md px-3 py-2.5">
+                          <td className="max-w-md px-3 py-2.5 space-y-1">
                             <div className="font-medium text-[var(--ink)]">{sf.title}</div>
-                            <div className="mt-0.5 text-[var(--ink-secondary)]">{sf.remediation}</div>
+                            <div className="text-[var(--ink-secondary)]">{sf.remediation}</div>
+                            {sf.data_flow && (
+                              <div className="font-mono text-[10px] text-[var(--accent)]">flow: {sf.data_flow}</div>
+                            )}
+                            {sf.call_chain && sf.call_chain.length > 0 && (
+                              <ol className="rounded bg-[var(--surface-subtle)] px-2 py-1 font-mono text-[10px] text-[var(--ink-muted)] space-y-0.5">
+                                {sf.call_chain.map((step, si) => (
+                                  <li key={si}>{si + 1}. {step}</li>
+                                ))}
+                              </ol>
+                            )}
+                            {sf.patch_suggestion && (
+                              <pre className="overflow-x-auto rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1 font-mono text-[10px] text-[var(--ink)]">
+                                {sf.patch_suggestion}
+                              </pre>
+                            )}
                           </td>
                         </tr>
                       ))

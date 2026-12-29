@@ -138,7 +138,7 @@ class VulnerabilityFinding(BaseModel):
 class SecurityFinding(BaseModel):
     id: str
     rule_id: str
-    category: str  # sast | secret | iac | web
+    category: str  # sast | taint | api | secret | iac | web | ai_deep
     severity: Severity = Severity.MEDIUM
     confidence: Confidence = Confidence.MEDIUM
     title: str
@@ -150,6 +150,10 @@ class SecurityFinding(BaseModel):
     owasp: str | None = None
     snippet: str = ""
     context: str | None = None  # production | migration | test | fixture | ci | container | web
+    call_chain: list[str] = Field(default_factory=list)
+    data_flow: str | None = None
+    verification: str | None = None  # ast_taint | verified_lines | needs_manual_review | external_tool | heuristic
+    patch_suggestion: str | None = None
 
 
 class SecuritySummary(BaseModel):

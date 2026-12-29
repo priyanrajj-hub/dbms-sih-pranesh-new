@@ -165,6 +165,8 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         zip_temp_file: Path | None,
         git_url: str | None,
         run_sast: bool,
+        deep_ai: bool,
+        ai_model: str | None,
         check_vulns: bool,
         offline: bool,
         fail_on: Severity | None,
@@ -210,11 +212,21 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                 raise SecurityValidationError("Missing scan source.")
 
             # HARD RULE: deep=False on all API scans (never execute uploaded code)
+            ai_cfg = None
+            if deep_ai and settings.ai_provider and settings.ai_url and (ai_model or settings.ai_model):
+                ai_cfg = {
+                    "provider": settings.ai_provider,
+                    "base_url": settings.ai_url,
+                    "model": (ai_model or settings.ai_model).strip(),
+                    "api_key": settings.ai_api_key,
+                }
             result = scan_project(
                 target,
                 deep=False,
                 enable_inhouse=True,
                 run_sast=run_sast,
+                deep_ai=bool(ai_cfg),
+                ai_config=ai_cfg,
                 check_vulns=check_vulns,
                 offline=offline,
                 fail_on=fail_on,
@@ -319,6 +331,8 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         file: UploadFile | None = File(default=None),  # noqa: B008
         git_url: str | None = Form(default=None),
         run_sast: bool = Form(default=True),
+        deep_ai: bool = Form(default=False),
+        ai_model: str | None = Form(default=None),
         check_vulns: bool = Form(default=False),
         offline: bool = Form(default=False),
         fail_on: Severity | None = Form(default=None),  # noqa: B008
@@ -382,6 +396,8 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             zip_temp_file=zip_temp_file,
             git_url=git_url,
             run_sast=run_sast,
+            deep_ai=deep_ai,
+            ai_model=ai_model,
             check_vulns=check_vulns,
             offline=offline,
             fail_on=fail_on,

@@ -60,6 +60,8 @@ def scan(
     vulns: Annotated[bool, typer.Option("--vulns", help="Query OSV.dev for public third-party PURLs.")] = False,
     offline: Annotated[bool, typer.Option("--offline", help="Disable outbound network calls (use cache only).")] = False,
     deep: Annotated[bool, typer.Option("--deep", help="Opt-in sandboxed native resolver check.")] = False,
+    deep_ai: Annotated[bool, typer.Option("--deep-ai", help="Run multi-phase local LLM deep code audit (uses SBOMFORGE_AI_* env vars).")] = False,
+    ai_model: Annotated[str | None, typer.Option("--ai-model", help="Override AI model name for --deep-ai.")] = None,
     fail_on: Annotated[Severity | None, typer.Option("--fail-on", help="Exit 4 if vulns meet/exceed severity.")] = None,
     vex_output: Annotated[Path | None, typer.Option("--vex-output", help="Separate CycloneDX VDR/VEX output path.")] = None,
     sign_key: Annotated[Path | None, typer.Option("--sign-key", help="Ed25519 PEM private key for detached signing.")] = None,
@@ -82,12 +84,23 @@ def scan(
         console.print(f"[red]Error:[/red] signing key not found: {sign_key}")
         raise typer.Exit(EXIT_USAGE)
 
+    import os
+
+    ai_cfg = None
+    if deep_ai:
+        prov = os.environ.get("SBOMFORGE_AI_PROVIDER", "")
+        url = os.environ.get("SBOMFORGE_AI_URL", "")
+        mdl = ai_model or os.environ.get("SBOMFORGE_AI_MODEL", "")
+        if prov and url and mdl:
+            ai_cfg = {"provider": prov, "base_url": url, "model": mdl, "api_key": os.environ.get("SBOMFORGE_AI_API_KEY", "")}
     storage = Storage(db_url) if (vulns or db_url) else None
     try:
         result = scan_project(
             path,
             config_path=config,
             deep=deep,
+            deep_ai=bool(ai_cfg),
+            ai_config=ai_cfg,
             check_vulns=vulns,
             offline=offline,
             fail_on=fail_on,

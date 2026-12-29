@@ -20,6 +20,8 @@ export function NewScanPage() {
   const [browserAvailable, setBrowserAvailable] = useState(false);
   const [browserEngine, setBrowserEngine] = useState<string | null>(null);
   const [checkVulns, setCheckVulns] = useState(false);
+  const [deepAi, setDeepAi] = useState(false);
+  const [aiModelLabel, setAiModelLabel] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [failOn, setFailOn] = useState<string>('');
   const [dragging, setDragging] = useState(false);
@@ -49,6 +51,7 @@ export function NewScanPage() {
           if (h.git_available === false) setGitAvailable(false);
           setBrowserAvailable(Boolean(h.browser_available));
           setBrowserEngine(h.browser_engine || null);
+          setAiModelLabel(h.ai_configured ? `${h.ai_provider}/${h.ai_model}` : null);
         }
       })
       .catch(() => {
@@ -112,6 +115,7 @@ export function NewScanPage() {
       form.append('git_url', gitUrl.trim());
     }
     form.append('check_vulns', String(checkVulns));
+    form.append('deep_ai', String(deepAi));
     form.append('offline', String(offline));
     if (failOn) form.append('fail_on', failOn);
     form.append('async_scan', serverless ? 'false' : 'true');
@@ -328,7 +332,7 @@ export function NewScanPage() {
               )}
 
               {mode !== 'web' && (
-              <div className="grid gap-4 border-t border-[var(--border)] pt-5 sm:grid-cols-3">
+              <div className="grid gap-4 border-t border-[var(--border)] pt-5 sm:grid-cols-4">
                 <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
                   <input
                     type="checkbox"
@@ -340,6 +344,21 @@ export function NewScanPage() {
                     <span className="font-medium">OSV + KEV/EPSS</span>
                     <span className="block text-[11px] text-[var(--ink-muted)]">
                       Third-party CVEs, active exploits &amp; EPSS.
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+                  <input
+                    type="checkbox"
+                    checked={deepAi}
+                    onChange={(e) => setDeepAi(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 accent-[var(--ink)]"
+                  />
+                  <span>
+                    <span className="font-medium">Deep AI code audit</span>
+                    <span className="block text-[11px] text-[var(--ink-muted)]">
+                      {aiModelLabel ? `Line-level audit (${aiModelLabel})` : 'Needs local Ollama / LLM configured'}
                     </span>
                   </span>
                 </label>

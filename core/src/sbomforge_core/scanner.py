@@ -9,11 +9,13 @@ from pathlib import Path
 from sbomforge_core import __version__
 from sbomforge_core.config import SbomForgeConfig, load_config
 from sbomforge_core.deep import run_deep_resolution
+from sbomforge_core.deep_ai_audit import run_deep_ai_code_audit
 from sbomforge_core.detect import read_git_info, walk_project_files
 from sbomforge_core.inhouse.ast_imports import detect_undeclared_imports
 from sbomforge_core.inhouse.first_party import detect_first_party_modules
 from sbomforge_core.inhouse.vendored import detect_vendored_libraries
 from sbomforge_core.models import (
+    SEVERITY_RANK,
     CompletenessIssue,
     Component,
     Confidence,
@@ -31,6 +33,7 @@ from sbomforge_core.policy import evaluate_policy
 from sbomforge_core.resolve import merge_parse_results
 from sbomforge_core.security_scan import run_security_scan
 from sbomforge_core.storage import Storage
+from sbomforge_core.taint_audit import run_taint_and_api_audit
 from sbomforge_core.validate import evaluate_ntia_minimum_elements
 from sbomforge_core.vuln.kev_epss import enrich_kev_epss
 from sbomforge_core.vuln.osv import check_vulnerabilities_osv
@@ -46,6 +49,9 @@ def scan_project(
     deep: bool = False,
     enable_inhouse: bool = True,
     run_sast: bool = True,
+    deep_ai: bool = False,
+    ai_config: dict[str, str] | None = None,
+    use_external_scanners: bool = True,
     check_vulns: bool = False,
     offline: bool = False,
     fail_on: Severity | None = None,
@@ -240,6 +246,37 @@ def scan_project(
     if run_sast:
         _emit("sast", "Running static SAST, redacted secret, and Dockerfile/Compose checks")
         scan.security = run_security_scan(root, files)
+        _emit("taint", "Tracing AST source-to-sink call chains, API auth guards, and agent configs")
+        taint_findings = run_taint_and_api_audit(
+            root,
+            files,
+            existing_findings=scan.security.findings,
+            use_external_tools=use_external_scanners,
+        )
+        if taint_findings:
+            scan.security.findings.extend(taint_findings)
+        if deep_ai and ai_config:
+            _emit("ai_deep", f"Running multi-phase LLM code audit ({ai_config.get('model') or 'configured model'})")
+            ai_findings, ai_meta = run_deep_ai_code_audit(
+                root,
+                files,
+                scan.security.findings,
+                provider=ai_config.get("provider", ""),
+                base_url=ai_config.get("base_url", ""),
+                model=ai_config.get("model", ""),
+                api_key=ai_config.get("api_key", ""),
+            )
+            scan.metadata.extra["deep_ai_audit"] = ai_meta
+            if ai_findings:
+                scan.security.findings.extend(ai_findings)
+        scan.security.findings.sort(
+            key=lambda f: (
+                -SEVERITY_RANK.get(f.severity, 0),
+                0 if f.category in {"taint", "ai_deep"} else (1 if f.category == "api" else 2),
+                f.file,
+                f.line or 0,
+            )
+        )
 
     if check_vulns:
         _emit("vulns", "Checking third-party PURLs against OSV.dev" + (" (offline cache)" if offline else ""))
