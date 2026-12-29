@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -36,6 +37,7 @@ from sbomforge_api.security import (
     SecurityValidationError,
     SlidingWindowRateLimiter,
     clone_public_repo,
+    download_github_repo_zip,
     safe_extract_zip,
     verify_api_key,
 )
@@ -160,9 +162,23 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                 children = [p for p in extract_root.iterdir()]
                 target = children[0] if (len(children) == 1 and children[0].is_dir()) else extract_root
             elif source_type == "git" and git_url is not None:
-                target = tmp_dir / "repo"
-                bus.push(scan_id, "clone", "Cloning validated public HTTPS repository")
-                clone_ms = clone_public_repo(git_url, target, timeout_sec=settings.git_timeout_sec)
+                slug = git_url.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
+                safe_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", slug).strip(".-") or "repo"
+                target = tmp_dir / safe_slug
+                if shutil.which("git"):
+                    bus.push(scan_id, "clone", "Cloning validated public HTTPS repository")
+                    clone_ms = clone_public_repo(git_url, target, timeout_sec=settings.git_timeout_sec)
+                else:
+                    bus.push(scan_id, "clone", "Fetching public GitHub archive over HTTPS")
+                    clone_ms = download_github_repo_zip(
+                        git_url,
+                        target,
+                        max_download_bytes=max(settings.max_upload_bytes, 25 * 1024 * 1024),
+                        max_uncompressed_bytes=settings.max_uncompressed_bytes,
+                        max_files=settings.max_files,
+                        max_compression_ratio=settings.max_compression_ratio,
+                        timeout_sec=settings.git_timeout_sec,
+                    )
             else:
                 raise SecurityValidationError("Missing scan source.")
 
@@ -243,6 +259,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             "database": "ok",
             "serverless": bool(os.environ.get("VERCEL")),
             "git_available": shutil.which("git") is not None,
+            "git_archive_fallback": True,
         }
 
     @app.post("/api/v1/scans", tags=["scans"], dependencies=[Depends(require_auth)])

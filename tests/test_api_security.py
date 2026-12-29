@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import io
+import shutil
 import stat
 import tempfile
 import zipfile
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from sbomforge_api.main import create_app
-from sbomforge_api.security import SecurityValidationError, validate_public_https_git_url
+from sbomforge_api.security import (
+    SecurityValidationError,
+    download_github_repo_zip,
+    parse_github_repo_url,
+    validate_public_https_git_url,
+)
 from sbomforge_api.settings import ApiSettings
 from sbomforge_core.validate import validate_cyclonedx_json, validate_spdx
 
@@ -161,3 +168,61 @@ def test_api_rate_limit(tmp_path: Path) -> None:
         assert client.get("/api/v1/scans", headers=headers).status_code == 200
         assert client.get("/api/v1/scans", headers=headers).status_code == 200
         assert client.get("/api/v1/scans", headers=headers).status_code == 429
+
+
+@pytest.mark.security
+def test_github_archive_fallback_and_redirect_ssrf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert parse_github_repo_url("https://github.com/org/repo.git") == ("org", "repo", None)
+    assert parse_github_repo_url("https://github.com/org/repo/tree/main") == ("org", "repo", "main")
+    assert parse_github_repo_url("https://gitlab.com/org/repo") is None
+    assert parse_github_repo_url("https://github.com/org/../evil") is None
+
+    archive = _zip_bytes({
+        "org-repo-abc123/package.json": b'{"name":"gh-demo","version":"1.0.0","dependencies":{"lodash":"4.17.21"}}\n',
+    })
+
+    def ok_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "codeload.github.com":
+            return httpx.Response(200, content=archive)
+        return httpx.Response(404)
+
+    dest = tmp_path / "repo"
+    with httpx.Client(transport=httpx.MockTransport(ok_handler), follow_redirects=False) as client:
+        ms = download_github_repo_zip(
+            "https://github.com/org/repo",
+            dest,
+            max_download_bytes=2 * 1024 * 1024,
+            max_uncompressed_bytes=5 * 1024 * 1024,
+            max_files=50,
+            max_compression_ratio=20,
+            resolve_dns=False,
+            http_client=client,
+        )
+    assert ms >= 0.0
+    assert (dest / "package.json").is_file()
+
+    def evil_redirect(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"location": "https://127.0.0.1/secret.zip"})
+
+    with (
+        httpx.Client(transport=httpx.MockTransport(evil_redirect), follow_redirects=False) as client,
+        pytest.raises(SecurityValidationError),
+    ):
+        download_github_repo_zip(
+            "https://github.com/org/repo",
+            tmp_path / "repo_bad",
+            max_download_bytes=2 * 1024 * 1024,
+            max_uncompressed_bytes=5 * 1024 * 1024,
+            max_files=50,
+            max_compression_ratio=20,
+            resolve_dns=False,
+            http_client=client,
+        )
+
+    # Without git binary, non-GitHub URLs must return 400 (never unhandled 500)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    headers = {"X-API-Key": TEST_KEY}
+    with _make_client(tmp_path) as client:
+        r = client.post("/api/v1/scans", headers=headers, data={"git_url": "https://gitlab.com/org/repo.git"})
+        assert r.status_code == 400
+        assert "github.com" in r.text.lower()

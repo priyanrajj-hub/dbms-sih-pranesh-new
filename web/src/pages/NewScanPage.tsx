@@ -232,7 +232,7 @@ export function NewScanPage() {
                   />
                   <p className="text-xs text-[var(--ink-muted)]">
                     Blocks private/internal IPs, loopback, metadata endpoints, embedded credentials, and non-HTTPS schemes.
-                    {!gitAvailable && ' Git is unavailable on this serverless runtime — use ZIP archive upload here.'}
+                    {!gitAvailable && ' Serverless runtime uses HTTPS archive download for public github.com repos (no git binary required).'}
                   </p>
                 </div>
               )}
