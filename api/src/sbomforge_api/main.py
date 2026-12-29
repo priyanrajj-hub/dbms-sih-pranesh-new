@@ -44,15 +44,20 @@ from sbomforge_api.security import (
 )
 from sbomforge_api.settings import ApiSettings
 from sbomforge_core import __version__
-from sbomforge_core.ai_triage import run_ai_triage
+from sbomforge_core.ai_triage import list_ollama_models, run_ai_triage, triage_web_findings
 from sbomforge_core.diff import diff_sbom_contents, diff_scan_results
 from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
 from sbomforge_core.emit.reports import emit_csv, emit_html
+from sbomforge_core.emit.sarif import emit_sarif
 from sbomforge_core.emit.spdx import emit_spdx
 from sbomforge_core.models import ScanResult, Severity
 from sbomforge_core.scanner import scan_project
 from sbomforge_core.storage import Storage
-from sbomforge_core.web_audit import run_passive_web_audit
+from sbomforge_core.web_audit import (
+    detect_browser_runtime,
+    emit_web_audit_html,
+    run_passive_web_audit,
+)
 
 _STARTED_AT = time.monotonic()
 
@@ -70,6 +75,10 @@ class AiTriageRequest(BaseModel):
 
 class WebAuditRequest(BaseModel):
     url: str
+    use_browser: bool = True
+    ai_triage: bool = False
+    model: str | None = None
+    report_format: str = "json"  # json | html
 
 
 class ProgressBus:
@@ -271,6 +280,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
     @app.get("/health", tags=["health"])
     @app.get("/api/v1/health", tags=["health"])
     def health() -> dict[str, Any]:
+        browser_ok, browser_engine, _ = detect_browser_runtime()
         return {
             "status": "ok",
             "version": __version__,
@@ -282,6 +292,22 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             "ai_configured": bool(settings.ai_provider and settings.ai_url and settings.ai_model),
             "ai_provider": settings.ai_provider or None,
             "ai_model": settings.ai_model or None,
+            "browser_available": browser_ok,
+            "browser_engine": browser_engine,
+        }
+
+    @app.get("/api/v1/ai/models", tags=["security"], dependencies=[Depends(require_auth)])
+    def ai_models() -> dict[str, Any]:
+        prov = settings.ai_provider.strip().lower()
+        models: list[str] = []
+        if prov == "ollama" and settings.ai_url:
+            models = list_ollama_models(settings.ai_url)
+        elif settings.ai_model:
+            models = [settings.ai_model]
+        return {
+            "provider": prov or None,
+            "default_model": settings.ai_model or None,
+            "models": models,
         }
 
     @app.post("/api/v1/scans", tags=["scans"], dependencies=[Depends(require_auth)])
@@ -509,6 +535,12 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                 media_type="text/html; charset=utf-8",
                 headers={"Content-Disposition": f'attachment; filename="{name_slug}.html"'},
             )
+        if fmt in {"sarif", "sarif-json"}:
+            return Response(
+                content=emit_sarif(scan),
+                media_type="application/sarif+json",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}.sarif.json"'},
+            )
         raise HTTPException(status_code=400, detail=f"Unsupported format: {format}")
 
     @app.get("/api/v1/scans/{scan_id}/vulnerabilities", tags=["scans"], dependencies=[Depends(require_auth)])
@@ -580,15 +612,31 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         return report.model_dump(mode="json")
 
     @app.post("/api/v1/web-audit", tags=["security"], dependencies=[Depends(require_auth)])
-    def web_audit_endpoint(body: WebAuditRequest) -> dict[str, Any]:
+    def web_audit_endpoint(body: WebAuditRequest) -> Response:
         target_url = body.url.strip()
         try:
             validate_public_https_git_url(target_url, resolve_dns=True)
             report = run_passive_web_audit(
                 target_url,
                 validate_url_fn=lambda u: validate_public_https_git_url(u, resolve_dns=True),
+                use_browser=body.use_browser,
             )
-            return report.model_dump(mode="json")
+            if body.ai_triage:
+                report.ai_triage = triage_web_findings(
+                    report.final_url,
+                    report.findings,
+                    provider=settings.ai_provider,
+                    base_url=settings.ai_url,
+                    model=(body.model or settings.ai_model),
+                    api_key=settings.ai_api_key,
+                )
+            if body.report_format.lower() == "html":
+                return Response(
+                    content=emit_web_audit_html(report),
+                    media_type="text/html; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="sbomforge-web-audit.html"'},
+                )
+            return JSONResponse(content=report.model_dump(mode="json"))
         except SecurityValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:

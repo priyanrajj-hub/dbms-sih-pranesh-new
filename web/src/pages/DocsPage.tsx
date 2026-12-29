@@ -10,11 +10,12 @@ sbomforge scan . --format cyclonedx --spec-version 1.6 --xml --output sbom.cdx.x
 sbomforge scan . --format spdx --output sbom.spdx.json
 sbomforge scan . --format spdx --tag-value --output sbom.spdx
 
-# Validate, diff, reports, and REST server
+# Validate, diff, reports, SARIF, passive URL audit, and REST server
 sbomforge validate sbom.cdx.json
 sbomforge diff old.cdx.json new.spdx.json
-sbomforge report . --format html --output report.html
-sbomforge serve --host 0.0.0.0 --port 8000`;
+sbomforge report . --format sarif --output sbomforge.sarif.json
+sbomforge audit-url https://example.com --browser --html-report audit.html
+sbomforge serve --host 127.0.0.1 --port 8000`;
 
 const ACTION_SNIPPET = `- uses: priyanrajj-hub/dbms-sih-pranesh-new/action@<FULL_40_CHAR_COMMIT_SHA>
   with:
@@ -42,10 +43,14 @@ const ENDPOINTS = [
   { method: 'GET', path: '/api/v1/scans', desc: 'List persisted scans' },
   { method: 'GET', path: '/api/v1/scans/{id}', desc: 'Full ScanResult JSON with evidence and NTIA check' },
   { method: 'GET', path: '/api/v1/scans/{id}/events', desc: 'SSE live scan progress stream' },
-  { method: 'GET', path: '/api/v1/scans/{id}/sbom?format=...', desc: 'cyclonedx-json, cyclonedx-xml, cyclonedx-1.6-json, spdx-json, spdx-tv, vex-json, csv, html' },
-  { method: 'GET', path: '/api/v1/scans/{id}/vulnerabilities', desc: 'Tri-state vulnerability report' },
+  { method: 'GET', path: '/api/v1/scans/{id}/sbom?format=...', desc: 'cyclonedx-json, cyclonedx-xml, cyclonedx-1.6-json, spdx-json, spdx-tv, vex-json, sarif, csv, html' },
+  { method: 'GET', path: '/api/v1/scans/{id}/vulnerabilities', desc: 'Tri-state vulnerability report with CISA KEV & EPSS enrichment' },
+  { method: 'GET', path: '/api/v1/scans/{id}/security', desc: 'Multi-language SAST, redacted secrets, and IaC/K8s/CI/Terraform/Nginx findings' },
+  { method: 'POST', path: '/api/v1/scans/{id}/ai-triage', desc: 'Grounded open-source AI triage (Ollama / OpenAI-compat) with rule fallback' },
+  { method: 'GET', path: '/api/v1/ai/models', desc: 'Reachable models on server-configured Ollama endpoint' },
+  { method: 'POST', path: '/api/v1/web-audit', desc: 'SSRF-guarded passive HTTPS/HTML audit + optional Chrome DevTools capture' },
   { method: 'POST', path: '/api/v1/diff', desc: 'Compare two scan IDs (JSON) or two uploaded SBOM files' },
-  { method: 'GET', path: '/health · /api/v1/health', desc: 'Unauthenticated liveness, DB, and runtime status' },
+  { method: 'GET', path: '/health · /api/v1/health', desc: 'Unauthenticated liveness, DB, AI, and browser engine status' },
 ];
 
 const EXIT_CODES = [

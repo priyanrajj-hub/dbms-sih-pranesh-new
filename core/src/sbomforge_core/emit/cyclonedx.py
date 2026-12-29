@@ -20,6 +20,7 @@ from cyclonedx.model.bom import Bom, BomMetaData
 from cyclonedx.model.component import Component as CdxComponent
 from cyclonedx.model.component import ComponentScope, ComponentType
 from cyclonedx.model.contact import OrganizationalContact, OrganizationalEntity
+from cyclonedx.model.dependency import Dependency
 from cyclonedx.model.tool import ToolRepository
 from cyclonedx.model.vulnerability import (
     BomTarget,
@@ -91,15 +92,27 @@ def _safe_purl(raw: str | None) -> PackageURL | None:
         return None
 
 
-def _build_licenses(raw_licenses: list[str], factory: LicenseFactory) -> list:
+def _build_licenses(
+    raw_licenses: list[str],
+    factory: LicenseFactory,
+    cache: dict[str, list] | None = None,
+) -> list:
     out = []
     for lic in raw_licenses:
         cleaned = lic.strip()
         if not cleaned or cleaned.upper() == "NOASSERTION":
             continue
+        if cache is not None and cleaned in cache:
+            out.extend(cache[cleaned])
+            continue
         try:
-            out.append(factory.make_from_string(cleaned))
+            made = [factory.make_from_string(cleaned)]
+            if cache is not None:
+                cache[cleaned] = made
+            out.extend(made)
         except Exception as exc:
+            if cache is not None:
+                cache[cleaned] = []
             _logger.debug("Skipping unparseable CycloneDX licence %r: %s", cleaned, exc)
     return out
 
@@ -110,6 +123,7 @@ def _make_cdx_component(
     schema_version: SchemaVersion,
     *,
     is_root: bool = False,
+    license_cache: dict[str, list] | None = None,
 ) -> CdxComponent:
     hashes: list[HashType] = []
     for h in comp.hashes:
@@ -160,7 +174,7 @@ def _make_cdx_component(
         if comp.supplier and comp.supplier.upper() != "NOASSERTION"
         else None
     )
-    licenses = _build_licenses(comp.licenses, factory)
+    licenses = _build_licenses(comp.licenses, factory, license_cache)
     is_external = None
     if schema_version == SchemaVersion.V1_7:
         is_external = comp.origin == Origin.THIRD_PARTY
@@ -238,12 +252,13 @@ def build_cyclonedx_bom(
         raise ValueError(f"Unsupported CycloneDX spec version: {spec_version} (expected 1.6 or 1.7)")
     schema_version = _SCHEMA_MAP[spec_version]
     factory = LicenseFactory()
+    license_cache: dict[str, list] = {}
 
     metadata = _build_metadata(scan, factory, schema_version)
     cdx_by_key: dict[str, CdxComponent] = {scan.root_component.key: metadata.component}  # type: ignore[dict-item]
     components: list[CdxComponent] = []
     for comp in scan.components:
-        cdx_c = _make_cdx_component(comp, factory, schema_version, is_root=False)
+        cdx_c = _make_cdx_component(comp, factory, schema_version, is_root=False, license_cache=license_cache)
         cdx_by_key[comp.key] = cdx_c
         components.append(cdx_c)
 
@@ -253,24 +268,28 @@ def build_cyclonedx_bom(
         else None
     )
 
-    bom = Bom(
+    # Build dependency graph in O(N + E) instead of O(N^2) Bom.register_dependency() linear scans.
+    deps_map: dict[str, set[str]] = {}
+    for edge in scan.edges:
+        if edge.parent in cdx_by_key and edge.child in cdx_by_key:
+            deps_map.setdefault(edge.parent, set()).add(edge.child)
+
+    dep_objs = [
+        Dependency(
+            ref=comp_obj.bom_ref,
+            dependencies=[Dependency(ref=cdx_by_key[ck].bom_ref) for ck in sorted(deps_map.get(key, ()))],
+        )
+        for key, comp_obj in cdx_by_key.items()
+    ]
+
+    return Bom(
         serial_number=uuid.uuid4(),
         version=1,
         metadata=metadata,
         components=components,
+        dependencies=dep_objs,
         vulnerabilities=vulns,
     )
-
-    # Register dependency graph relationships
-    deps_map: dict[str, list[CdxComponent]] = {}
-    for edge in scan.edges:
-        if edge.parent in cdx_by_key and edge.child in cdx_by_key:
-            deps_map.setdefault(edge.parent, []).append(cdx_by_key[edge.child])
-
-    for key, comp_obj in cdx_by_key.items():
-        bom.register_dependency(comp_obj, deps_map.get(key, []))
-
-    return bom
 
 
 def _to_cdx_vulnerability(finding: VulnerabilityFinding) -> Vulnerability:
@@ -358,8 +377,9 @@ def emit_cyclonedx_vex(
     )
 
     affected_keys = {f.component_key for f in scan.vulnerabilities.findings}
+    license_cache: dict[str, list] = {}
     cdx_components = [
-        _make_cdx_component(c, factory, schema_version)
+        _make_cdx_component(c, factory, schema_version, license_cache=license_cache)
         for c in scan.components
         if c.key in affected_keys
     ]

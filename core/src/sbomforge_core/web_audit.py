@@ -1,24 +1,41 @@
-"""Passive defensive live-URL security auditor: headers, TLS, cookies, CORS, HTML hygiene, and optional Chrome DevTools check."""
+"""Passive defensive live-URL security auditor with optional SSRF-guarded headless Chrome DevTools capture."""
 
 from __future__ import annotations
 
 import contextlib
 import hashlib
+import html
+import os
 import re
+import time
 from datetime import UTC, datetime
 from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any
 from urllib.parse import urljoin, urlparse
 
 import httpx
 from pydantic import BaseModel, Field
 
-from sbomforge_core.models import Confidence, SecurityFinding, Severity
+from sbomforge_core.models import AITriageReport, Confidence, SecurityFinding, Severity
 
 _SECRET_CLIENT_RES: list[tuple[str, str, re.Pattern[str]]] = [
     ("WEB-SECRET-AWS", "AWS access key exposed in client HTML/JS", re.compile(r"\b(AKIA[0-9A-Z]{16})\b")),
     ("WEB-SECRET-GH", "GitHub token exposed in client HTML/JS", re.compile(r"\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,})\b")),
     ("WEB-SECRET-SK", "OpenAI/compatible secret key exposed in client HTML/JS", re.compile(r"\b(sk-(?:proj-)?[A-Za-z0-9_-]{32,})\b")),
-    ("WEB-SECRET-GOOGLE", "Google API key pattern exposed in client HTML/JS", re.compile(r"\b(AQ\.[0-9A-Za-z_-]{35,})\b")),
+    ("WEB-SECRET-STRIPE", "Stripe live secret key exposed in client HTML/JS", re.compile(r"\b((?:sk|rk)_live_[0-9A-Za-z]{24,})\b")),
+    ("WEB-SECRET-HF", "HuggingFace token exposed in client HTML/JS", re.compile(r"\b(hf_[A-Za-z0-9]{30,})\b")),
+    ("WEB-SECRET-GOOGLE", "Google API key pattern exposed in client HTML/JS", re.compile(r"\b(AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_-]{35,})\b")),
+]
+
+_SYSTEM_BROWSER_CANDIDATES: list[tuple[str, str]] = [
+    ("chrome", r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+    ("chrome", r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+    ("chrome", "/usr/bin/google-chrome"),
+    ("chromium", "/usr/bin/chromium"),
+    ("chromium", "/usr/bin/chromium-browser"),
+    ("edge", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+    ("edge", r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
 ]
 
 
@@ -28,6 +45,14 @@ class WebHeaderCheck(BaseModel):
     value: str | None = None
     status: str  # pass | warn | fail
     detail: str
+
+
+class WebCookieSummary(BaseModel):
+    name: str
+    domain: str = ""
+    secure: bool = False
+    http_only: bool = False
+    same_site: str = ""
 
 
 class WebAuditReport(BaseModel):
@@ -41,9 +66,19 @@ class WebAuditReport(BaseModel):
     headers: list[WebHeaderCheck] = Field(default_factory=list)
     findings: list[SecurityFinding] = Field(default_factory=list)
     browser_checked: bool = False
+    browser_engine: str | None = None
     browser_note: str | None = None
+    page_title: str | None = None
+    load_ms: float | None = None
+    rendered_html_sha256: str | None = None
     console_errors: list[str] = Field(default_factory=list)
+    page_errors: list[str] = Field(default_factory=list)
     failed_requests: list[str] = Field(default_factory=list)
+    mixed_content_requests: list[str] = Field(default_factory=list)
+    third_party_origins: list[str] = Field(default_factory=list)
+    cookies_summary: list[WebCookieSummary] = Field(default_factory=list)
+    storage_keys_flagged: list[str] = Field(default_factory=list)
+    ai_triage: AITriageReport | None = None
 
 
 class _HtmlSecurityParser(HTMLParser):
@@ -53,7 +88,7 @@ class _HtmlSecurityParser(HTMLParser):
         self.mixed_content: list[str] = []
         self.insecure_forms: list[str] = []
         self.inline_event_handlers: int = 0
-        self.password_autocomplete_off: int = 0
+        self.tabnabbing_links: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         ad = {k.lower(): (v or "") for k, v in attrs}
@@ -75,6 +110,10 @@ class _HtmlSecurityParser(HTMLParser):
             act = ad.get("action", "")
             if act.startswith("http://"):
                 self.insecure_forms.append(act[:100])
+        elif t == "a" and ad.get("target", "").lower() == "_blank":
+            rel_tokens = {tok.strip().lower() for tok in ad.get("rel", "").split()}
+            if "noopener" not in rel_tokens and "noreferrer" not in rel_tokens:
+                self.tabnabbing_links.append((ad.get("href") or "")[:100])
 
 
 def _fid(rule: str, target: str) -> str:
@@ -90,19 +129,231 @@ def _now_iso() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
+def detect_browser_runtime() -> tuple[bool, str | None, str | None]:
+    """Return (available, engine_label, executable_path) without launching a browser or downloading binaries."""
+    try:
+        import playwright.sync_api  # noqa: F401
+    except Exception:
+        return False, None, None
+
+    env_path = os.environ.get("PLAYWRIGHT_EXECUTABLE_PATH", "").strip()
+    if env_path and Path(env_path).is_file():
+        return True, f"custom:{Path(env_path).name}", env_path
+
+    for label, cand in _SYSTEM_BROWSER_CANDIDATES:
+        if Path(cand).is_file():
+            return True, f"system-{label}", cand
+
+    # Check Playwright-managed Chromium without triggering any download
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            exe = p.chromium.executable_path
+            if exe and Path(exe).is_file():
+                return True, "playwright-chromium", exe
+    except Exception:
+        return False, None, None
+
+    return False, None, None
+
+
+def _run_browser_devtools_audit(
+    target_url: str,
+    *,
+    executable_path: str,
+    engine_label: str,
+    validate_url_fn=None,
+    timeout_sec: float = 20.0,
+) -> dict[str, Any]:
+    """Load target_url in headless Chrome/Edge via Playwright with SSRF route guards and collect DevTools signals."""
+    from playwright.sync_api import sync_playwright
+
+    target_origin = f"{urlparse(target_url).scheme}://{urlparse(target_url).netloc}".lower()
+    target_https = target_url.lower().startswith("https://")
+    validated_hosts: dict[str, bool] = {}
+    console_errors: list[str] = []
+    page_errors: list[str] = []
+    failed_requests: list[str] = []
+    mixed_requests: list[str] = []
+    third_party_origins: set[str] = set()
+    blocked_internal: list[str] = []
+
+    def _host_allowed(req_url: str) -> bool:
+        parsed = urlparse(req_url)
+        scheme = parsed.scheme.lower()
+        if scheme in {"data", "blob", "about"}:
+            return True
+        if scheme not in {"http", "https"}:
+            return False
+        if validate_url_fn is None:
+            return True
+        host_key = f"{scheme}://{parsed.netloc.lower()}"
+        if host_key in validated_hosts:
+            return validated_hosts[host_key]
+        # Reject non-HTTPS sub-resources only from blocking SSRF? Validate scheme-normalized URL for SSRF check.
+        check_url = req_url if scheme == "https" else f"https://{parsed.netloc}{parsed.path or '/'}"
+        try:
+            validate_url_fn(check_url)
+            validated_hosts[host_key] = True
+            return True
+        except Exception:
+            validated_hosts[host_key] = False
+            if len(blocked_internal) < 10:
+                blocked_internal.append(host_key)
+            return False
+
+    t0 = time.perf_counter()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            headless=True,
+            executable_path=executable_path,
+            args=[
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+                "--disable-extensions",
+                "--disable-background-networking",
+            ],
+        )
+        context = browser.new_context(
+            ignore_https_errors=False,
+            java_script_enabled=True,
+            service_workers="block",
+            user_agent="sbomforge-devtools-audit/0.1",
+        )
+        try:
+            def _route_guard(route) -> None:
+                req_url = route.request.url
+                if not _host_allowed(req_url):
+                    route.abort("blockedbyclient")
+                    return
+                parsed = urlparse(req_url)
+                if parsed.scheme in {"http", "https"}:
+                    origin = f"{parsed.scheme}://{parsed.netloc}".lower()
+                    if origin != target_origin:
+                        third_party_origins.add(origin)
+                    if target_https and parsed.scheme.lower() == "http":
+                        mixed_requests.append(req_url[:140])
+                route.continue_()
+
+            context.route("**/*", _route_guard)
+            page = context.new_page()
+
+            def _on_console(msg) -> None:
+                if msg.type == "error" and len(console_errors) < 25:
+                    console_errors.append(msg.text[:240])
+
+            def _on_pageerror(exc) -> None:
+                if len(page_errors) < 25:
+                    page_errors.append(str(exc)[:240])
+
+            def _on_requestfailed(req) -> None:
+                if len(failed_requests) < 25:
+                    reason = ""
+                    fail_obj = getattr(req, "failure", None)
+                    if isinstance(fail_obj, str):
+                        reason = fail_obj
+                    elif fail_obj is not None:
+                        reason = str(fail_obj)
+                    failed_requests.append(f"FAILED {req.url[:120]} ({reason or 'aborted'})")
+
+            def _on_response(resp) -> None:
+                if resp.status >= 400 and len(failed_requests) < 25:
+                    failed_requests.append(f"HTTP {resp.status} {resp.url[:120]}")
+
+            page.on("console", _on_console)
+            page.on("pageerror", _on_pageerror)
+            page.on("requestfailed", _on_requestfailed)
+            page.on("response", _on_response)
+
+            page.goto(target_url, wait_until="networkidle", timeout=int(timeout_sec * 1000))
+            load_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            final_url = page.url or target_url
+
+            dom_info = page.evaluate(
+                """() => {
+                  const title = document.title || '';
+                  const tabnabbing = [];
+                  for (const a of document.querySelectorAll('a[target="_blank"]')) {
+                    const rel = (a.getAttribute('rel') || '').toLowerCase();
+                    if (!rel.includes('noopener') && !rel.includes('noreferrer')) {
+                      tabnabbing.push((a.getAttribute('href') || '').slice(0, 100));
+                    }
+                  }
+                  const pwdInsecure = [];
+                  if (location.protocol !== 'https:') {
+                    const pwds = document.querySelectorAll('input[type="password"]');
+                    if (pwds.length > 0) pwdInsecure.push(`${pwds.length} password input(s) over HTTP`);
+                  }
+                  const storageFlags = [];
+                  const keyRe = /token|jwt|auth|secret|api[_-]?key|session|bearer/i;
+                  for (const [storeName, store] of [['localStorage', window.localStorage], ['sessionStorage', window.sessionStorage]]) {
+                    try {
+                      for (let i = 0; i < store.length; i++) {
+                        const k = store.key(i);
+                        if (k && keyRe.test(k)) storageFlags.push(`${storeName}:${k}`);
+                      }
+                    } catch {}
+                  }
+                  return { title, tabnabbing: tabnabbing.slice(0, 10), pwdInsecure, storageFlags: storageFlags.slice(0, 15) };
+                }"""
+            )
+            rendered_html = (page.content() or "")[: 1024 * 1024]
+            rendered_sha = hashlib.sha256(rendered_html.encode("utf-8", errors="replace")).hexdigest()
+
+            cookies_summary: list[WebCookieSummary] = []
+            for c in context.cookies()[:25]:
+                cookies_summary.append(
+                    WebCookieSummary(
+                        name=str(c.get("name") or "")[:80],
+                        domain=str(c.get("domain") or "")[:120],
+                        secure=bool(c.get("secure")),
+                        http_only=bool(c.get("httpOnly")),
+                        same_site=str(c.get("sameSite") or ""),
+                    )
+                )
+
+            return {
+                "engine": engine_label,
+                "final_url": final_url,
+                "load_ms": load_ms,
+                "title": str(dom_info.get("title") or "")[:200],
+                "rendered_html": rendered_html,
+                "rendered_sha256": rendered_sha,
+                "console_errors": console_errors,
+                "page_errors": page_errors,
+                "failed_requests": failed_requests,
+                "mixed_requests": sorted(set(mixed_requests))[:20],
+                "third_party_origins": sorted(third_party_origins)[:30],
+                "tabnabbing": list(dom_info.get("tabnabbing") or []),
+                "pwd_insecure": list(dom_info.get("pwdInsecure") or []),
+                "storage_keys_flagged": list(dom_info.get("storageFlags") or []),
+                "cookies_summary": cookies_summary,
+                "blocked_internal": blocked_internal,
+            }
+        finally:
+            with contextlib.suppress(Exception):
+                context.close()
+            with contextlib.suppress(Exception):
+                browser.close()
+
+
 def run_passive_web_audit(
     url: str,
     *,
     validate_url_fn=None,
     timeout_sec: float = 15.0,
     max_body_bytes: int = 2 * 1024 * 1024,
+    use_browser: bool = False,
     http_client: httpx.Client | None = None,
 ) -> WebAuditReport:
     """
-    Passively inspect HTTP security headers, cookies, CORS, HTML hygiene, and exposed client secrets.
+    Passively inspect HTTP security headers, cookies, CORS, HTML hygiene, exposed client secrets,
+    and optionally run SSRF-guarded headless Chrome DevTools capture via Playwright.
 
     Never sends exploit payloads, fuzzing probes, or hidden-path guesses.
-    Validates every redirect hop via `validate_url_fn` when supplied.
+    Validates every redirect hop (and every browser sub-request) via `validate_url_fn` when supplied.
     """
     current = url.strip()
     owns_client = http_client is None
@@ -131,12 +382,27 @@ def run_passive_web_audit(
         final_url = str(resp.url) if resp.url else current
         https_used = final_url.lower().startswith("https://")
         findings: list[SecurityFinding] = []
+        seen_ids: set[str] = set()
         checks: list[WebHeaderCheck] = []
 
-        def _add_finding(rule: str, sev: Severity, title: str, desc: str, rem: str, cwe: str, owasp: str, snippet: str = "") -> None:
+        def _add_finding(
+            rule: str,
+            sev: Severity,
+            title: str,
+            desc: str,
+            rem: str,
+            cwe: str,
+            owasp: str,
+            snippet: str = "",
+            dedupe_key: str = "",
+        ) -> None:
+            fid = _fid(rule, dedupe_key or final_url)
+            if fid in seen_ids:
+                return
+            seen_ids.add(fid)
             findings.append(
                 SecurityFinding(
-                    id=_fid(rule, final_url),
+                    id=fid,
                     rule_id=rule,
                     category="web",
                     severity=sev,
@@ -149,10 +415,20 @@ def run_passive_web_audit(
                     cwe=cwe,
                     owasp=owasp,
                     snippet=snippet[:160],
+                    context="web",
                 )
             )
 
-        def _check_header(name: str, severity: Severity, ok_msg: str, missing_msg: str, rem: str, cwe: str, owasp: str, warn_only: bool = False) -> None:
+        def _check_header(
+            name: str,
+            severity: Severity,
+            ok_msg: str,
+            missing_msg: str,
+            rem: str,
+            cwe: str,
+            owasp: str,
+            warn_only: bool = False,
+        ) -> None:
             val = hdrs.get(name.lower())
             present = bool(val)
             checks.append(
@@ -298,11 +574,16 @@ def run_passive_web_audit(
                     "CWE-614",
                     "A05:2021-Security Misconfiguration",
                     snippet=f"Set-Cookie: {cname}=<redacted>",
+                    dedupe_key=f"{final_url}:{cname}",
                 )
 
         # Passive HTML & inline secret inspection
         ctype = hdrs.get("content-type", "").lower()
-        body_text = resp.content[:max_body_bytes].decode("utf-8", errors="replace") if ("html" in ctype or "javascript" in ctype or "json" in ctype) else ""
+        body_text = (
+            resp.content[:max_body_bytes].decode("utf-8", errors="replace")
+            if ("html" in ctype or "javascript" in ctype or "json" in ctype)
+            else ""
+        )
         if "html" in ctype and body_text:
             hp = _HtmlSecurityParser()
             with contextlib.suppress(Exception):
@@ -335,10 +616,21 @@ def run_passive_web_audit(
                     Severity.LOW,
                     f"External script(s) without Subresource Integrity ({len(hp.external_scripts_no_sri)})",
                     "Third-party CDN scripts without integrity hashes cannot detect upstream tampering.",
-                    "Add integrity=\"sha384-...\" and crossorigin=\"anonymous\" or self-host pinned assets.",
+                    'Add integrity="sha384-..." and crossorigin="anonymous" or self-host pinned assets.',
                     "CWE-353",
                     "A08:2021-Software and Data Integrity Failures",
                     snippet=hp.external_scripts_no_sri[0],
+                )
+            if hp.tabnabbing_links:
+                _add_finding(
+                    "WEB-DOM-TABNABBING",
+                    Severity.LOW,
+                    f'target="_blank" link(s) missing rel="noopener" ({len(hp.tabnabbing_links)})',
+                    "Links opening new tabs without noopener/noreferrer expose window.opener in legacy browsers.",
+                    'Add rel="noopener noreferrer" to external target="_blank" links.',
+                    "CWE-1022",
+                    "A05:2021-Security Misconfiguration",
+                    snippet=hp.tabnabbing_links[0],
                 )
         if body_text:
             for srule, stitle, spat in _SECRET_CLIENT_RES:
@@ -355,6 +647,155 @@ def run_passive_web_audit(
                         snippet=f"REDACTED: {_redact(m.group(1))}",
                     )
 
+        # Optional headless Chrome DevTools inspection
+        browser_checked = False
+        browser_engine: str | None = None
+        browser_note = "Passive HTTP/HTML inspection completed. Enable browser capture on a host with Playwright + Chrome/Chromium for DevTools console/network/DOM inspection."
+        page_title: str | None = None
+        load_ms: float | None = None
+        rendered_sha: str | None = None
+        console_errors: list[str] = []
+        page_errors: list[str] = []
+        failed_requests: list[str] = []
+        mixed_requests: list[str] = []
+        third_party_origins: list[str] = []
+        cookies_summary: list[WebCookieSummary] = []
+        storage_keys_flagged: list[str] = []
+
+        if use_browser and "html" in ctype:
+            avail, eng, exe = detect_browser_runtime()
+            if avail and exe:
+                try:
+                    dt = _run_browser_devtools_audit(
+                        final_url,
+                        executable_path=exe,
+                        engine_label=eng or "chrome",
+                        validate_url_fn=validate_url_fn,
+                        timeout_sec=max(timeout_sec, 20.0),
+                    )
+                    browser_checked = True
+                    browser_engine = dt["engine"]
+                    page_title = dt["title"] or None
+                    load_ms = dt["load_ms"]
+                    rendered_sha = dt["rendered_sha256"]
+                    console_errors = dt["console_errors"]
+                    page_errors = dt["page_errors"]
+                    failed_requests = dt["failed_requests"]
+                    mixed_requests = dt["mixed_requests"]
+                    third_party_origins = dt["third_party_origins"]
+                    cookies_summary = dt["cookies_summary"]
+                    storage_keys_flagged = dt["storage_keys_flagged"]
+                    blocked_note = (
+                        f" Blocked {len(dt['blocked_internal'])} internal/disallowed sub-request host(s)."
+                        if dt["blocked_internal"]
+                        else ""
+                    )
+                    browser_note = (
+                        f"Headless DevTools capture completed via {browser_engine} in {load_ms:.0f} ms "
+                        f"({len(third_party_origins)} external origin(s), {len(console_errors)} console error(s), "
+                        f"{len(page_errors)} JS exception(s), {len(failed_requests)} failed request(s)).{blocked_note}"
+                    )
+
+                    if page_errors:
+                        _add_finding(
+                            "WEB-DEVTOOLS-PAGEERROR",
+                            Severity.MEDIUM,
+                            f"Uncaught JavaScript exception(s) ({len(page_errors)})",
+                            "Runtime JS exceptions degrade reliability and can expose stack traces or broken auth/guard logic.",
+                            "Inspect the listed exception messages in Chrome DevTools and fix the failing module.",
+                            "CWE-755",
+                            "A05:2021-Security Misconfiguration",
+                            snippet=page_errors[0],
+                        )
+                    if console_errors:
+                        is_csp = any("content security policy" in e.lower() or "csp" in e.lower() for e in console_errors)
+                        _add_finding(
+                            "WEB-DEVTOOLS-CONSOLE",
+                            Severity.MEDIUM if is_csp else Severity.LOW,
+                            f"Browser console error(s) ({len(console_errors)})",
+                            "Console errors may indicate CSP blocks, broken scripts, or runtime misconfigurations.",
+                            "Resolve failing resources/errors reported in the DevTools console.",
+                            "CWE-693" if is_csp else "CWE-755",
+                            "A05:2021-Security Misconfiguration",
+                            snippet=console_errors[0],
+                        )
+                    if failed_requests:
+                        _add_finding(
+                            "WEB-DEVTOOLS-FAILED-REQ",
+                            Severity.LOW,
+                            f"Failed network sub-request(s) ({len(failed_requests)})",
+                            "Sub-resources returned HTTP 4xx/5xx or failed to load during page hydration.",
+                            "Verify asset paths, CORS headers, and third-party availability.",
+                            "CWE-755",
+                            "A05:2021-Security Misconfiguration",
+                            snippet=failed_requests[0],
+                        )
+                    if mixed_requests:
+                        _add_finding(
+                            "WEB-DEVTOOLS-MIXED-REQ",
+                            Severity.MEDIUM,
+                            f"Runtime mixed HTTP sub-request(s) ({len(mixed_requests)})",
+                            "Page initiated plaintext http:// requests from an HTTPS origin at runtime.",
+                            "Upgrade all runtime fetch/asset URLs to HTTPS.",
+                            "CWE-319",
+                            "A02:2021-Cryptographic Failures",
+                            snippet=mixed_requests[0],
+                        )
+                    if dt["tabnabbing"]:
+                        _add_finding(
+                            "WEB-DOM-TABNABBING",
+                            Severity.LOW,
+                            f'Rendered target="_blank" link(s) missing rel="noopener" ({len(dt["tabnabbing"])})',
+                            "Hydrated DOM anchors open new tabs without noopener/noreferrer.",
+                            'Add rel="noopener noreferrer" to target="_blank" anchors.',
+                            "CWE-1022",
+                            "A05:2021-Security Misconfiguration",
+                            snippet=dt["tabnabbing"][0],
+                        )
+                    if dt["pwd_insecure"]:
+                        _add_finding(
+                            "WEB-DOM-PWD-HTTP",
+                            Severity.HIGH,
+                            "Password input rendered over plaintext HTTP",
+                            "Credentials entered on an HTTP page can be intercepted in transit.",
+                            "Serve all authentication pages strictly over HTTPS.",
+                            "CWE-319",
+                            "A02:2021-Cryptographic Failures",
+                            snippet=dt["pwd_insecure"][0],
+                        )
+                    if storage_keys_flagged:
+                        _add_finding(
+                            "WEB-DOM-STORAGE-TOKEN",
+                            Severity.LOW,
+                            f"Auth/token-like key(s) present in Web Storage ({len(storage_keys_flagged)})",
+                            "Keys resembling tokens/credentials were observed in localStorage/sessionStorage (values not read).",
+                            "Prefer HttpOnly, Secure, SameSite cookies for session tokens when feasible.",
+                            "CWE-922",
+                            "A04:2021-Insecure Design",
+                            snippet=", ".join(storage_keys_flagged[:4]),
+                        )
+                    rendered_body = dt["rendered_html"]
+                    for srule, stitle, spat in _SECRET_CLIENT_RES:
+                        m = spat.search(rendered_body)
+                        if m:
+                            _add_finding(
+                                f"{srule}-DOM",
+                                Severity.CRITICAL,
+                                f"{stitle} (rendered DOM)",
+                                "High-confidence credential pattern appeared after client-side JS rendering (redacted).",
+                                "Remove secrets from frontend bundles immediately and rotate the exposed key.",
+                                "CWE-798",
+                                "A07:2021-Identification and Authentication Failures",
+                                snippet=f"REDACTED: {_redact(m.group(1))}",
+                            )
+                except Exception as exc:
+                    browser_note = f"Headless DevTools launch failed ({type(exc).__name__}: {str(exc)[:140]}); passive HTTP/HTML results kept."
+            else:
+                browser_note = (
+                    "Headless Chrome DevTools capture unavailable on this runtime "
+                    "(Playwright or Chrome/Chromium binary not installed). Passive HTTP/HTML inspection completed."
+                )
+
         passed = sum(1 for c in checks if c.status == "pass")
         return WebAuditReport(
             url=url,
@@ -366,9 +807,78 @@ def run_passive_web_audit(
             checks_total=len(checks),
             headers=checks,
             findings=findings,
-            browser_checked=False,
-            browser_note="Passive HTTP/HTML inspection completed. Headless Chrome DevTools capture requires Playwright on the host (not bundled in serverless runtime).",
+            browser_checked=browser_checked,
+            browser_engine=browser_engine,
+            browser_note=browser_note,
+            page_title=page_title,
+            load_ms=load_ms,
+            rendered_html_sha256=rendered_sha,
+            console_errors=console_errors,
+            page_errors=page_errors,
+            failed_requests=failed_requests,
+            mixed_content_requests=mixed_requests,
+            third_party_origins=third_party_origins,
+            cookies_summary=cookies_summary,
+            storage_keys_flagged=storage_keys_flagged,
         )
     finally:
         if owns_client:
             client.close()
+
+
+def emit_web_audit_html(report: WebAuditReport) -> str:
+    """Emit a self-contained offline HTML report for a WebAuditReport."""
+    esc = html.escape
+    hdr_rows = "".join(
+        f"<tr><td>{esc(h.header)}</td><td class='{esc(h.status)}'>{esc(h.status.upper())}</td><td>{esc(h.detail)}</td></tr>"
+        for h in report.headers
+    )
+    finding_rows = "".join(
+        f"<tr><td><code>{esc(f.rule_id)}</code></td><td>{esc(f.severity.value.upper())}</td>"
+        f"<td><strong>{esc(f.title)}</strong><br/>{esc(f.remediation)}</td>"
+        f"<td><code>{esc(f.snippet)}</code></td></tr>"
+        for f in report.findings
+    ) or "<tr><td colspan='4'>No findings reported.</td></tr>"
+    err_section = ""
+    if report.console_errors or report.page_errors or report.failed_requests:
+        items = (
+            "".join(f"<li><strong>[pageerror]</strong> {esc(e)}</li>" for e in report.page_errors)
+            + "".join(f"<li><strong>[console]</strong> {esc(e)}</li>" for e in report.console_errors)
+            + "".join(f"<li><strong>[network]</strong> {esc(e)}</li>" for e in report.failed_requests)
+        )
+        err_section = f"<h2>Chrome DevTools Runtime Signals</h2><ul>{items}</ul>"
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>SBOMForge Web Audit — {esc(report.final_url)}</title>
+<style>
+  body {{ font-family: system-ui, -apple-system, sans-serif; margin: 24px; color: #111827; background: #f8fafc; }}
+  h1, h2 {{ margin: 0 0 10px; }}
+  .meta {{ color: #4b5563; font-size: 0.9rem; margin-bottom: 18px; }}
+  table {{ width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d1d5db; margin-bottom: 20px; font-size: 0.85rem; }}
+  th, td {{ text-align: left; padding: 8px 10px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }}
+  th {{ background: #f3f4f6; }}
+  .pass {{ color: #15803d; font-weight: 600; }}
+  .warn {{ color: #b45309; font-weight: 600; }}
+  .fail {{ color: #b91c1c; font-weight: 600; }}
+  code {{ font-family: ui-monospace, monospace; font-size: 0.8rem; word-break: break-all; }}
+</style>
+</head>
+<body>
+  <h1>SBOMForge Passive Web Audit</h1>
+  <div class="meta">
+    Target: <code>{esc(report.final_url)}</code> | HTTP {report.status_code} |
+    Headers: {report.checks_passed}/{report.checks_total} |
+    DevTools: {esc(report.browser_engine or 'not run')} |
+    Checked: {esc(report.checked_at)}
+  </div>
+  <p class="meta">{esc(report.browser_note or '')}</p>
+  <h2>Security Headers</h2>
+  <table><thead><tr><th>Header</th><th>Status</th><th>Detail</th></tr></thead><tbody>{hdr_rows}</tbody></table>
+  <h2>Findings ({len(report.findings)})</h2>
+  <table><thead><tr><th>Rule</th><th>Severity</th><th>Finding &amp; Remediation</th><th>Evidence</th></tr></thead><tbody>{finding_rows}</tbody></table>
+  {err_section}
+</body>
+</html>
+"""

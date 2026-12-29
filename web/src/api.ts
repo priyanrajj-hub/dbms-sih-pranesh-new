@@ -84,7 +84,7 @@ export interface VulnerabilitySummary {
 export interface SecurityFinding {
   id: string;
   rule_id: string;
-  category: 'sast' | 'secret' | 'iac' | string;
+  category: 'sast' | 'secret' | 'iac' | 'web' | string;
   severity: Severity;
   confidence: Confidence;
   title: string;
@@ -95,6 +95,7 @@ export interface SecurityFinding {
   cwe?: string | null;
   owasp?: string | null;
   snippet: string;
+  context?: string | null;
 }
 
 export interface SecuritySummary {
@@ -129,6 +130,14 @@ export interface WebHeaderCheck {
   detail: string;
 }
 
+export interface WebCookieSummary {
+  name: string;
+  domain: string;
+  secure: boolean;
+  http_only: boolean;
+  same_site: string;
+}
+
 export interface WebAuditReport {
   url: string;
   final_url: string;
@@ -140,9 +149,19 @@ export interface WebAuditReport {
   headers: WebHeaderCheck[];
   findings: SecurityFinding[];
   browser_checked: boolean;
+  browser_engine?: string | null;
   browser_note?: string | null;
+  page_title?: string | null;
+  load_ms?: number | null;
+  rendered_html_sha256?: string | null;
   console_errors: string[];
+  page_errors?: string[];
   failed_requests: string[];
+  mixed_content_requests?: string[];
+  third_party_origins?: string[];
+  cookies_summary?: WebCookieSummary[];
+  storage_keys_flagged?: string[];
+  ai_triage?: AITriageReport | null;
 }
 
 export interface PolicyViolation {
@@ -257,6 +276,14 @@ export interface HealthResponse {
   ai_configured?: boolean;
   ai_provider?: string | null;
   ai_model?: string | null;
+  browser_available?: boolean;
+  browser_engine?: string | null;
+}
+
+export interface AiModelsResponse {
+  provider?: string | null;
+  default_model?: string | null;
+  models: string[];
 }
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';
@@ -370,20 +397,64 @@ export function diffSbomFiles(oldFile: File, newFile: File): Promise<DiffResult>
   return apiFetch<DiffResult>('/diff', { method: 'POST', body: form });
 }
 
-export function runAiTriage(scanId: string): Promise<AITriageReport> {
+export function fetchAiModels(): Promise<AiModelsResponse> {
+  return apiFetch<AiModelsResponse>('/ai/models');
+}
+
+export function runAiTriage(scanId: string, model?: string): Promise<AITriageReport> {
   return apiFetch<AITriageReport>(`/scans/${encodeURIComponent(scanId)}/ai-triage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
+    body: JSON.stringify(model ? { model } : {}),
   });
 }
 
-export function runWebAudit(url: string): Promise<WebAuditReport> {
+export function runWebAudit(
+  url: string,
+  opts?: { useBrowser?: boolean; aiTriage?: boolean; model?: string },
+): Promise<WebAuditReport> {
   return apiFetch<WebAuditReport>('/web-audit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({
+      url,
+      use_browser: opts?.useBrowser ?? true,
+      ai_triage: opts?.aiTriage ?? false,
+      ...(opts?.model ? { model: opts.model } : {}),
+    }),
   });
+}
+
+export async function downloadWebAuditHtml(
+  url: string,
+  opts?: { useBrowser?: boolean; aiTriage?: boolean; model?: string },
+): Promise<void> {
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  const key = getApiKey();
+  if (key) headers.set('X-API-Key', key);
+  const resp = await fetch(`${API_BASE}/web-audit`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      url,
+      use_browser: opts?.useBrowser ?? true,
+      ai_triage: opts?.aiTriage ?? false,
+      report_format: 'html',
+      ...(opts?.model ? { model: opts.model } : {}),
+    }),
+  });
+  if (!resp.ok) {
+    throw new ApiError(resp.status, `HTML export failed (${resp.status})`);
+  }
+  const blob = await resp.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objUrl;
+  a.download = 'sbomforge-web-audit.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(objUrl);
 }
 
 export async function streamScanEvents(

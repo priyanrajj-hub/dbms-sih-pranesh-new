@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, FileArchive, GitBranch, Globe, Loader2, Upload } from 'lucide-react';
-import { AUTH_CHANGE_EVENT, ApiError, fetchHealth, openApiKeyModal, runWebAudit, streamScanEvents, submitScan, type WebAuditReport } from '../api';
+import { AlertCircle, CheckCircle2, Download, FileArchive, GitBranch, Globe, Loader2, Upload } from 'lucide-react';
+import { AUTH_CHANGE_EVENT, ApiError, downloadWebAuditHtml, fetchHealth, openApiKeyModal, runWebAudit, streamScanEvents, submitScan, type WebAuditReport } from '../api';
 
 interface StageEvent {
   stage: string;
@@ -15,6 +15,10 @@ export function NewScanPage() {
   const [gitUrl, setGitUrl] = useState('');
   const [webUrl, setWebUrl] = useState('');
   const [webAudit, setWebAudit] = useState<WebAuditReport | null>(null);
+  const [useBrowser, setUseBrowser] = useState(true);
+  const [webAiTriage, setWebAiTriage] = useState(false);
+  const [browserAvailable, setBrowserAvailable] = useState(false);
+  const [browserEngine, setBrowserEngine] = useState<string | null>(null);
   const [checkVulns, setCheckVulns] = useState(false);
   const [offline, setOffline] = useState(false);
   const [failOn, setFailOn] = useState<string>('');
@@ -43,6 +47,8 @@ export function NewScanPage() {
         if (!cancelled) {
           setServerless(Boolean(h.serverless));
           if (h.git_available === false) setGitAvailable(false);
+          setBrowserAvailable(Boolean(h.browser_available));
+          setBrowserEngine(h.browser_engine || null);
         }
       })
       .catch(() => {
@@ -77,7 +83,7 @@ export function NewScanPage() {
       }
       setSubmitting(true);
       try {
-        setWebAudit(await runWebAudit(webUrl.trim()));
+        setWebAudit(await runWebAudit(webUrl.trim(), { useBrowser, aiTriage: webAiTriage }));
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
           setAuthError(true);
@@ -268,8 +274,38 @@ export function NewScanPage() {
                     className="input-field w-full rounded-[4px] px-3 py-2 font-mono text-[13px]"
                   />
                   <p className="text-xs text-[var(--ink-muted)]">
-                    Read-only defensive inspection: security headers (HSTS, CSP, XFO, XCTO, Referrer/Permissions-Policy), cookie flags, CORS, SRI, mixed content, and redacted client secrets. Zero exploit payloads or fuzzing.
+                    Read-only defensive inspection: security headers (HSTS, CSP, XFO, XCTO, Referrer/Permissions-Policy), cookie flags, CORS, SRI, mixed content, redacted client secrets, and optional headless Chrome DevTools capture. Zero exploit payloads or fuzzing.
                   </p>
+                  <div className="flex flex-wrap gap-5 border-t border-[var(--border)] pt-3">
+                    <label className="flex cursor-pointer items-start gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={useBrowser}
+                        onChange={(e) => setUseBrowser(e.target.checked)}
+                        className="mt-0.5 h-3.5 w-3.5 accent-[var(--ink)]"
+                      />
+                      <span>
+                        <span className="font-medium text-[var(--ink)]">Chrome DevTools capture</span>
+                        <span className="block text-[11px] text-[var(--ink-muted)]">
+                          {browserAvailable ? `Ready (${browserEngine})` : 'Unavailable on this host (passive HTTP only)'}
+                        </span>
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={webAiTriage}
+                        onChange={(e) => setWebAiTriage(e.target.checked)}
+                        className="mt-0.5 h-3.5 w-3.5 accent-[var(--ink)]"
+                      />
+                      <span>
+                        <span className="font-medium text-[var(--ink)]">AI triage findings</span>
+                        <span className="block text-[11px] text-[var(--ink-muted)]">
+                          Ollama / rule fallback prioritization
+                        </span>
+                      </span>
+                    </label>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -408,23 +444,91 @@ export function NewScanPage() {
                       HTTP {webAudit.status_code} · {webAudit.checks_passed}/{webAudit.checks_total} header checks passed · {webAudit.findings.length} finding(s)
                     </div>
                   </div>
-                  <span
-                    className="tabular rounded-[3px] border px-2 py-0.5 font-mono text-[11px]"
-                    style={
-                      webAudit.findings.length === 0
-                        ? { borderColor: 'var(--ok-border)', backgroundColor: 'var(--ok-soft)', color: 'var(--ok)' }
-                        : { borderColor: 'var(--warn-border)', backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }
-                    }
-                  >
-                    {webAudit.checks_passed}/{webAudit.checks_total} headers
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const blob = new Blob([JSON.stringify(webAudit, null, 2)], { type: 'application/json' });
+                        const u = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = u;
+                        a.download = 'sbomforge-web-audit.json';
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        URL.revokeObjectURL(u);
+                      }}
+                      className="btn-secondary inline-flex h-7 items-center gap-1 rounded-[4px] px-2 font-mono text-[11px]"
+                    >
+                      <Download className="h-3 w-3" /> JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void downloadWebAuditHtml(webAudit.url, { useBrowser, aiTriage: webAiTriage })}
+                      className="btn-secondary inline-flex h-7 items-center gap-1 rounded-[4px] px-2 font-mono text-[11px]"
+                    >
+                      <Download className="h-3 w-3" /> HTML
+                    </button>
+                    <span
+                      className="tabular rounded-[3px] border px-2 py-0.5 font-mono text-[11px]"
+                      style={
+                        webAudit.findings.length === 0
+                          ? { borderColor: 'var(--ok-border)', backgroundColor: 'var(--ok-soft)', color: 'var(--ok)' }
+                          : { borderColor: 'var(--warn-border)', backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }
+                      }
+                    >
+                      {webAudit.checks_passed}/{webAudit.checks_total} headers
+                    </span>
+                  </div>
                 </div>
+                {webAudit.browser_checked && (
+                  <div className="mt-2 grid gap-2 border-t border-[var(--border)] pt-2 font-mono text-[11px] text-[var(--ink-secondary)] sm:grid-cols-4">
+                    <div>engine: <span className="text-[var(--ink)]">{webAudit.browser_engine}</span></div>
+                    <div>load: <span className="tabular text-[var(--ink)]">{webAudit.load_ms?.toFixed(0)} ms</span></div>
+                    <div>3p origins: <span className="tabular text-[var(--ink)]">{webAudit.third_party_origins?.length || 0}</span></div>
+                    <div className="truncate" title={webAudit.rendered_html_sha256 || ''}>
+                      dom sha: <span className="text-[var(--ink)]">{webAudit.rendered_html_sha256?.slice(0, 12) || '—'}</span>
+                    </div>
+                  </div>
+                )}
                 {webAudit.browser_note && (
                   <p className="mt-2 border-t border-[var(--border)] pt-2 text-[11px] text-[var(--ink-muted)]">
                     {webAudit.browser_note}
                   </p>
                 )}
               </div>
+
+              {(webAudit.console_errors.length > 0 || (webAudit.page_errors?.length || 0) > 0 || webAudit.failed_requests.length > 0 || (webAudit.storage_keys_flagged?.length || 0) > 0) && (
+                <div className="panel rounded-[6px] p-4 text-xs space-y-2">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">DevTools runtime signals</div>
+                  {(webAudit.page_errors || []).map((e, i) => (
+                    <div key={`pe-${i}`} className="font-mono text-[11px]" style={{ color: 'var(--danger)' }}>[pageerror] {e}</div>
+                  ))}
+                  {webAudit.console_errors.map((e, i) => (
+                    <div key={`ce-${i}`} className="font-mono text-[11px]" style={{ color: 'var(--warn)' }}>[console] {e}</div>
+                  ))}
+                  {webAudit.failed_requests.map((e, i) => (
+                    <div key={`fr-${i}`} className="font-mono text-[11px] text-[var(--ink-secondary)]">[network] {e}</div>
+                  ))}
+                  {(webAudit.storage_keys_flagged || []).length > 0 && (
+                    <div className="font-mono text-[11px] text-[var(--ink-muted)]">
+                      [storage keys] {(webAudit.storage_keys_flagged || []).join(', ')}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {webAudit.ai_triage && (
+                <div className="panel rounded-[6px] p-4 text-xs space-y-1.5">
+                  <div className="font-mono text-[11px] text-[var(--ink-muted)]">
+                    AI triage: <strong className="text-[var(--ink)]">{webAudit.ai_triage.provider}</strong> / {webAudit.ai_triage.model}
+                  </div>
+                  <p className="text-[var(--ink)]">{webAudit.ai_triage.overview}</p>
+                  {webAudit.ai_triage.note && (
+                    <p className="text-[11px] text-[var(--ink-muted)]">{webAudit.ai_triage.note}</p>
+                  )}
+                </div>
+              )}
 
               <div className="panel overflow-x-auto rounded-[6px]">
                 <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">

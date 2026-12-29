@@ -16,6 +16,7 @@ import {
   AUTH_CHANGE_EVENT,
   ApiError,
   downloadSbom,
+  fetchAiModels,
   getApiKey,
   getScan,
   runAiTriage,
@@ -63,6 +64,7 @@ const EXPORT_GROUPS = [
     group: 'Reports & VEX',
     items: [
       { fmt: 'vex-json', ext: 'vex.json', label: 'VDR/VEX JSON' },
+      { fmt: 'sarif', ext: 'sarif.json', label: 'SARIF 2.1.0 JSON' },
       { fmt: 'csv', ext: 'csv', label: 'CSV inventory' },
       { fmt: 'html', ext: 'html', label: 'HTML report (offline)' },
     ],
@@ -92,6 +94,26 @@ export function ResultsPage() {
   const [triageLoading, setTriageLoading] = useState(false);
   const [triageErr, setTriageErr] = useState<string | null>(null);
   const [triageReport, setTriageReport] = useState<AITriageReport | null>(null);
+  const [aiModels, setAiModels] = useState<string[]>([]);
+  const [selectedAiModel, setSelectedAiModel] = useState('');
+
+  useEffect(() => {
+    if (!getApiKey()) return;
+    let cancelled = false;
+    fetchAiModels()
+      .then((m) => {
+        if (!cancelled) {
+          setAiModels(m.models || []);
+          if (m.default_model) setSelectedAiModel(m.default_model);
+        }
+      })
+      .catch(() => {
+        // leave empty
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authTick]);
 
   useEffect(() => {
     const onAuth = () => setAuthTick((n) => n + 1);
@@ -208,7 +230,7 @@ export function ResultsPage() {
     setTriageLoading(true);
     setTriageErr(null);
     try {
-      const rep = await runAiTriage(id);
+      const rep = await runAiTriage(id, selectedAiModel || undefined);
       setTriageReport(rep);
     } catch (err) {
       setTriageErr(err instanceof Error ? err.message : 'AI triage failed');
@@ -752,7 +774,7 @@ export function ResultsPage() {
                   Static scan across <strong className="tabular font-mono text-[var(--ink)]">{scan.security?.files_scanned || 0}</strong> file(s) ·{' '}
                   <strong className="tabular font-mono text-[var(--ink)]">{secCount}</strong> finding(s) (secrets are always redacted)
                 </span>
-                <span className="font-mono text-[11px] text-[var(--ink-muted)]">Python AST · JS/TS · Secrets · Docker/Compose</span>
+                <span className="font-mono text-[11px] text-[var(--ink-muted)]">Python AST · JS/TS tree-sitter · Go/Java/C/Rust/PHP/Ruby/C#/Kt/Scala/Swift · Terraform/K8s/CI</span>
               </div>
 
               <div className="panel overflow-x-auto rounded-[6px]">
@@ -793,7 +815,10 @@ export function ResultsPage() {
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] uppercase text-[var(--ink-muted)]">
-                            {sf.category}
+                            <div>{sf.category}</div>
+                            {sf.context && sf.context !== 'production' && (
+                              <div className="mt-0.5 text-[10px] lowercase text-[var(--warn)]">{sf.context}</div>
+                            )}
                           </td>
                           <td className="px-3 py-2.5 font-mono text-[11px] text-[var(--ink-secondary)]">
                             {sf.file}{sf.line ? `:${sf.line}` : ''}
@@ -827,15 +852,29 @@ export function ResultsPage() {
                 Uses server-configured Ollama (e.g. <code className="font-mono">qwen2.5-coder:7b</code>) or OpenAI-compatible open-weight model; falls back honestly to deterministic rules when no LLM is configured.
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleRunTriage}
-              disabled={triageLoading}
-              className="btn-primary inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium disabled:opacity-60"
-            >
-              {triageLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {triageReport ? 'Re-run triage' : 'Run triage'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {aiModels.length > 0 && (
+                <select
+                  aria-label="Select AI triage model"
+                  value={selectedAiModel}
+                  onChange={(e) => setSelectedAiModel(e.target.value)}
+                  className="input-field h-8 rounded-[4px] px-2 font-mono text-[11px]"
+                >
+                  {aiModels.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={handleRunTriage}
+                disabled={triageLoading}
+                className="btn-primary inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium disabled:opacity-60"
+              >
+                {triageLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {triageReport ? 'Re-run triage' : 'Run triage'}
+              </button>
+            </div>
           </div>
 
           {triageErr && (

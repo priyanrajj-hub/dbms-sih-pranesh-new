@@ -14,6 +14,7 @@ from rich.table import Table
 from sbomforge_core.diff import diff_sbom_contents
 from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
 from sbomforge_core.emit.reports import emit_csv, emit_html
+from sbomforge_core.emit.sarif import emit_sarif
 from sbomforge_core.emit.sign import sign_sbom_bytes
 from sbomforge_core.emit.spdx import emit_spdx
 from sbomforge_core.models import Severity
@@ -25,6 +26,7 @@ from sbomforge_core.validate import (
     validate_sbom_file,
     validate_spdx,
 )
+from sbomforge_core.web_audit import emit_web_audit_html, run_passive_web_audit
 
 # Stable documented exit codes
 EXIT_OK = 0
@@ -65,6 +67,7 @@ def scan(
     db_url: Annotated[str | None, typer.Option("--db-url", help="SQLAlchemy DB URL for OSV cache.")] = None,
     report_html: Annotated[Path | None, typer.Option("--html-report", help="Write HTML summary report.")] = None,
     report_csv: Annotated[Path | None, typer.Option("--csv-report", help="Write CSV summary report.")] = None,
+    report_sarif: Annotated[Path | None, typer.Option("--sarif-report", help="Write SARIF 2.1.0 report.")] = None,
 ) -> None:
     """Scan a software repository and emit a validated CycloneDX or SPDX SBOM."""
     if not path.exists() or not path.is_dir():
@@ -143,6 +146,10 @@ def scan(
         report_csv.parent.mkdir(parents=True, exist_ok=True)
         report_csv.write_text(emit_csv(result), encoding="utf-8")
 
+    if report_sarif is not None:
+        report_sarif.parent.mkdir(parents=True, exist_ok=True)
+        report_sarif.write_text(emit_sarif(result), encoding="utf-8")
+
     console.print(
         f"[green]OK[/green] {len(result.components)} components | "
         f"{len(result.edges)} edges | "
@@ -185,17 +192,17 @@ def validate(
 @app.command()
 def report(
     path: Annotated[Path, typer.Argument(help="Directory to scan for summary report.")],
-    format: Annotated[str, typer.Option("--format", "-f", help="html or csv.")] = "html",
+    format: Annotated[str, typer.Option("--format", "-f", help="html, csv, or sarif.")] = "html",
     output: Annotated[Path | None, typer.Option("--output", "-o", help="Output file path.")] = None,
     config: Annotated[Path | None, typer.Option("--config", "-c", help="Path to sbomforge.yaml.")] = None,
 ) -> None:
-    """Generate a CSV or self-contained HTML summary report."""
+    """Generate a CSV, SARIF 2.1.0, or self-contained HTML summary report."""
     fmt = format.lower()
-    if fmt not in {"html", "csv"}:
-        console.print("[red]Error:[/red] --format must be 'html' or 'csv'")
+    if fmt not in {"html", "csv", "sarif"}:
+        console.print("[red]Error:[/red] --format must be 'html', 'csv', or 'sarif'")
         raise typer.Exit(EXIT_USAGE)
     result = scan_project(path, config_path=config)
-    content = emit_html(result) if fmt == "html" else emit_csv(result)
+    content = emit_html(result) if fmt == "html" else (emit_sarif(result) if fmt == "sarif" else emit_csv(result))
     if output:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(content, encoding="utf-8")
@@ -250,6 +257,40 @@ def diff(
         console.print(f"  [cyan]↑[/cyan] {ch.name}: {ch.old_version} -> {ch.new_version}")
     for ch in res.downgraded:
         console.print(f"  [yellow]↓[/yellow] {ch.name}: {ch.old_version} -> {ch.new_version}")
+
+
+@app.command("audit-url")
+def audit_url(
+    url: Annotated[str, typer.Argument(help="Public https:// URL to passively audit.")],
+    browser: Annotated[bool, typer.Option("--browser/--no-browser", help="Use Playwright headless Chrome/Edge DevTools capture when available.")] = True,
+    json_output: Annotated[bool, typer.Option("--json", help="Emit full JSON report to stdout.")] = False,
+    html_report: Annotated[Path | None, typer.Option("--html-report", help="Write self-contained HTML report.")] = None,
+) -> None:
+    """Passively audit a public HTTPS URL (headers, cookies, CORS, HTML, optional Chrome DevTools)."""
+    try:
+        rep = run_passive_web_audit(url, use_browser=browser)
+    except Exception as exc:
+        console.print(f"[red]Audit failed:[/red] {exc}")
+        raise typer.Exit(EXIT_ERROR) from exc
+
+    if html_report is not None:
+        html_report.parent.mkdir(parents=True, exist_ok=True)
+        html_report.write_text(emit_web_audit_html(rep), encoding="utf-8")
+
+    if json_output:
+        sys.stdout.write(rep.model_dump_json(indent=2) + "\n")
+        raise typer.Exit(EXIT_OK)
+
+    console.print(
+        f"[green]OK[/green] {rep.final_url} | HTTP {rep.status_code} | "
+        f"headers={rep.checks_passed}/{rep.checks_total} | "
+        f"findings={len(rep.findings)} | "
+        f"devtools={rep.browser_engine or 'off'}"
+    )
+    if rep.browser_note:
+        console.print(f"  {rep.browser_note}")
+    for f in rep.findings:
+        console.print(f"  [{f.severity.value.upper()}] {f.rule_id}: {f.title}")
 
 
 @app.command()

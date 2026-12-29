@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 import re
 from pathlib import Path
 
+from sbomforge_core.inhouse.ast_imports import _get_ts_parser
 from sbomforge_core.models import (
     SEVERITY_RANK,
     Confidence,
@@ -20,8 +22,9 @@ _MAX_FINDINGS = 250
 _JS_EXTS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 _TEXT_SECRET_EXTS = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".java", ".rb",
-    ".php", ".rs", ".cs", ".yml", ".yaml", ".json", ".toml", ".ini", ".cfg", ".sh",
-    ".env", ".conf", ".properties", ".xml", ".sql",
+    ".php", ".rs", ".cs", ".kt", ".kts", ".scala", ".swift", ".tf", ".conf",
+    ".yml", ".yaml", ".json", ".toml", ".ini", ".cfg", ".sh", ".bash",
+    ".env", ".properties", ".xml", ".sql",
 }
 _SKIP_SECRET_FILENAMES = {"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "uv.lock", "poetry.lock", "pipfile.lock", "cargo.lock", "composer.lock", "gemfile.lock", "requirements.lock"}
 _PLACEHOLDER_MARKERS = ("example", "placeholder", "change-me", "changeme", "your-", "your_", "dummy", "sample", "replace", "xxxx", "todo", "test-secret", "mock", "localhost", "<")
@@ -32,6 +35,10 @@ _SECRET_PATTERNS: list[tuple[str, str, Severity, re.Pattern[str]]] = [
     ("SEC-GH-TOKEN", "GitHub personal access token", Severity.CRITICAL, re.compile(r"\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,})\b")),
     ("SEC-OPENAI-KEY", "OpenAI/compatible API key", Severity.CRITICAL, re.compile(r"\b(sk-(?:proj-)?[A-Za-z0-9_-]{32,})\b")),
     ("SEC-GOOGLE-KEY", "Google / Gemini API key", Severity.CRITICAL, re.compile(r"\b(AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_-]{35,})\b")),
+    ("SEC-STRIPE-KEY", "Stripe live API key", Severity.CRITICAL, re.compile(r"\b((?:sk|rk)_live_[0-9A-Za-z]{24,})\b")),
+    ("SEC-HF-TOKEN", "HuggingFace access token", Severity.CRITICAL, re.compile(r"\b(hf_[A-Za-z0-9]{30,})\b")),
+    ("SEC-NPM-TOKEN", "npm automation/publish token", Severity.CRITICAL, re.compile(r"\b(npm_[A-Za-z0-9]{36})\b")),
+    ("SEC-SENDGRID-KEY", "SendGrid API key", Severity.CRITICAL, re.compile(r"\b(SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43})\b")),
     ("SEC-SLACK-TOKEN", "Slack API token", Severity.HIGH, re.compile(r"\b(xox[baprs]-[0-9A-Za-z-]{16,})\b")),
     ("SEC-PRIVATE-KEY", "Embedded private cryptographic key", Severity.CRITICAL, re.compile(r"(-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----)")),
     ("SEC-DB-URI", "Database URI with inline credentials", Severity.HIGH, re.compile(r"\b((?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:\s/\"']+:[^@\s\"']+@[^/\s\"']+)")),
@@ -123,12 +130,48 @@ def _finding_id(rule_id: str, rel: str, line: int | None) -> str:
 
 def _is_test_or_example(rel: str) -> bool:
     low = rel.lower()
+    name = Path(low).name
     return (
         "/tests/" in f"/{low}"
         or "/test/" in f"/{low}"
-        or Path(low).name.startswith("test_")
+        or "/fixtures/" in f"/{low}"
+        or name.startswith("test_")
+        or ".test." in name
+        or ".spec." in name
         or low.endswith((".example", ".sample", ".md"))
     )
+
+
+def _classify_context(rel: str) -> str:
+    low = rel.lower().replace("\\", "/")
+    wrapped = f"/{low}"
+    if _is_test_or_example(rel):
+        return "test"
+    if "/alembic/versions/" in wrapped or "/migrations/" in wrapped or "/db/migrate/" in wrapped:
+        return "migration"
+    if ".github/workflows/" in low or low.endswith(".gitlab-ci.yml") or Path(low).name == "jenkinsfile":
+        return "ci"
+    name = Path(low).name
+    if name == "dockerfile" or name.startswith("dockerfile.") or (name.startswith("docker-compose") and name.endswith((".yml", ".yaml"))):
+        return "container"
+    if low.endswith(".tf") or (name.startswith("nginx") and name.endswith(".conf")):
+        return "iac"
+    return "production"
+
+
+def _is_comment_line(ext: str, line: str) -> bool:
+    s = line.strip()
+    if not s:
+        return True
+    if ext in {".go", ".java", ".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".rs", ".cs", ".kt", ".kts", ".scala", ".swift", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}:
+        return s.startswith(("//", "/*", "*"))
+    if ext in {".sh", ".bash", ".rb", ".tf", ".conf"}:
+        return s.startswith("#")
+    if ext == ".php":
+        return s.startswith(("//", "#", "/*", "*"))
+    if ext == ".sql":
+        return s.startswith(("--", "/*", "*"))
+    return False
 
 
 def _is_placeholder(val: str) -> bool:
@@ -153,6 +196,7 @@ def _scan_python_ast(rel: str, text: str, lines: list[str], out: list[SecurityFi
     except SyntaxError:
         return
     is_test = _is_test_or_example(rel)
+    ctx = _classify_context(rel)
 
     def _snip(lineno: int | None) -> str:
         if lineno and 1 <= lineno <= len(lines):
@@ -173,7 +217,10 @@ def _scan_python_ast(rel: str, text: str, lines: list[str], out: list[SecurityFi
     ) -> None:
         if len(out) >= _MAX_FINDINGS:
             return
-        eff_conf = Confidence.LOW if is_test and conf == Confidence.HIGH else conf
+        eff_conf = Confidence.LOW if (is_test or (ctx == "migration" and rule_id == "PY-SQL-INTERP")) else conf
+        eff_desc = desc
+        if ctx == "migration" and rule_id == "PY-SQL-INTERP":
+            eff_desc += " Note: located in a database migration script — verify whether any value is untrusted."
         out.append(
             SecurityFinding(
                 id=_finding_id(rule_id, rel, lineno),
@@ -182,13 +229,14 @@ def _scan_python_ast(rel: str, text: str, lines: list[str], out: list[SecurityFi
                 severity=severity,
                 confidence=eff_conf,
                 title=title,
-                description=desc,
+                description=eff_desc,
                 remediation=rem,
                 file=rel,
                 line=lineno,
                 cwe=cwe,
                 owasp=owasp,
                 snippet=snippet if snippet is not None else _snip(lineno),
+                context=ctx,
             )
         )
 
@@ -376,29 +424,97 @@ def _scan_python_ast(rel: str, text: str, lines: list[str], out: list[SecurityFi
 
 
 def _scan_js(rel: str, text: str, out: list[SecurityFinding]) -> None:
+    """AST-based JS/TS/TSX scanner via tree-sitter (ignores comments and string literals)."""
     is_test = _is_test_or_example(rel)
-    for idx, line in enumerate(text.splitlines(), start=1):
-        if len(out) >= _MAX_FINDINGS:
+    ctx = _classify_context(rel)
+    ext = Path(rel).suffix.lower()
+    kind = "tsx" if ext == ".tsx" else ("ts" if ext in {".ts", ".mts", ".cts"} else "js")
+    lines = text.splitlines()
+    seen: set[tuple[str, int]] = set()
+
+    def _emit(rule_id: str, title: str, sev: Severity, cwe: str, owasp: str, rem: str, line_no: int) -> None:
+        if len(out) >= _MAX_FINDINGS or (rule_id, line_no) in seen:
             return
-        for rule_id, title, sev, cwe, owasp, rem, pat in _JS_PATTERNS:
-            if pat.search(line):
-                out.append(
-                    SecurityFinding(
-                        id=_finding_id(rule_id, rel, idx),
-                        rule_id=rule_id,
-                        category="sast",
-                        severity=sev,
-                        confidence=Confidence.LOW if is_test else Confidence.MEDIUM,
-                        title=title,
-                        description=f"Matched risky pattern on line {idx} of {rel}.",
-                        remediation=rem,
-                        file=rel,
-                        line=idx,
-                        cwe=cwe,
-                        owasp=owasp,
-                        snippet=line.strip()[:140],
-                    )
-                )
+        seen.add((rule_id, line_no))
+        snippet = lines[line_no - 1].strip()[:140] if 1 <= line_no <= len(lines) else ""
+        out.append(
+            SecurityFinding(
+                id=_finding_id(rule_id, rel, line_no),
+                rule_id=rule_id,
+                category="sast",
+                severity=sev,
+                confidence=Confidence.LOW if is_test else Confidence.HIGH,
+                title=title,
+                description=f"AST-verified security pattern on line {line_no} of {rel}.",
+                remediation=rem,
+                file=rel,
+                line=line_no,
+                cwe=cwe,
+                owasp=owasp,
+                snippet=snippet,
+                context=ctx,
+            )
+        )
+
+    try:
+        parser = _get_ts_parser(kind)
+        tree = parser.parse(text.encode("utf-8", errors="replace"))
+    except Exception:
+        # Safe fallback to comment-filtered regex if parser fails
+        for idx, line in enumerate(lines, start=1):
+            if _is_comment_line(ext, line):
+                continue
+            for rule_id, title, sev, cwe, owasp, rem, pat in _JS_PATTERNS:
+                if pat.search(line):
+                    _emit(rule_id, title, sev, cwe, owasp, rem, idx)
+        return
+
+    stack = [tree.root_node]
+    while stack and len(out) < _MAX_FINDINGS:
+        node = stack.pop()
+        nt = node.type
+        ln = node.start_point[0] + 1
+        if nt == "jsx_attribute":
+            attr_name = node.children[0].text.decode("utf-8", errors="ignore") if node.children else ""
+            if attr_name == "dangerouslySetInnerHTML":
+                _emit("JS-DANGEROUS-HTML", "Potential XSS via dangerouslySetInnerHTML", Severity.HIGH, "CWE-79", "A03:2021-Injection", "Avoid injecting raw HTML; sanitize strictly with DOMPurify or render JSX directly.", ln)
+        elif nt == "assignment_expression":
+            left = node.child_by_field_name("left")
+            if left is not None and left.type == "member_expression":
+                prop = left.child_by_field_name("property")
+                prop_txt = prop.text.decode("utf-8", errors="ignore") if prop is not None else ""
+                if prop_txt in {"innerHTML", "outerHTML"}:
+                    _emit("JS-INNERHTML", "Potential XSS via innerHTML/outerHTML assignment", Severity.HIGH, "CWE-79", "A03:2021-Injection", "Use textContent or safe DOM APIs instead of raw innerHTML/outerHTML assignment.", ln)
+        elif nt == "call_expression":
+            fn = node.child_by_field_name("function")
+            if fn is not None:
+                ftxt = fn.text.decode("utf-8", errors="ignore")
+                if ftxt == "eval":
+                    _emit("JS-EVAL", "Dynamic code execution via eval()", Severity.HIGH, "CWE-95", "A03:2021-Injection", "Eliminate eval(); parse structured data with JSON.parse().", ln)
+                elif ftxt == "document.write":
+                    _emit("JS-DOC-WRITE", "Potential XSS via document.write()", Severity.MEDIUM, "CWE-79", "A03:2021-Injection", "Replace document.write() with safe DOM manipulation methods.", ln)
+                elif ftxt.endswith(("child_process.exec", "child_process.execSync")):
+                    _emit("JS-CHILD-EXEC", "Shell execution via child_process.exec()", Severity.HIGH, "CWE-78", "A03:2021-Injection", "Prefer execFile()/spawn() with an explicit argument array and shell: false.", ln)
+                elif ftxt == "localStorage.setItem":
+                    args = node.child_by_field_name("arguments")
+                    if args is not None and args.named_children:
+                        k0 = args.named_children[0].text.decode("utf-8", errors="ignore")
+                        if re.search(r"token|jwt|auth|secret|apikey|api_key", k0, re.IGNORECASE):
+                            _emit("JS-LOCALSTORAGE-TOKEN", "Auth token stored in localStorage", Severity.MEDIUM, "CWE-922", "A04:2021-Insecure Design", "Store session tokens in HttpOnly, Secure, SameSite cookies instead of localStorage where possible.", ln)
+        elif nt == "new_expression":
+            ctor = node.child_by_field_name("constructor")
+            if ctor is not None and ctor.text.decode("utf-8", errors="ignore") == "Function":
+                _emit("JS-EVAL", "Dynamic code execution via new Function()", Severity.HIGH, "CWE-95", "A03:2021-Injection", "Eliminate new Function(); use explicit dispatch maps or JSON.parse().", ln)
+        elif nt == "pair":
+            key_node = node.child_by_field_name("key")
+            val_node = node.child_by_field_name("value")
+            if key_node is not None and val_node is not None:
+                ktxt = key_node.text.decode("utf-8", errors="ignore").strip("'\"")
+                vtxt = val_node.text.decode("utf-8", errors="ignore")
+                if ktxt == "rejectUnauthorized" and vtxt == "false":
+                    _emit("JS-TLS-OFF", "TLS certificate verification disabled", Severity.HIGH, "CWE-295", "A02:2021-Cryptographic Failures", "Remove rejectUnauthorized: false and configure proper CA trust bundles.", ln)
+        for ch in reversed(node.children):
+            stack.append(ch)
 
 
 def _scan_secrets(rel: str, text: str, out: list[SecurityFinding]) -> None:
@@ -630,8 +746,26 @@ _MULTI_LANG_RULES: dict[str, list[tuple[str, str, Severity, str, str, str, re.Pa
         ("SQL-GRANT-ALL", "Overly broad GRANT ALL PRIVILEGES", Severity.MEDIUM, "CWE-250", "A01:2021-Broken Access Control", "Grant only minimal table/operation privileges to application roles.", re.compile(r"\bGRANT\s+ALL\s+PRIVILEGES\b", re.IGNORECASE)),
         ("SQL-INLINE-PW", "Inline password in SQL DDL statement", Severity.HIGH, "CWE-798", "A07:2021-Identification and Authentication Failures", "Provision database role passwords via secret manager or runtime env, not committed SQL.", re.compile(r"\b(?:IDENTIFIED\s+BY|WITH\s+PASSWORD)\s+'[^']{4,}'", re.IGNORECASE)),
     ],
+    ".kt": [
+        ("KT-RUNTIME-EXEC", "Command execution via Runtime.exec() in Kotlin", Severity.HIGH, "CWE-78", "A03:2021-Injection", "Use ProcessBuilder with explicit argument arrays.", re.compile(r"Runtime\.getRuntime\(\)\.exec\s*\(")),
+        ("KT-WEAK-HASH", "Weak hash (MD5/SHA-1) in Kotlin", Severity.MEDIUM, "CWE-327", "A02:2021-Cryptographic Failures", "Use SHA-256/SHA-512 or Argon2/bcrypt.", re.compile(r'MessageDigest\.getInstance\s*\(\s*"(?:MD5|SHA-?1)"', re.IGNORECASE)),
+        ("KT-WEBVIEW-JS", "Android WebView JavaScript enabled", Severity.LOW, "CWE-749", "A05:2021-Security Misconfiguration", "Disable javaScriptEnabled unless strictly required and never addJavascriptInterface on untrusted URLs.", re.compile(r"javaScriptEnabled\s*=\s*true")),
+    ],
+    ".scala": [
+        ("SCALA-DESER", "Unsafe ObjectInputStream deserialization in Scala", Severity.HIGH, "CWE-502", "A08:2021-Software and Data Integrity Failures", "Replace ObjectInputStream with JSON/Protobuf and schema validation.", re.compile(r"\bnew\s+ObjectInputStream\s*\(")),
+        ("SCALA-RUNTIME-EXEC", "Command execution via Runtime.exec() in Scala", Severity.HIGH, "CWE-78", "A03:2021-Injection", "Pass explicit argument arrays without invoking a shell.", re.compile(r"Runtime\.getRuntime\(\)\.exec\s*\(")),
+    ],
+    ".swift": [
+        ("SWIFT-ATS-OFF", "App Transport Security disabled (NSAllowsArbitraryLoads)", Severity.HIGH, "CWE-319", "A02:2021-Cryptographic Failures", "Remove NSAllowsArbitraryLoads or scope exceptions strictly to specific debug hosts.", re.compile(r"NSAllowsArbitraryLoads")),
+        ("SWIFT-TLS-OFF", "Insecure HTTP URL or TLS bypass in Swift", Severity.MEDIUM, "CWE-295", "A02:2021-Cryptographic Failures", "Enforce certificate validation via URLSession delegate pinning or system truststore.", re.compile(r"URLCredential\s*\(\s*trust\s*:")),
+    ],
+    ".tf": [
+        ("TF-OPEN-SG", "Security group rule allows 0.0.0.0/0 ingress", Severity.HIGH, "CWE-284", "A05:2021-Security Misconfiguration", "Restrict CIDR blocks to specific trusted ranges instead of 0.0.0.0/0.", re.compile(r'0\.0\.0\.0/0')),
+        ("TF-PUBLIC-S3", "Public S3 bucket ACL configured", Severity.HIGH, "CWE-732", "A05:2021-Security Misconfiguration", "Set acl = \"private\" and enable aws_s3_bucket_public_access_block.", re.compile(r'acl\s*=\s*"public-read(?:-write)?"')),
+        ("TF-UNENCRYPTED", "Storage encryption explicitly disabled", Severity.HIGH, "CWE-311", "A02:2021-Cryptographic Failures", "Enable encryption at rest (encrypted = true / SSE-KMS).", re.compile(r"\b(?:encrypted|storage_encrypted)\s*=\s*false\b")),
+    ],
 }
-_EXT_ALIAS = {".cc": ".c", ".cpp": ".c", ".cxx": ".c", ".h": ".c", ".hpp": ".c", ".bash": ".sh"}
+_EXT_ALIAS = {".cc": ".c", ".cpp": ".c", ".cxx": ".c", ".h": ".c", ".hpp": ".c", ".bash": ".sh", ".kts": ".kt"}
 
 
 def _scan_multi_lang(rel: str, ext: str, text: str, out: list[SecurityFinding]) -> None:
@@ -640,9 +774,13 @@ def _scan_multi_lang(rel: str, ext: str, text: str, out: list[SecurityFinding]) 
     if not rules:
         return
     is_test = _is_test_or_example(rel)
+    ctx = _classify_context(rel)
+    cat = "iac" if key == ".tf" else "sast"
     for idx, line in enumerate(text.splitlines(), start=1):
         if len(out) >= _MAX_FINDINGS:
             return
+        if _is_comment_line(ext, line):
+            continue
         for rule_id, title, sev, cwe, owasp, rem, pat in rules:
             if pat.search(line):
                 snippet = "REDACTED: inline SQL password" if rule_id == "SQL-INLINE-PW" else line.strip()[:140]
@@ -650,7 +788,7 @@ def _scan_multi_lang(rel: str, ext: str, text: str, out: list[SecurityFinding]) 
                     SecurityFinding(
                         id=_finding_id(rule_id, rel, idx),
                         rule_id=rule_id,
-                        category="sast",
+                        category=cat,
                         severity=sev,
                         confidence=Confidence.LOW if is_test else Confidence.MEDIUM,
                         title=title,
@@ -661,8 +799,91 @@ def _scan_multi_lang(rel: str, ext: str, text: str, out: list[SecurityFinding]) 
                         cwe=cwe,
                         owasp=owasp,
                         snippet=snippet,
+                        context=ctx,
                     )
                 )
+
+
+def _scan_package_json_scripts(rel: str, text: str, out: list[SecurityFinding]) -> None:
+    """Flag risky npm install lifecycle scripts (supply-chain execution vector)."""
+    if len(out) >= _MAX_FINDINGS:
+        return
+    try:
+        obj = json.loads(text)
+    except (json.JSONDecodeError, ValueError):
+        return
+    scripts = obj.get("scripts")
+    if not isinstance(scripts, dict):
+        return
+    risky_hooks = {"preinstall", "install", "postinstall", "preuninstall", "postuninstall"}
+    risk_re = re.compile(r"\b(?:curl|wget|powershell|iex|bash\s+-c|sh\s+-c|eval|child_process)\b|node\s+-e", re.IGNORECASE)
+    for hook, cmd in scripts.items():
+        if hook.lower() in risky_hooks and isinstance(cmd, str) and risk_re.search(cmd):
+            out.append(
+                SecurityFinding(
+                    id=_finding_id("NPM-RISKY-LIFECYCLE", f"{rel}:{hook}", 1),
+                    rule_id="NPM-RISKY-LIFECYCLE",
+                    category="iac",
+                    severity=Severity.HIGH,
+                    confidence=Confidence.HIGH,
+                    title=f"Risky npm lifecycle script '{hook}'",
+                    description="Install-time lifecycle script downloads or executes dynamic commands during npm install.",
+                    remediation="Inspect the script carefully, prefer --ignore-scripts in CI, and replace remote fetches with pinned packages.",
+                    file=rel,
+                    line=1,
+                    cwe="CWE-506",
+                    owasp="A08:2021-Software and Data Integrity Failures",
+                    snippet=f"{hook}: {cmd[:110]}",
+                    context="production",
+                )
+            )
+
+
+def _scan_nginx(rel: str, text: str, out: list[SecurityFinding]) -> None:
+    low = text.lower()
+    checks = [
+        ("NGINX-SERVER-TOKENS", "server_tokens on exposes nginx version", Severity.LOW, "server_tokens on", "Set 'server_tokens off;' in nginx config.", "CWE-200"),
+        ("NGINX-AUTOINDEX", "autoindex on exposes directory listings", Severity.MEDIUM, "autoindex on", "Disable 'autoindex off;' on public locations.", "CWE-548"),
+    ]
+    for rule_id, title, sev, needle, rem, cwe in checks:
+        if needle in low and len(out) < _MAX_FINDINGS:
+            out.append(
+                SecurityFinding(
+                    id=_finding_id(rule_id, rel, 1),
+                    rule_id=rule_id,
+                    category="iac",
+                    severity=sev,
+                    confidence=Confidence.HIGH,
+                    title=title,
+                    description=f"Found '{needle}' in nginx configuration.",
+                    remediation=rem,
+                    file=rel,
+                    line=1,
+                    cwe=cwe,
+                    owasp="A05:2021-Security Misconfiguration",
+                    snippet=needle,
+                    context="iac",
+                )
+            )
+    if "proxy_pass" in low and "x-content-type-options" not in low and len(out) < _MAX_FINDINGS:
+        out.append(
+            SecurityFinding(
+                id=_finding_id("NGINX-MISSING-XCTO", rel, 1),
+                rule_id="NGINX-MISSING-XCTO",
+                category="iac",
+                severity=Severity.LOW,
+                confidence=Confidence.MEDIUM,
+                title="Nginx reverse proxy omits X-Content-Type-Options header",
+                description="No add_header X-Content-Type-Options nosniff found in nginx configuration.",
+                remediation="Add 'add_header X-Content-Type-Options \"nosniff\" always;' inside server block.",
+                file=rel,
+                line=1,
+                cwe="CWE-16",
+                owasp="A05:2021-Security Misconfiguration",
+                snippet="Missing X-Content-Type-Options",
+                context="iac",
+            )
+        )
 
 
 def _scan_yaml_iac(rel: str, text: str, out: list[SecurityFinding]) -> None:
@@ -792,10 +1013,12 @@ def run_security_scan(root: Path, files: list[Path]) -> SecuritySummary:
         is_yaml = ext in {".yml", ".yaml"}
         is_py = ext == ".py"
         is_js = ext in _JS_EXTS
+        is_pkg_json = name_low == "package.json"
+        is_nginx = name_low.startswith("nginx") and ext == ".conf"
         is_multi = _EXT_ALIAS.get(ext, ext) in _MULTI_LANG_RULES
         is_secret_target = ext in _TEXT_SECRET_EXTS or name_low.startswith(".env")
 
-        if not (is_dockerfile or is_compose or is_yaml or is_py or is_js or is_multi or is_secret_target):
+        if not (is_dockerfile or is_compose or is_yaml or is_py or is_js or is_pkg_json or is_nginx or is_multi or is_secret_target):
             continue
 
         try:
@@ -808,6 +1031,10 @@ def run_security_scan(root: Path, files: list[Path]) -> SecuritySummary:
             _scan_python_ast(rel, text, text.splitlines(), findings)
         elif is_js:
             _scan_js(rel, text, findings)
+        elif is_pkg_json:
+            _scan_package_json_scripts(rel, text, findings)
+        elif is_nginx:
+            _scan_nginx(rel, text, findings)
         elif is_multi:
             _scan_multi_lang(rel, ext, text, findings)
         if is_dockerfile:

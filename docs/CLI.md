@@ -46,8 +46,11 @@ Cross-format comparison across CycloneDX JSON/XML and SPDX JSON/tag-value report
 sbomforge diff old.cdx.json new.spdx.json --json
 ```
 
-### `sbomforge report PATH --format html|csv --output FILE`
-Generates a self-contained HTML report (zero external CDN calls) or flat CSV inventory, and prints the 7-element NTIA table.
+### `sbomforge report PATH --format html|csv|sarif --output FILE`
+Generates a self-contained HTML report (zero external CDN calls), flat CSV inventory, or OASIS SARIF 2.1.0 JSON (`--sarif-report` is also available on `scan`), and prints the 7-element NTIA table.
+
+### `sbomforge audit-url URL [--browser/--no-browser] [--html-report FILE] [--json]`
+Runs a passive defensive audit of a public HTTPS URL (security headers, cookies, CORS, HTML hygiene, redacted client secrets) plus SSRF-guarded headless Chrome/Edge DevTools capture (console errors, uncaught JS exceptions, failed network sub-requests, third-party origins, cookie flags, storage key names) when Playwright + Chrome/Chromium is available.
 
 ### `sbomforge serve --host HOST --port PORT`
 Starts the FastAPI v1 REST service (`uvicorn sbomforge_api.main:app`).

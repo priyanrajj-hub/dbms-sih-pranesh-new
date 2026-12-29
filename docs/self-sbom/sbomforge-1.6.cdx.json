@@ -160,7 +160,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -169,6 +169,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:3"
         },
         {
           "name": "sbomforge:incomplete",
@@ -204,7 +208,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -213,6 +217,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:5"
         },
         {
           "name": "sbomforge:incomplete",
@@ -248,7 +256,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -257,6 +265,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:7"
         },
         {
           "name": "sbomforge:incomplete",
@@ -292,7 +304,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -301,6 +313,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:13"
         },
         {
           "name": "sbomforge:incomplete",
@@ -336,7 +352,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -345,6 +361,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:15"
         },
         {
           "name": "sbomforge:incomplete",
@@ -380,7 +400,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -389,6 +409,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:19"
         },
         {
           "name": "sbomforge:incomplete",
@@ -424,7 +448,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -433,6 +457,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:21"
         },
         {
           "name": "sbomforge:incomplete",
@@ -468,7 +496,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -477,6 +505,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:23"
         },
         {
           "name": "sbomforge:incomplete",
@@ -804,7 +836,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -813,6 +845,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:27"
         },
         {
           "name": "sbomforge:incomplete",
@@ -848,7 +884,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -857,6 +893,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:29"
         },
         {
           "name": "sbomforge:incomplete",
@@ -1563,6 +1603,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:33"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -1595,6 +1639,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:33"
         },
         {
           "name": "sbomforge:incomplete",
@@ -1684,6 +1732,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:35"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -1716,6 +1768,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:35"
         },
         {
           "name": "sbomforge:incomplete",
@@ -1765,6 +1821,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:37"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -1797,6 +1857,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:37"
         },
         {
           "name": "sbomforge:incomplete",
@@ -1846,6 +1910,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:41"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -1878,6 +1946,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:api/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:41"
         },
         {
           "name": "sbomforge:incomplete",
@@ -1916,6 +1988,286 @@
         },
         {
           "name": "sbomforge:direct",
+          "value": "true"
+        },
+        {
+          "name": "sbomforge:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "sbomforge:evidence:0",
+          "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:43"
+        },
+        {
+          "name": "sbomforge:incomplete",
+          "value": "false"
+        },
+        {
+          "name": "sbomforge:origin",
+          "value": "third_party"
+        }
+      ],
+      "purl": "pkg:pypi/fqdn@1.6.0",
+      "scope": "required",
+      "type": "library",
+      "version": "1.6.0"
+    },
+    {
+      "bom-ref": "pypi:greenlet@3.5.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0616b8f878098c5681fd8f0dc92d887551717402342a70f0abcbfea5f5ad8a44"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "06c0e933290fba8ffe53ead4ae1b8044b0e9754b75cebf381aa2bc3e50d82fac"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "2ab5f42ac6c238eb71770715e6e909ad9a1a92b6c681ccb64cd5a0f07edb953f"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "301102a49120b095e72a7838792b41233975fc1c155daec6d98f81c00c9280e0"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "311018b46472fb26ee85870847fb89eb64cc8aaddb617400789d87076f7cfeec"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "3ac3494c381dab876cad7d0b22f3a722f3e0c8deb3a65b9e7f35ad7f58b8fcb3"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "3dbb4596a6a4e5d47121a33ff20533a81e60f302d9e67b69909a8bc21a43f0a7"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "3deccbb57a481e3a408fe61cdfd5c13e0678fc0a30fdd09597917ca87b4be877"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "45663c01a4de48b9a64a2ee1509d92d1dfd3afb02b2ccfc9333029d11aef996a"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "460e70b033aba8ed47e2ac9b5d0d2157b05a34fbfa30a241400aef4118902cdc"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "520648db8fb92eef7b3e6013f5a6f901cdf0d6685f639c2f7a245879f865bef7"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "5adcbbfe78bdc242c71740a02e0991cc1b2f34d33c8bb15ca45eee8fd1140942"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "5b602b4201b965a8354d74e232364a66ff243dd142e350d035f46169bb36e13d"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "602024dae6d77e161f4b89491b62ca1d4f19949d79d47b2db057e476d21179d6"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "61a61b4a95a4f97922c3a6f5606d3e360851584bd47e500a5161373c53810e3d"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "63aff70fe5aac59c72215f42ec39fcb59ff46774fa966e717f8ecb6ee2273577"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "71890d5247020c25c21a6b65202782bfc281d4e6e244842419d30e3492bb6dcc"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "73a29b5ba642e35433166a03a3e02935e7238c4b3467fbd77523b99edea23e5b"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "7969bffa322c097bd46ae595ada6a931cefda613f18ba64587e9cff4cb320756"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "7ac4abb3877c43af320392c664774eef6fa2cc063c79a55fc02d844a3cbe7395"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "7f731ebac68ea06d628658295cb2d217b10186329fcf9a3b6a149045059bf92e"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "7f924a5a9d5890649566f2f6682e0d8ad8ca23028bacffbbac36dbd7fd680176"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "876077e7ebb8c84ed068e2b23d4c62ebb010d60df84b9591af1be2f39010ffb2"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "886bcf1870af74c32bc310fd00a6b803445e17e51b7d5a107c7b35c0f362cc16"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "8b27df301f56e3b3d2298095c8f7d6b68f2521f6b1693e901fa039bdbae34424"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "8b7c73d1cef3d9ae963e9ff03f6222df43efbb9054ffd2f1969c935b7fc84c02"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "8cda13494d86a4f12429641117cb6ac4bbbc9c30a33f711f7d3a2e5fbe4b0b7e"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "8cddea1b8339451c2fb3388e138347b6126744f33b611bdb55b7357361cfef46"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "8dba0129b93e7091dfefaf4cf7000172741bff7f47bf6326fcf17f32fbb54d6b"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "8e67c43bdfc88d5fee6db0d3e40175b362fc95fb85f0412d233b9b203c53a575"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "9133d68624b1f2e89ec2f554d56aea8a5b0d7168cd9320200ba58d4d794845a4"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "916f92f2a8db10508f739d0b5e00b83defe5d1115a997c54532a6d7cf8c95404"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "9297fb9c39b9a2c039dbcd306c410bd6906b95244dec3bba4318d36c718c164c"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "975736b002ed080d124cf81a79cb7e05cb26d6b3f5c7a7b651c0fcce70353aa1"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "97c5a53e8c1754df58e73f047a99e287d4da1bdfe64b0072fb25c87000897951"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "9a09d59bef1db94f384b5bcc2d523694d338f3df6b757aeeaf7baca5d0c0be88"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "a3b4a01c6da07ef9f80d4fe8933b994bc99747bcea3eab0330a9c34d3c12655b"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "a5876d0a60355af98d535c47f6cd6eb0f8a432396dab26845d380b92f8412422"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "a93ee7c6e8fd0f8a83525a51bd777be57ee17787e91d805bd8d6faf9dcada18e"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "b374e79ffa7511afc11773aef40a4ccea6191fba1c856ea2f9c56738dca69d7a"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "c59acfa8eb73a1e0d484392dc002bdf001fd4ce73394e0132df3d1ab6093d7cb"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "c75116c9de79949de23006e2d9b35ee82874c594fcf5c0311b439acaa14b8441"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "ca80a49b53ed1d22f7282da7255f7bb2fd1935fd0f623d8613fda38745f18961"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "cad5782f93f7f738b62c6527b6f32a60694d924029f299a8b524758cfa53d815"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "ccadce0130fd813ec86ebfe969a6c58b42acc1d0fe55a47525375b740e07b605"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "dd0b83bed3405b586a3133629f1d1a5bc7bfd64822a3b7ab342bdc68e6dbc61b"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "de3de000d459402cda015068fd135aa50c0bf6f2477a80d4da1e646f123b4e78"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "de9923832f2d8c1a5ecd8d7260465a6ca5a86888a0d129e3bd5cf0406d2fc5bf"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "df19e2d0b1620039af5102563fbd96e8938c7f5c3f5828528d641d9fc585525e"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "e85880b538e59a59f55117b81f208a6660ad5ac328aad9305f812d9b8bc67a0f"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "ee7d9da3bf493909cf811a3f038840cb34fab5ae2956b8a263919f6e289ab188"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "f0ba7c2a329d650628f4c8572fd1db29f0a59dd70a3e3e0710dcf18a35cce9d8"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "f8e63209c3e1e828ee6a457529b4a6d8b05d050fe0ae03a7ae49e967c5d312e0"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "f8f0bd690e1a41294ac87905e8121c81a3761ec2583c768f13467428606c8c7a"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "f96f0e30b5a95c7631b12bfe214cbc90ec8fe8cfa36920596c10514a65743519"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "f98e8215e172f567ce80eeaed9107fb4d32b6c44f26983d9b8334658136a205a"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "f9fe868463ec7e1363733af77e38a5fda3e9b63940337048c945d69e0c80ff24"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "fdacf26402389bdd89857ad3c045a26fe8f3314f9a8b28226f82f88463a65b77"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "fe3170a69fe039b18ad18171e66faa9a75f6fe9d78f968fd9b54e09fbd714d81"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "fea4427d1ffdb3b523d7daa6712038428a4c16c450b9777bdd1221cfee0eab49"
+        }
+      ],
+      "name": "greenlet",
+      "properties": [
+        {
+          "name": "sbomforge:confidence",
+          "value": "high"
+        },
+        {
+          "name": "sbomforge:direct",
           "value": "false"
         },
         {
@@ -1935,10 +2287,10 @@
           "value": "third_party"
         }
       ],
-      "purl": "pkg:pypi/fqdn@1.6.0",
+      "purl": "pkg:pypi/greenlet@3.5.6",
       "scope": "required",
       "type": "library",
-      "version": "1.6.0"
+      "version": "3.5.6"
     },
     {
       "bom-ref": "pypi:h11@0.16.0",
@@ -1960,7 +2312,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -1969,6 +2321,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:45"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2004,7 +2360,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -2013,6 +2369,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:49"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2356,7 +2716,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -2365,6 +2725,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:51"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2411,6 +2775,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:53"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -2443,6 +2811,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:53"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2481,7 +2853,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -2490,6 +2862,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:55"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2569,7 +2945,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -2578,6 +2954,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:60"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2613,7 +2993,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -2622,6 +3002,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:62"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2657,7 +3041,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -2666,6 +3050,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:64"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2701,7 +3089,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -2710,6 +3098,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:66"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2745,7 +3137,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -2754,6 +3146,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:68"
         },
         {
           "name": "sbomforge:incomplete",
@@ -2789,7 +3185,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -2798,6 +3194,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:70"
         },
         {
           "name": "sbomforge:incomplete",
@@ -3271,7 +3671,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -3280,6 +3680,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:74"
         },
         {
           "name": "sbomforge:incomplete",
@@ -3403,7 +3807,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -3412,6 +3816,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:76"
         },
         {
           "name": "sbomforge:incomplete",
@@ -3445,7 +3853,7 @@
         },
         {
           "name": "sbomforge:evidence:0",
-          "value": "ast_import:core/src/sbomforge_core/emit/cyclonedx.py:34"
+          "value": "ast_import:core/src/sbomforge_core/emit/cyclonedx.py:35"
         },
         {
           "name": "sbomforge:evidence:1",
@@ -3498,6 +3906,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:78"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -3530,6 +3942,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:78"
         },
         {
           "name": "sbomforge:incomplete",
@@ -3579,6 +3995,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:82"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -3613,6 +4033,10 @@
           "value": "manifest:core/pyproject.toml"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:82"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "true"
         },
@@ -3627,6 +4051,115 @@
       ],
       "purl": "pkg:pypi/packaging",
       "scope": "required",
+      "type": "library"
+    },
+    {
+      "bom-ref": "pypi:playwright@1.66.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "097918a80904f811c6a7c1f192b6e43c08a9dbd1aa9e9a1c47c0e281659ddc46"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "19f094b84d1fd6f111e388112013211113a30033a77805d5041663f476f78785"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "2d92ed205953b6b32005e1a75a1dd73c3a29963ae319bd110e0222bf91c787a5"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "5946c85d1bc1181fc87098c03314e75cb0db9039938f7b2bd10df3146f36ad8e"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "b39d82771387f78de4e8af24663dfe2f521951c0438e2d99288e0a4d4c7585a3"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "c9a5b33627171be1ad3c917b3712d6fa6d0a8bc18b43159c362da115ee79c231"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "da81808829484d9986f571d8cf85781d12e9d747e44a77c2bc2abd5ae13e31db"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "e7914239af3b60589b8f6c19ee6fb04a9d65ee094d1be30e7e839f5e71440aa7"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "eaa9ede6f1b3f2c8382717284e5380d0cca778bce853f2226f797a69fc48d1e1"
+        }
+      ],
+      "name": "playwright",
+      "properties": [
+        {
+          "name": "sbomforge:confidence",
+          "value": "high"
+        },
+        {
+          "name": "sbomforge:direct",
+          "value": "true"
+        },
+        {
+          "name": "sbomforge:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "sbomforge:evidence:0",
+          "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:incomplete",
+          "value": "false"
+        },
+        {
+          "name": "sbomforge:origin",
+          "value": "third_party"
+        }
+      ],
+      "purl": "pkg:pypi/playwright@1.66.1",
+      "scope": "optional",
+      "type": "library",
+      "version": "1.66.1"
+    },
+    {
+      "bom-ref": "pypi:playwright@UNKNOWN",
+      "name": "playwright",
+      "properties": [
+        {
+          "name": "sbomforge:confidence",
+          "value": "low"
+        },
+        {
+          "name": "sbomforge:direct",
+          "value": "true"
+        },
+        {
+          "name": "sbomforge:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "sbomforge:evidence:0",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:incomplete",
+          "value": "true"
+        },
+        {
+          "name": "sbomforge:origin",
+          "value": "third_party"
+        },
+        {
+          "name": "sbomforge:version_constraint",
+          "value": "<2,>=1.50"
+        }
+      ],
+      "purl": "pkg:pypi/playwright",
+      "scope": "optional",
       "type": "library"
     },
     {
@@ -3693,7 +4226,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -3702,6 +4235,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:84"
         },
         {
           "name": "sbomforge:incomplete",
@@ -3737,7 +4274,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -3746,6 +4283,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:86"
         },
         {
           "name": "sbomforge:incomplete",
@@ -3781,7 +4322,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -3790,6 +4331,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:88"
         },
         {
           "name": "sbomforge:incomplete",
@@ -3836,6 +4381,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:90"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -3868,6 +4417,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:90"
         },
         {
           "name": "sbomforge:incomplete",
@@ -4294,7 +4847,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -4303,6 +4856,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:94"
         },
         {
           "name": "sbomforge:incomplete",
@@ -4382,7 +4939,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -4391,6 +4948,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:96"
         },
         {
           "name": "sbomforge:incomplete",
@@ -4522,7 +5083,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -4531,6 +5092,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:98"
         },
         {
           "name": "sbomforge:incomplete",
@@ -4566,7 +5131,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -4575,6 +5140,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:100"
         },
         {
           "name": "sbomforge:incomplete",
@@ -4621,6 +5190,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:102"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -4653,6 +5226,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:api/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:102"
         },
         {
           "name": "sbomforge:incomplete",
@@ -4922,6 +5499,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:104"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -4954,6 +5535,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:104"
         },
         {
           "name": "sbomforge:incomplete",
@@ -4992,7 +5577,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -5001,6 +5586,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:109"
         },
         {
           "name": "sbomforge:incomplete",
@@ -5138,7 +5727,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -5147,6 +5736,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:111"
         },
         {
           "name": "sbomforge:incomplete",
@@ -5182,7 +5775,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -5191,6 +5784,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:116"
         },
         {
           "name": "sbomforge:incomplete",
@@ -5226,7 +5823,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -5235,6 +5832,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:118"
         },
         {
           "name": "sbomforge:incomplete",
@@ -5270,7 +5871,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -5279,6 +5880,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:120"
         },
         {
           "name": "sbomforge:incomplete",
@@ -5803,7 +6408,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -5812,6 +6417,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:122"
         },
         {
           "name": "sbomforge:incomplete",
@@ -5971,7 +6580,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "58e1469eb9215ac65159b415a3e5814899cdb485"
+          "value": "aa96c60590c588a3a0081c23bcabe7f7636d9c86"
         },
         {
           "name": "sbomforge:git_remote",
@@ -6017,6 +6626,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:pyproject.toml"
         },
         {
           "name": "sbomforge:incomplete",
@@ -6067,7 +6680,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "58e1469eb9215ac65159b415a3e5814899cdb485"
+          "value": "aa96c60590c588a3a0081c23bcabe7f7636d9c86"
         },
         {
           "name": "sbomforge:git_remote",
@@ -6136,7 +6749,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "0b3c74cfe331394026994d5d6582c40be092c7c05d00fdc8b6e0739c8f910e1a"
+          "content": "d8adbea5ed0b351ca79a75340d5f25ec57fb4bb52ca4ca2212cacbc03f57ae41"
         }
       ],
       "name": "sbomforge-core",
@@ -6163,7 +6776,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "58e1469eb9215ac65159b415a3e5814899cdb485"
+          "value": "aa96c60590c588a3a0081c23bcabe7f7636d9c86"
         },
         {
           "name": "sbomforge:git_remote",
@@ -6211,6 +6824,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:pyproject.toml"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -6250,6 +6867,10 @@
         {
           "name": "sbomforge:evidence:1",
           "value": "manifest:cli/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
+          "value": "manifest:pyproject.toml"
         },
         {
           "name": "sbomforge:incomplete",
@@ -6299,7 +6920,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "58e1469eb9215ac65159b415a3e5814899cdb485"
+          "value": "aa96c60590c588a3a0081c23bcabe7f7636d9c86"
         },
         {
           "name": "sbomforge:git_remote",
@@ -6383,7 +7004,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -6392,6 +7013,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:126"
         },
         {
           "name": "sbomforge:incomplete",
@@ -6471,7 +7096,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -6480,6 +7105,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:128"
         },
         {
           "name": "sbomforge:incomplete",
@@ -6515,7 +7144,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -6524,6 +7153,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:130"
         },
         {
           "name": "sbomforge:incomplete",
@@ -6570,6 +7203,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:132"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -6602,6 +7239,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:132"
         },
         {
           "name": "sbomforge:incomplete",
@@ -6891,6 +7532,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:134"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -6923,6 +7568,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:134"
         },
         {
           "name": "sbomforge:incomplete",
@@ -6961,7 +7610,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -6970,6 +7619,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:136"
         },
         {
           "name": "sbomforge:incomplete",
@@ -7174,6 +7827,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:138"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -7206,6 +7863,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:138"
         },
         {
           "name": "sbomforge:incomplete",
@@ -7283,6 +7944,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:140"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -7315,6 +7980,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:140"
         },
         {
           "name": "sbomforge:incomplete",
@@ -7388,6 +8057,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:142"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -7420,6 +8093,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:142"
         },
         {
           "name": "sbomforge:incomplete",
@@ -7573,7 +8250,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -7582,6 +8259,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:144"
         },
         {
           "name": "sbomforge:incomplete",
@@ -7617,7 +8298,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -7626,6 +8307,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:156"
         },
         {
           "name": "sbomforge:incomplete",
@@ -7661,7 +8346,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -7670,6 +8355,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:160"
         },
         {
           "name": "sbomforge:incomplete",
@@ -7705,7 +8394,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -7714,6 +8403,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:164"
         },
         {
           "name": "sbomforge:incomplete",
@@ -7749,7 +8442,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -7758,6 +8451,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:166"
         },
         {
           "name": "sbomforge:incomplete",
@@ -7804,6 +8501,10 @@
           "value": "lockfile:uv.lock"
         },
         {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:168"
+        },
+        {
           "name": "sbomforge:incomplete",
           "value": "false"
         },
@@ -7836,6 +8537,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "manifest:api/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:168"
         },
         {
           "name": "sbomforge:incomplete",
@@ -8014,7 +8719,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -8023,6 +8728,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:170"
         },
         {
           "name": "sbomforge:incomplete",
@@ -8200,7 +8909,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -8209,6 +8918,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:172"
         },
         {
           "name": "sbomforge:incomplete",
@@ -8244,7 +8957,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -8253,6 +8966,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:174"
         },
         {
           "name": "sbomforge:incomplete",
@@ -8792,7 +9509,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -8801,6 +9518,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:176"
         },
         {
           "name": "sbomforge:incomplete",
@@ -8836,7 +9557,7 @@
         },
         {
           "name": "sbomforge:direct",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "sbomforge:ecosystem",
@@ -8845,6 +9566,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:requirements.txt:178"
         },
         {
           "name": "sbomforge:incomplete",
@@ -9004,6 +9729,9 @@
       "ref": "pypi:fqdn@1.6.0"
     },
     {
+      "ref": "pypi:greenlet@3.5.6"
+    },
+    {
       "ref": "pypi:h11@0.16.0"
     },
     {
@@ -9105,6 +9833,15 @@
     },
     {
       "ref": "pypi:packaging@UNKNOWN"
+    },
+    {
+      "dependsOn": [
+        "pypi:greenlet@3.5.6"
+      ],
+      "ref": "pypi:playwright@1.66.1"
+    },
+    {
+      "ref": "pypi:playwright@UNKNOWN"
     },
     {
       "ref": "pypi:pluggy@1.7.0"
@@ -9254,6 +9991,7 @@
         "pypi:httpx@0.29.0",
         "pypi:packageurl-python@0.17.6",
         "pypi:packaging@26.4",
+        "pypi:playwright@1.66.1",
         "pypi:pydantic@2.14.4",
         "pypi:pyyaml@6.0.5",
         "pypi:spdx-tools@0.8.5",
@@ -9271,7 +10009,9 @@
       "dependsOn": [
         "pypi:pytest-cov@7.1.0",
         "pypi:pytest@9.2.0",
-        "pypi:ruff@0.17.8"
+        "pypi:ruff@0.17.8",
+        "pypi:sbomforge-api@0.1.0",
+        "pypi:sbomforge-core@0.1.0"
       ],
       "ref": "pypi:sbomforge-workspace@0.1.0"
     },
@@ -9420,6 +10160,16 @@
         "npm:tailwindcss@4.3.5",
         "npm:typescript@7.1.2",
         "npm:vite@8.4.6",
+        "pypi:annotated-doc@0.0.7",
+        "pypi:annotated-types@0.9.0",
+        "pypi:anyio@4.16.0",
+        "pypi:arrow@1.4.0",
+        "pypi:attrs@26.1.0",
+        "pypi:beartype@0.23.1",
+        "pypi:boolean-py@5.0",
+        "pypi:certifi@2026.11.20",
+        "pypi:cffi@2.1.1",
+        "pypi:click@8.5.1",
         "pypi:cryptography@46.0.7",
         "pypi:cryptography@UNKNOWN",
         "pypi:cyclonedx-python-lib@11.14.0",
@@ -9428,32 +10178,64 @@
         "pypi:defusedxml@UNKNOWN",
         "pypi:fastapi@0.169.1",
         "pypi:fastapi@UNKNOWN",
+        "pypi:fqdn@1.6.0",
+        "pypi:h11@0.16.0",
+        "pypi:httpcore@1.0.9",
+        "pypi:httptools@0.9.0",
         "pypi:httpx@0.29.0",
         "pypi:httpx@UNKNOWN",
+        "pypi:idna@3.22",
+        "pypi:isoduration@20.11.0",
+        "pypi:jsonpointer@3.13",
+        "pypi:jsonschema-specifications@2025.9.1",
+        "pypi:jsonschema@4.26.0",
+        "pypi:lark@1.3.1",
+        "pypi:license-expression@30.4.4",
+        "pypi:lxml@6.2.1",
+        "pypi:opentelemetry-api@1.46.2",
         "pypi:packageurl-python@0.17.6",
         "pypi:packageurl-python@UNKNOWN",
         "pypi:packaging@26.4",
         "pypi:packaging@UNKNOWN",
+        "pypi:playwright@1.66.1",
+        "pypi:playwright@UNKNOWN",
+        "pypi:ply@3.11",
+        "pypi:py-serializable@2.2.0",
+        "pypi:pycparser@3.12",
+        "pypi:pydantic-core@2.50.5",
         "pypi:pydantic@2.14.4",
         "pypi:pydantic@UNKNOWN",
+        "pypi:pyparsing@3.3.4",
         "pypi:pytest-cov@7.1.0",
         "pypi:pytest@9.2.0",
+        "pypi:python-dateutil@4.0.0",
+        "pypi:python-dotenv@1.2.5",
         "pypi:python-multipart@0.0.37",
         "pypi:python-multipart@UNKNOWN",
         "pypi:pyyaml@6.0.5",
         "pypi:pyyaml@UNKNOWN",
+        "pypi:rdflib@7.6.0",
+        "pypi:referencing@0.37.0",
+        "pypi:rfc3339-validator@0.1.4",
+        "pypi:rfc3986-validator@0.1.1",
+        "pypi:rfc3987-syntax@1.1.0",
         "pypi:rich@14.3.4",
         "pypi:rich@UNKNOWN",
+        "pypi:rpds-py@2026.12.2",
         "pypi:ruff@0.17.8",
         "pypi:sbomforge-api@0.1.0",
         "pypi:sbomforge-cli@0.1.0",
         "pypi:sbomforge-core@0.1.0",
         "pypi:sbomforge-core@UNKNOWN",
         "pypi:sbomforge-workspace@0.1.0",
+        "pypi:semantic-version@2.10.0",
+        "pypi:six@1.17.0",
+        "pypi:sortedcontainers@2.4.0",
         "pypi:spdx-tools@0.8.5",
         "pypi:spdx-tools@UNKNOWN",
         "pypi:sqlalchemy@2.1.10",
         "pypi:sqlalchemy@UNKNOWN",
+        "pypi:starlette@1.11.2",
         "pypi:tree-sitter-javascript@0.25.0",
         "pypi:tree-sitter-javascript@UNKNOWN",
         "pypi:tree-sitter-typescript@0.23.2",
@@ -9462,8 +10244,18 @@
         "pypi:tree-sitter@UNKNOWN",
         "pypi:typer@0.30.1",
         "pypi:typer@UNKNOWN",
+        "pypi:typing-extensions@4.16.0",
+        "pypi:typing-inspection@0.4.5",
+        "pypi:tzdata@2026.6",
+        "pypi:uri-template@1.3.0",
+        "pypi:uritools@7.0.3",
         "pypi:uvicorn@0.58.0",
         "pypi:uvicorn@UNKNOWN",
+        "pypi:uvloop@0.24.0",
+        "pypi:watchfiles@1.3.0",
+        "pypi:webcolors@26.12.1",
+        "pypi:websockets@17.4",
+        "pypi:xmltodict@1.1.1",
         "unmanaged:pypi:cyclonedx",
         "unmanaged:pypi:packageurl"
       ],
@@ -9510,7 +10302,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "58e1469eb9215ac65159b415a3e5814899cdb485"
+          "value": "aa96c60590c588a3a0081c23bcabe7f7636d9c86"
         },
         {
           "name": "sbomforge:git_remote",
@@ -9547,7 +10339,7 @@
       },
       {
         "name": "sbomforge:git_commit",
-        "value": "58e1469eb9215ac65159b415a3e5814899cdb485"
+        "value": "aa96c60590c588a3a0081c23bcabe7f7636d9c86"
       },
       {
         "name": "sbomforge:incomplete",
@@ -9561,7 +10353,7 @@
     "supplier": {
       "name": "SBOMForge Project"
     },
-    "timestamp": "2026-12-28T14:40:59.347259+00:00",
+    "timestamp": "2026-12-29T14:57:27.051670+00:00",
     "tools": {
       "components": [
         {
@@ -9572,7 +10364,7 @@
       ]
     }
   },
-  "serialNumber": "urn:uuid:751319d5-8f53-4c66-bc10-fbeafd680fdf",
+  "serialNumber": "urn:uuid:ec6ba684-85e2-4cc1-9f4f-0459381083f4",
   "version": 1,
   "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
   "bomFormat": "CycloneDX",

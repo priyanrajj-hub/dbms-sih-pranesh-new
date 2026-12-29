@@ -11,110 +11,113 @@ vite,@tailwindcss,4.3.5,npm,third_party,dev,true,pkg:npm/%40tailwindcss/vite@4.3
 react,@types,19.3.4,npm,third_party,dev,true,pkg:npm/%40types/react@19.3.4,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
 react-dom,@types,19.3.0,npm,third_party,dev,true,pkg:npm/%40types/react-dom@19.3.0,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
 plugin-react,@vitejs,6.4.0,npm,third_party,dev,true,pkg:npm/%40vitejs/plugin-react@6.4.0,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-annotated-doc,,0.0.7,pypi,third_party,runtime,false,pkg:pypi/annotated-doc@0.0.7,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-annotated-types,,0.9.0,pypi,third_party,runtime,false,pkg:pypi/annotated-types@0.9.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-anyio,,4.16.0,pypi,third_party,runtime,false,pkg:pypi/anyio@4.16.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-arrow,,1.4.0,pypi,third_party,runtime,false,pkg:pypi/arrow@1.4.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-attrs,,26.1.0,pypi,third_party,runtime,false,pkg:pypi/attrs@26.1.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-beartype,,0.23.1,pypi,third_party,runtime,false,pkg:pypi/beartype@0.23.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-boolean-py,,5.0,pypi,third_party,runtime,false,pkg:pypi/boolean-py@5.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-certifi,,2026.11.20,pypi,third_party,runtime,false,pkg:pypi/certifi@2026.11.20,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-cffi,,2.1.1,pypi,third_party,runtime,false,pkg:pypi/cffi@2.1.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-click,,8.5.1,pypi,third_party,runtime,false,pkg:pypi/click@8.5.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+annotated-doc,,0.0.7,pypi,third_party,runtime,true,pkg:pypi/annotated-doc@0.0.7,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:3
+annotated-types,,0.9.0,pypi,third_party,runtime,true,pkg:pypi/annotated-types@0.9.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:5
+anyio,,4.16.0,pypi,third_party,runtime,true,pkg:pypi/anyio@4.16.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:7
+arrow,,1.4.0,pypi,third_party,runtime,true,pkg:pypi/arrow@1.4.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:13
+attrs,,26.1.0,pypi,third_party,runtime,true,pkg:pypi/attrs@26.1.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:15
+beartype,,0.23.1,pypi,third_party,runtime,true,pkg:pypi/beartype@0.23.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:19
+boolean-py,,5.0,pypi,third_party,runtime,true,pkg:pypi/boolean-py@5.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:21
+certifi,,2026.11.20,pypi,third_party,runtime,true,pkg:pypi/certifi@2026.11.20,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:23
+cffi,,2.1.1,pypi,third_party,runtime,true,pkg:pypi/cffi@2.1.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:27
+click,,8.5.1,pypi,third_party,runtime,true,pkg:pypi/click@8.5.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:29
 colorama,,0.4.6,pypi,third_party,runtime,false,pkg:pypi/colorama@0.4.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 coverage,,7.18.1,pypi,third_party,dev,false,pkg:pypi/coverage@7.18.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-cryptography,,,pypi,third_party,runtime,true,pkg:pypi/cryptography,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-cryptography,,46.0.7,pypi,third_party,runtime,true,pkg:pypi/cryptography@46.0.7,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+cryptography,,,pypi,third_party,runtime,true,pkg:pypi/cryptography,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:33
+cryptography,,46.0.7,pypi,third_party,runtime,true,pkg:pypi/cryptography@46.0.7,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:33
 cyclonedx,,,pypi,unmanaged,unknown,true,pkg:pypi/cyclonedx,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/validate.py:10; ast_import:core/src/sbomforge_core/emit/cyclonedx.py:10
-cyclonedx-python-lib,,,pypi,third_party,runtime,true,pkg:pypi/cyclonedx-python-lib,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-cyclonedx-python-lib,,11.14.0,pypi,third_party,runtime,true,pkg:pypi/cyclonedx-python-lib@11.14.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-defusedxml,,,pypi,third_party,runtime,true,pkg:pypi/defusedxml,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-defusedxml,,0.7.1,pypi,third_party,runtime,true,pkg:pypi/defusedxml@0.7.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-fastapi,,,pypi,third_party,runtime,true,pkg:pypi/fastapi,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:api/pyproject.toml
-fastapi,,0.169.1,pypi,third_party,runtime,true,pkg:pypi/fastapi@0.169.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-fqdn,,1.6.0,pypi,third_party,runtime,false,pkg:pypi/fqdn@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-h11,,0.16.0,pypi,third_party,runtime,false,pkg:pypi/h11@0.16.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-httpcore,,1.0.9,pypi,third_party,runtime,false,pkg:pypi/httpcore@1.0.9,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-httptools,,0.9.0,pypi,third_party,runtime,false,pkg:pypi/httptools@0.9.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-httpx,,,pypi,third_party,runtime,true,pkg:pypi/httpx,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-httpx,,0.29.0,pypi,third_party,runtime,true,pkg:pypi/httpx@0.29.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-idna,,3.22,pypi,third_party,runtime,false,pkg:pypi/idna@3.22,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+cyclonedx-python-lib,,,pypi,third_party,runtime,true,pkg:pypi/cyclonedx-python-lib,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:35
+cyclonedx-python-lib,,11.14.0,pypi,third_party,runtime,true,pkg:pypi/cyclonedx-python-lib@11.14.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:35
+defusedxml,,,pypi,third_party,runtime,true,pkg:pypi/defusedxml,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:37
+defusedxml,,0.7.1,pypi,third_party,runtime,true,pkg:pypi/defusedxml@0.7.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:37
+fastapi,,,pypi,third_party,runtime,true,pkg:pypi/fastapi,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:api/pyproject.toml; manifest:requirements.txt:41
+fastapi,,0.169.1,pypi,third_party,runtime,true,pkg:pypi/fastapi@0.169.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:41
+fqdn,,1.6.0,pypi,third_party,runtime,true,pkg:pypi/fqdn@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:43
+greenlet,,3.5.6,pypi,third_party,runtime,false,pkg:pypi/greenlet@3.5.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+h11,,0.16.0,pypi,third_party,runtime,true,pkg:pypi/h11@0.16.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:45
+httpcore,,1.0.9,pypi,third_party,runtime,true,pkg:pypi/httpcore@1.0.9,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:49
+httptools,,0.9.0,pypi,third_party,runtime,true,pkg:pypi/httptools@0.9.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:51
+httpx,,,pypi,third_party,runtime,true,pkg:pypi/httpx,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:53
+httpx,,0.29.0,pypi,third_party,runtime,true,pkg:pypi/httpx@0.29.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:53
+idna,,3.22,pypi,third_party,runtime,true,pkg:pypi/idna@3.22,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:55
 iniconfig,,2.3.1,pypi,third_party,dev,false,pkg:pypi/iniconfig@2.3.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-isoduration,,20.11.0,pypi,third_party,runtime,false,pkg:pypi/isoduration@20.11.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-jsonpointer,,3.13,pypi,third_party,runtime,false,pkg:pypi/jsonpointer@3.13,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-jsonschema,,4.26.0,pypi,third_party,runtime,false,pkg:pypi/jsonschema@4.26.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-jsonschema-specifications,,2025.9.1,pypi,third_party,runtime,false,pkg:pypi/jsonschema-specifications@2025.9.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-lark,,1.3.1,pypi,third_party,runtime,false,pkg:pypi/lark@1.3.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-license-expression,,30.4.4,pypi,third_party,runtime,false,pkg:pypi/license-expression@30.4.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-lxml,,6.2.1,pypi,third_party,runtime,false,pkg:pypi/lxml@6.2.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+isoduration,,20.11.0,pypi,third_party,runtime,true,pkg:pypi/isoduration@20.11.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:60
+jsonpointer,,3.13,pypi,third_party,runtime,true,pkg:pypi/jsonpointer@3.13,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:62
+jsonschema,,4.26.0,pypi,third_party,runtime,true,pkg:pypi/jsonschema@4.26.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:64
+jsonschema-specifications,,2025.9.1,pypi,third_party,runtime,true,pkg:pypi/jsonschema-specifications@2025.9.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:66
+lark,,1.3.1,pypi,third_party,runtime,true,pkg:pypi/lark@1.3.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:68
+license-expression,,30.4.4,pypi,third_party,runtime,true,pkg:pypi/license-expression@30.4.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:70
+lxml,,6.2.1,pypi,third_party,runtime,true,pkg:pypi/lxml@6.2.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:74
 markdown-it-py,,4.4.0,pypi,third_party,runtime,false,pkg:pypi/markdown-it-py@4.4.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 mdurl,,0.1.2,pypi,third_party,runtime,false,pkg:pypi/mdurl@0.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-opentelemetry-api,,1.46.2,pypi,third_party,runtime,false,pkg:pypi/opentelemetry-api@1.46.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-packageurl,,,pypi,unmanaged,unknown,true,pkg:pypi/packageurl,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/emit/cyclonedx.py:34; ast_import:core/src/sbomforge_core/parsers/base.py:11
-packageurl-python,,,pypi,third_party,runtime,true,pkg:pypi/packageurl-python,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-packageurl-python,,0.17.6,pypi,third_party,runtime,true,pkg:pypi/packageurl-python@0.17.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-packaging,,,pypi,third_party,runtime,true,pkg:pypi/packaging,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-packaging,,26.4,pypi,third_party,runtime,true,pkg:pypi/packaging@26.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+opentelemetry-api,,1.46.2,pypi,third_party,runtime,true,pkg:pypi/opentelemetry-api@1.46.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:76
+packageurl,,,pypi,unmanaged,unknown,true,pkg:pypi/packageurl,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/emit/cyclonedx.py:35; ast_import:core/src/sbomforge_core/parsers/base.py:11
+packageurl-python,,,pypi,third_party,runtime,true,pkg:pypi/packageurl-python,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:78
+packageurl-python,,0.17.6,pypi,third_party,runtime,true,pkg:pypi/packageurl-python@0.17.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:78
+packaging,,,pypi,third_party,runtime,true,pkg:pypi/packaging,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:82
+packaging,,26.4,pypi,third_party,runtime,true,pkg:pypi/packaging@26.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:82
+playwright,,,pypi,third_party,optional,true,pkg:pypi/playwright,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
+playwright,,1.66.1,pypi,third_party,optional,true,pkg:pypi/playwright@1.66.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 pluggy,,1.7.0,pypi,third_party,dev,false,pkg:pypi/pluggy@1.7.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-ply,,3.11,pypi,third_party,runtime,false,pkg:pypi/ply@3.11,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-py-serializable,,2.2.0,pypi,third_party,runtime,false,pkg:pypi/py-serializable@2.2.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-pycparser,,3.12,pypi,third_party,runtime,false,pkg:pypi/pycparser@3.12,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-pydantic,,,pypi,third_party,runtime,true,pkg:pypi/pydantic,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-pydantic,,2.14.4,pypi,third_party,runtime,true,pkg:pypi/pydantic@2.14.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-pydantic-core,,2.50.5,pypi,third_party,runtime,false,pkg:pypi/pydantic-core@2.50.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+ply,,3.11,pypi,third_party,runtime,true,pkg:pypi/ply@3.11,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:84
+py-serializable,,2.2.0,pypi,third_party,runtime,true,pkg:pypi/py-serializable@2.2.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:86
+pycparser,,3.12,pypi,third_party,runtime,true,pkg:pypi/pycparser@3.12,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:88
+pydantic,,,pypi,third_party,runtime,true,pkg:pypi/pydantic,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:90
+pydantic,,2.14.4,pypi,third_party,runtime,true,pkg:pypi/pydantic@2.14.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:90
+pydantic-core,,2.50.5,pypi,third_party,runtime,true,pkg:pypi/pydantic-core@2.50.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:94
 pygments,,2.21.1,pypi,third_party,runtime,false,pkg:pypi/pygments@2.21.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-pyparsing,,3.3.4,pypi,third_party,runtime,false,pkg:pypi/pyparsing@3.3.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+pyparsing,,3.3.4,pypi,third_party,runtime,true,pkg:pypi/pyparsing@3.3.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:96
 pytest,,9.2.0,pypi,third_party,dev,true,pkg:pypi/pytest@9.2.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:pyproject.toml
 pytest-cov,,7.1.0,pypi,third_party,dev,true,pkg:pypi/pytest-cov@7.1.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:pyproject.toml
-python-dateutil,,4.0.0,pypi,third_party,runtime,false,pkg:pypi/python-dateutil@4.0.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-python-dotenv,,1.2.5,pypi,third_party,runtime,false,pkg:pypi/python-dotenv@1.2.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-python-multipart,,,pypi,third_party,runtime,true,pkg:pypi/python-multipart,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:api/pyproject.toml
-python-multipart,,0.0.37,pypi,third_party,runtime,true,pkg:pypi/python-multipart@0.0.37,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-pyyaml,,,pypi,third_party,runtime,true,pkg:pypi/pyyaml,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-pyyaml,,6.0.5,pypi,third_party,runtime,true,pkg:pypi/pyyaml@6.0.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-rdflib,,7.6.0,pypi,third_party,runtime,false,pkg:pypi/rdflib@7.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-referencing,,0.37.0,pypi,third_party,runtime,false,pkg:pypi/referencing@0.37.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-rfc3339-validator,,0.1.4,pypi,third_party,runtime,false,pkg:pypi/rfc3339-validator@0.1.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-rfc3986-validator,,0.1.1,pypi,third_party,runtime,false,pkg:pypi/rfc3986-validator@0.1.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-rfc3987-syntax,,1.1.0,pypi,third_party,runtime,false,pkg:pypi/rfc3987-syntax@1.1.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+python-dateutil,,4.0.0,pypi,third_party,runtime,true,pkg:pypi/python-dateutil@4.0.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:98
+python-dotenv,,1.2.5,pypi,third_party,runtime,true,pkg:pypi/python-dotenv@1.2.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:100
+python-multipart,,,pypi,third_party,runtime,true,pkg:pypi/python-multipart,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:api/pyproject.toml; manifest:requirements.txt:102
+python-multipart,,0.0.37,pypi,third_party,runtime,true,pkg:pypi/python-multipart@0.0.37,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:102
+pyyaml,,,pypi,third_party,runtime,true,pkg:pypi/pyyaml,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:104
+pyyaml,,6.0.5,pypi,third_party,runtime,true,pkg:pypi/pyyaml@6.0.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:104
+rdflib,,7.6.0,pypi,third_party,runtime,true,pkg:pypi/rdflib@7.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:109
+referencing,,0.37.0,pypi,third_party,runtime,true,pkg:pypi/referencing@0.37.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:111
+rfc3339-validator,,0.1.4,pypi,third_party,runtime,true,pkg:pypi/rfc3339-validator@0.1.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:116
+rfc3986-validator,,0.1.1,pypi,third_party,runtime,true,pkg:pypi/rfc3986-validator@0.1.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:118
+rfc3987-syntax,,1.1.0,pypi,third_party,runtime,true,pkg:pypi/rfc3987-syntax@1.1.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:120
 rich,,,pypi,third_party,runtime,true,pkg:pypi/rich,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:cli/pyproject.toml
 rich,,14.3.4,pypi,third_party,runtime,true,pkg:pypi/rich@14.3.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-rpds-py,,2026.12.2,pypi,third_party,runtime,false,pkg:pypi/rpds-py@2026.12.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+rpds-py,,2026.12.2,pypi,third_party,runtime,true,pkg:pypi/rpds-py@2026.12.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:122
 ruff,,0.17.8,pypi,third_party,dev,true,pkg:pypi/ruff@0.17.8,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:pyproject.toml
-sbomforge-api,,0.1.0,pypi,first_party,runtime,true,pkg:pypi/sbomforge-api@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,lockfile:uv.lock
+sbomforge-api,,0.1.0,pypi,first_party,runtime,true,pkg:pypi/sbomforge-api@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,lockfile:uv.lock; manifest:pyproject.toml
 sbomforge-api,,0.1.0,pypi,first_party,runtime,true,pkg:generic/sbomforge-api@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,git_module:api/pyproject.toml
 sbomforge-cli,,0.1.0,pypi,first_party,runtime,true,pkg:pypi/sbomforge-cli@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,lockfile:uv.lock
 sbomforge-cli,,0.1.0,pypi,first_party,runtime,true,pkg:generic/sbomforge-cli@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,git_module:cli/pyproject.toml
-sbomforge-core,,,pypi,first_party,runtime,true,pkg:pypi/sbomforge-core,NOASSERTION,SBOMForge Project,low,true,not_checked,0,manifest:api/pyproject.toml; manifest:cli/pyproject.toml
-sbomforge-core,,0.1.0,pypi,first_party,runtime,true,pkg:pypi/sbomforge-core@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,lockfile:uv.lock
+sbomforge-core,,,pypi,first_party,runtime,true,pkg:pypi/sbomforge-core,NOASSERTION,SBOMForge Project,low,true,not_checked,0,manifest:api/pyproject.toml; manifest:cli/pyproject.toml; manifest:pyproject.toml
+sbomforge-core,,0.1.0,pypi,first_party,runtime,true,pkg:pypi/sbomforge-core@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,lockfile:uv.lock; manifest:pyproject.toml
 sbomforge-core,,0.1.0,pypi,first_party,runtime,true,pkg:generic/sbomforge-core@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,git_module:core/pyproject.toml
 sbomforge-workspace,,0.1.0,pypi,first_party,runtime,true,pkg:pypi/sbomforge-workspace@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,lockfile:uv.lock
-semantic-version,,2.10.0,pypi,third_party,runtime,false,pkg:pypi/semantic-version@2.10.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+semantic-version,,2.10.0,pypi,third_party,runtime,true,pkg:pypi/semantic-version@2.10.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:126
 shellingham,,1.5.4,pypi,third_party,runtime,false,pkg:pypi/shellingham@1.5.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-six,,1.17.0,pypi,third_party,runtime,false,pkg:pypi/six@1.17.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-sortedcontainers,,2.4.0,pypi,third_party,runtime,false,pkg:pypi/sortedcontainers@2.4.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-spdx-tools,,,pypi,third_party,runtime,true,pkg:pypi/spdx-tools,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-spdx-tools,,0.8.5,pypi,third_party,runtime,true,pkg:pypi/spdx-tools@0.8.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-sqlalchemy,,,pypi,third_party,runtime,true,pkg:pypi/sqlalchemy,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-sqlalchemy,,2.1.10,pypi,third_party,runtime,true,pkg:pypi/sqlalchemy@2.1.10,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-starlette,,1.11.2,pypi,third_party,runtime,false,pkg:pypi/starlette@1.11.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-tree-sitter,,,pypi,third_party,runtime,true,pkg:pypi/tree-sitter,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-tree-sitter,,0.27.0,pypi,third_party,runtime,true,pkg:pypi/tree-sitter@0.27.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-tree-sitter-javascript,,,pypi,third_party,runtime,true,pkg:pypi/tree-sitter-javascript,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-tree-sitter-javascript,,0.25.0,pypi,third_party,runtime,true,pkg:pypi/tree-sitter-javascript@0.25.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-tree-sitter-typescript,,,pypi,third_party,runtime,true,pkg:pypi/tree-sitter-typescript,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml
-tree-sitter-typescript,,0.23.2,pypi,third_party,runtime,true,pkg:pypi/tree-sitter-typescript@0.23.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+six,,1.17.0,pypi,third_party,runtime,true,pkg:pypi/six@1.17.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:128
+sortedcontainers,,2.4.0,pypi,third_party,runtime,true,pkg:pypi/sortedcontainers@2.4.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:130
+spdx-tools,,,pypi,third_party,runtime,true,pkg:pypi/spdx-tools,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:132
+spdx-tools,,0.8.5,pypi,third_party,runtime,true,pkg:pypi/spdx-tools@0.8.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:132
+sqlalchemy,,,pypi,third_party,runtime,true,pkg:pypi/sqlalchemy,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:134
+sqlalchemy,,2.1.10,pypi,third_party,runtime,true,pkg:pypi/sqlalchemy@2.1.10,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:134
+starlette,,1.11.2,pypi,third_party,runtime,true,pkg:pypi/starlette@1.11.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:136
+tree-sitter,,,pypi,third_party,runtime,true,pkg:pypi/tree-sitter,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:138
+tree-sitter,,0.27.0,pypi,third_party,runtime,true,pkg:pypi/tree-sitter@0.27.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:138
+tree-sitter-javascript,,,pypi,third_party,runtime,true,pkg:pypi/tree-sitter-javascript,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:140
+tree-sitter-javascript,,0.25.0,pypi,third_party,runtime,true,pkg:pypi/tree-sitter-javascript@0.25.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:140
+tree-sitter-typescript,,,pypi,third_party,runtime,true,pkg:pypi/tree-sitter-typescript,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:142
+tree-sitter-typescript,,0.23.2,pypi,third_party,runtime,true,pkg:pypi/tree-sitter-typescript@0.23.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:142
 typer,,,pypi,third_party,runtime,true,pkg:pypi/typer,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:cli/pyproject.toml
 typer,,0.30.1,pypi,third_party,runtime,true,pkg:pypi/typer@0.30.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-typing-extensions,,4.16.0,pypi,third_party,runtime,false,pkg:pypi/typing-extensions@4.16.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-typing-inspection,,0.4.5,pypi,third_party,runtime,false,pkg:pypi/typing-inspection@0.4.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-tzdata,,2026.6,pypi,third_party,runtime,false,pkg:pypi/tzdata@2026.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-uri-template,,1.3.0,pypi,third_party,runtime,false,pkg:pypi/uri-template@1.3.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-uritools,,7.0.3,pypi,third_party,runtime,false,pkg:pypi/uritools@7.0.3,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-uvicorn,,,pypi,third_party,runtime,true,pkg:pypi/uvicorn,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:api/pyproject.toml
-uvicorn,,0.58.0,pypi,third_party,runtime,true,pkg:pypi/uvicorn@0.58.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-uvloop,,0.24.0,pypi,third_party,runtime,false,pkg:pypi/uvloop@0.24.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-watchfiles,,1.3.0,pypi,third_party,runtime,false,pkg:pypi/watchfiles@1.3.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-webcolors,,26.12.1,pypi,third_party,runtime,false,pkg:pypi/webcolors@26.12.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-websockets,,17.4,pypi,third_party,runtime,false,pkg:pypi/websockets@17.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
-xmltodict,,1.1.1,pypi,third_party,runtime,false,pkg:pypi/xmltodict@1.1.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
+typing-extensions,,4.16.0,pypi,third_party,runtime,true,pkg:pypi/typing-extensions@4.16.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:144
+typing-inspection,,0.4.5,pypi,third_party,runtime,true,pkg:pypi/typing-inspection@0.4.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:156
+tzdata,,2026.6,pypi,third_party,runtime,true,pkg:pypi/tzdata@2026.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:160
+uri-template,,1.3.0,pypi,third_party,runtime,true,pkg:pypi/uri-template@1.3.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:164
+uritools,,7.0.3,pypi,third_party,runtime,true,pkg:pypi/uritools@7.0.3,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:166
+uvicorn,,,pypi,third_party,runtime,true,pkg:pypi/uvicorn,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:api/pyproject.toml; manifest:requirements.txt:168
+uvicorn,,0.58.0,pypi,third_party,runtime,true,pkg:pypi/uvicorn@0.58.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:168
+uvloop,,0.24.0,pypi,third_party,runtime,true,pkg:pypi/uvloop@0.24.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:170
+watchfiles,,1.3.0,pypi,third_party,runtime,true,pkg:pypi/watchfiles@1.3.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:172
+webcolors,,26.12.1,pypi,third_party,runtime,true,pkg:pypi/webcolors@26.12.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:174
+websockets,,17.4,pypi,third_party,runtime,true,pkg:pypi/websockets@17.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:176
+xmltodict,,1.1.1,pypi,third_party,runtime,true,pkg:pypi/xmltodict@1.1.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:178

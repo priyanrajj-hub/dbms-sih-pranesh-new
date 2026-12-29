@@ -13,13 +13,17 @@ Verification uses constant-time `hmac.compare_digest`. If `SBOMFORGE_API_KEY` is
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/health` & `/api/v1/health` | No | Service health, version, uptime, database status |
-| `POST` | `/api/v1/scans` | Yes | Multipart `file` (`.zip`) **or** `git_url` (public `https://`). Form options: `check_vulns`, `offline`, `fail_on`, `async_scan` (`202` + SSE). |
+| `GET` | `/health` & `/api/v1/health` | No | Service health, version, uptime, database status, AI/browser availability |
+| `POST` | `/api/v1/scans` | Yes | Multipart `file` (`.zip`) **or** `git_url` (public `https://`). Form options: `run_sast`, `check_vulns`, `offline`, `fail_on`, `async_scan` (`202` + SSE). |
 | `GET` | `/api/v1/scans?limit=100` | Yes | List persisted scans from SQLite/PostgreSQL |
-| `GET` | `/api/v1/scans/{id}` | Yes | Full canonical `ScanResult` JSON (components, graph edges, evidence, NTIA, policy, undeclared imports) |
+| `GET` | `/api/v1/scans/{id}` | Yes | Full canonical `ScanResult` JSON (components, graph edges, evidence, NTIA, policy, security, ai_triage, undeclared imports) |
 | `GET` | `/api/v1/scans/{id}/events` | Yes | Server-Sent Events (SSE) stream of scan lifecycle stages |
-| `GET` | `/api/v1/scans/{id}/sbom?format=` | Yes | Download SBOM/report: `cyclonedx-json`, `cyclonedx-1.6-json`, `cyclonedx-xml`, `cyclonedx-1.6-xml`, `spdx-json`, `spdx-tv`, `vex-json`, `vex-xml`, `csv`, `html` |
-| `GET` | `/api/v1/scans/{id}/vulnerabilities` | Yes | Vulnerability summary (`checked`, `offline`, `skipped_first_party`, `component_status` tri-state map, `findings`) |
+| `GET` | `/api/v1/scans/{id}/sbom?format=` | Yes | Download SBOM/report: `cyclonedx-json`, `cyclonedx-1.6-json`, `cyclonedx-xml`, `cyclonedx-1.6-xml`, `spdx-json`, `spdx-tv`, `vex-json`, `vex-xml`, `sarif`, `csv`, `html` |
+| `GET` | `/api/v1/scans/{id}/vulnerabilities` | Yes | Vulnerability summary (`checked`, `offline`, `skipped_first_party`, `component_status` tri-state map, `findings` incl. CISA KEV & EPSS) |
+| `GET` | `/api/v1/scans/{id}/security` | Yes | Multi-language SAST (Python AST, JS/TS tree-sitter, Go, Java, C/C++, Rust, PHP, Ruby, C#, Kotlin, Scala, Swift, Shell, SQL), redacted secrets, and IaC/CI/K8s/Terraform/Nginx/npm lifecycle findings |
+| `POST` | `/api/v1/scans/{id}/ai-triage` | Yes | Grounded open-source AI triage (Ollama or OpenAI-compatible open-weight model) with optional `{"model": "..."}` override and honest `deterministic-rules` fallback |
+| `GET` | `/api/v1/ai/models` | Yes | Lists reachable models from server-configured Ollama endpoint (never caller-supplied URLs) |
+| `POST` | `/api/v1/web-audit` | Yes | SSRF-guarded passive HTTPS/HTML audit + optional headless Chrome DevTools capture (`use_browser`), optional `ai_triage`, and `report_format: "json" | "html"` |
 | `POST` | `/api/v1/diff` | Yes | JSON body `{"old_scan_id", "new_scan_id"}` **or** multipart `old_file` + `new_file` |
 
 ## Security Controls Enforced

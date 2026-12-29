@@ -1,4 +1,4 @@
-"""Open-source cybersecurity AI triage connector (Ollama / OpenAI-compatible open-weight LLM) with honest rule fallback."""
+"""Open-source cybersecurity AI triage connector (Ollama / OpenAI-compatible open-weight LLM) with deterministic grounding."""
 
 from __future__ import annotations
 
@@ -14,26 +14,59 @@ from sbomforge_core.models import (
     AITriageItem,
     AITriageReport,
     ScanResult,
+    SecurityFinding,
     Severity,
 )
+from sbomforge_core.security_scan import _classify_context
 
 _SYSTEM_PROMPT = (
     "You are a defensive software supply-chain and application security engineer. "
-    "Analyze ONLY the redacted findings supplied in JSON (never invent CVEs, packages, or exploit payloads). "
-    "Prioritize by CISA KEV active exploitation, EPSS probability, severity, exposed secrets, and code risk. "
+    "Analyze ONLY the redacted findings supplied in JSON. Never invent CVEs, packages, finding_ids, or exploit payloads. "
+    "Copy every finding_id verbatim from input. "
+    "Ground every risk claim strictly in the provided fields: "
+    "(1) Do NOT say a CVE is actively exploited unless in_kev is true. "
+    "(2) If file_context is 'migration' or 'test', describe it as requiring manual reachability review, NOT confirmed exploitable. "
+    "Prioritize by in_kev, epss_pct, severity, exposed secrets, and production code risk. "
     "Respond with strict JSON only matching this schema: "
     '{"overview": "2-3 sentence risk summary", "items": [{"finding_id": "...", "title": "...", "priority": 1, "severity": "critical|high|medium|low|unknown", "summary": "...", "remediation": "..."}]}.'
 )
+
+_OVERCLAIM_RE = re.compile(r"\bactive(?:ly)?\s+exploit(?:ed|ation)?\b|\bin\s+the\s+wild\b", re.IGNORECASE)
 
 
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-def _compact_findings_payload(scan: ScanResult, *, max_items: int = 25) -> list[dict[str, Any]]:
-    """Build a strictly redacted, compact findings payload (never sends raw secrets or full files)."""
+def list_ollama_models(
+    base_url: str,
+    *,
+    timeout_sec: float = 4.0,
+    http_client: httpx.Client | None = None,
+) -> list[str]:
+    """Return installed model names from an Ollama server (/api/tags), or [] if unreachable."""
+    url = base_url.strip().rstrip("/")
+    if not url:
+        return []
+    owns = http_client is None
+    client = http_client or httpx.Client(timeout=timeout_sec)
+    try:
+        resp = client.get(f"{url}/api/tags")
+        resp.raise_for_status()
+        models = (resp.json() or {}).get("models") or []
+        return [str(m.get("name")) for m in models if isinstance(m, dict) and m.get("name")]
+    except Exception:
+        return []
+    finally:
+        if owns:
+            client.close()
+
+
+def _compact_findings_payload(scan: ScanResult, *, max_items: int = 25) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Build strictly redacted, compact findings payload + ground-truth lookup map."""
     entries: list[dict[str, Any]] = []
-    # Prioritize KEV -> EPSS -> CVSS/severity for dependency CVEs
+    truth: dict[str, dict[str, Any]] = {}
+
     sorted_vulns = sorted(
         scan.vulnerabilities.findings,
         key=lambda f: (
@@ -44,21 +77,25 @@ def _compact_findings_payload(scan: ScanResult, *, max_items: int = 25) -> list[
         ),
     )
     for v in sorted_vulns[: max_items // 2 + 5]:
-        entries.append({
-            "finding_id": f"{v.id}:{v.component_name}",
+        fid = f"{v.id}:{v.component_name}"
+        rec = {
+            "finding_id": fid,
             "kind": "dependency_cve",
             "id": v.id,
             "package": f"{v.component_name}@{v.component_version or '?'}",
             "severity": v.severity.value,
             "cvss": v.cvss_score,
             "in_kev": v.in_kev,
-            "epss": v.epss_score,
+            "epss_pct": f"{v.epss_score * 100:.2f}%" if v.epss_score is not None else "unknown",
             "fixed_versions": v.fixed_versions[:5],
             "summary": v.summary[:220],
-        })
+            "file_context": "dependency",
+        }
+        entries.append(rec)
+        truth[fid] = rec
 
     for s in scan.security.findings[: max_items - len(entries)]:
-        entries.append({
+        rec = {
             "finding_id": s.id,
             "kind": f"code_{s.category}",
             "rule_id": s.rule_id,
@@ -66,10 +103,13 @@ def _compact_findings_payload(scan: ScanResult, *, max_items: int = 25) -> list[
             "severity": s.severity.value,
             "cwe": s.cwe,
             "file": f"{s.file}:{s.line or 0}",
+            "file_context": s.context or _classify_context(s.file),
             "remediation_hint": s.remediation[:220],
             "snippet_redacted": s.snippet[:120],
-        })
-    return entries[:max_items]
+        }
+        entries.append(rec)
+        truth[s.id] = rec
+    return entries[:max_items], truth
 
 
 def _deterministic_triage(scan: ScanResult, *, note: str | None = None) -> AITriageReport:
@@ -106,10 +146,12 @@ def _deterministic_triage(scan: ScanResult, *, note: str | None = None) -> AITri
         prio += 1
 
     for s in scan.security.findings[:12]:
+        eff_ctx = s.context or _classify_context(s.file)
+        ctx_tag = f" [{eff_ctx}]" if eff_ctx in {"migration", "test"} else ""
         items.append(
             AITriageItem(
                 finding_id=s.id,
-                title=f"{s.title} ({s.file}{f':{s.line}' if s.line else ''})",
+                title=f"{s.title} ({s.file}{f':{s.line}' if s.line else ''}){ctx_tag}",
                 priority=prio,
                 severity=s.severity,
                 summary=f"[{s.category.upper()}{' · ' + s.cwe if s.cwe else ''}] {s.description}",
@@ -160,6 +202,109 @@ def _coerce_severity(val: Any) -> Severity:
     return Severity.MEDIUM
 
 
+def _ground_llm_items(
+    raw_items: list[Any],
+    truth: dict[str, dict[str, Any]],
+) -> tuple[list[AITriageItem], int, int]:
+    """Validate LLM outputs against real ground-truth findings; drop fabricated IDs and tag overclaims."""
+    grounded: list[AITriageItem] = []
+    dropped = 0
+    corrected = 0
+    seen_ids: set[str] = set()
+
+    for idx, raw_item in enumerate(raw_items, start=1):
+        if not isinstance(raw_item, dict):
+            continue
+        fid = str(raw_item.get("finding_id") or "").strip()
+        gt = truth.get(fid)
+        if gt is None or fid in seen_ids:
+            dropped += 1
+            continue
+        seen_ids.add(fid)
+
+        summary = str(raw_item.get("summary") or "")[:440]
+        notes: list[str] = []
+        if gt.get("kind") == "dependency_cve" and not gt.get("in_kev") and _OVERCLAIM_RE.search(summary):
+            notes.append(f"[Ground truth: in_kev=false, EPSS={gt.get('epss_pct', 'unknown')}]")
+            corrected += 1
+        ctx = gt.get("file_context")
+        if ctx in {"migration", "test"} and f"context: {ctx}" not in summary.lower():
+            notes.append(f"[Context: {ctx} — verify untrusted input reachability]")
+            corrected += 1
+        if notes:
+            summary = f"{summary} {' '.join(notes)}"[:560]
+
+        grounded.append(
+            AITriageItem(
+                finding_id=fid,
+                title=str(raw_item.get("title") or gt.get("title") or fid)[:200],
+                priority=int(raw_item.get("priority") or idx),
+                severity=_coerce_severity(gt.get("severity")),
+                summary=summary,
+                remediation=str(raw_item.get("remediation") or gt.get("remediation_hint") or "")[:600],
+            )
+        )
+    grounded.sort(key=lambda x: x.priority)
+    for new_p, item in enumerate(grounded, start=1):
+        item.priority = new_p
+    return grounded, dropped, corrected
+
+
+def _call_llm_json(
+    *,
+    provider: str,
+    url: str,
+    model: str,
+    api_key: str,
+    user_prompt: str,
+    timeout_sec: float,
+    http_client: httpx.Client | None,
+) -> dict[str, Any]:
+    owns_client = http_client is None
+    client = http_client or httpx.Client(timeout=timeout_sec)
+    try:
+        if provider == "ollama":
+            resp = client.post(
+                f"{url}/api/chat",
+                json={
+                    "model": model,
+                    "stream": False,
+                    "format": "json",
+                    "messages": [
+                        {"role": "system", "content": _SYSTEM_PROMPT},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                },
+            )
+            resp.raise_for_status()
+            content = ((resp.json() or {}).get("message") or {}).get("content") or ""
+        elif provider in {"openai_compat", "openai", "vllm", "lmstudio", "openrouter"}:
+            headers = {"Content-Type": "application/json"}
+            if api_key:
+                headers["Authorization"] = f"Bearer {api_key}"
+            resp = client.post(
+                f"{url}/v1/chat/completions",
+                headers=headers,
+                json={
+                    "model": model,
+                    "temperature": 0.1,
+                    "messages": [
+                        {"role": "system", "content": _SYSTEM_PROMPT},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                },
+            )
+            resp.raise_for_status()
+            choices = (resp.json() or {}).get("choices") or []
+            content = ((choices[0].get("message") or {}).get("content") or "") if choices else ""
+        else:
+            raise ValueError(f"Unsupported AI provider '{provider}'")
+        return _extract_json_block(content)
+    finally:
+        if owns_client:
+            client.close()
+
+
 def run_ai_triage(
     scan: ScanResult,
     *,
@@ -167,11 +312,11 @@ def run_ai_triage(
     base_url: str = "",
     model: str = "",
     api_key: str = "",
-    timeout_sec: float = 60.0,
+    timeout_sec: float = 90.0,
     http_client: httpx.Client | None = None,
 ) -> AITriageReport:
     """
-    Generate prioritized defensive triage using an open-source LLM (Ollama or OpenAI-compatible)
+    Generate grounded defensive triage using an open-source LLM (Ollama or OpenAI-compatible)
     or honestly fall back to deterministic rules when no AI backend is configured/reachable.
     """
     prov = provider.strip().lower()
@@ -188,7 +333,7 @@ def run_ai_triage(
             ),
         )
 
-    payload_items = _compact_findings_payload(scan)
+    payload_items, truth = _compact_findings_payload(scan)
     if not payload_items:
         return _deterministic_triage(scan, note=f"Skipped LLM call ({prov}/{mdl}): zero findings to triage.")
 
@@ -201,75 +346,137 @@ def run_ai_triage(
         indent=2,
     )
 
-    owns_client = http_client is None
-    client = http_client or httpx.Client(timeout=timeout_sec)
     try:
-        if prov == "ollama":
-            resp = client.post(
-                f"{url}/api/chat",
-                json={
-                    "model": mdl,
-                    "stream": False,
-                    "format": "json",
-                    "messages": [
-                        {"role": "system", "content": _SYSTEM_PROMPT},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                },
+        parsed = _call_llm_json(
+            provider=prov,
+            url=url,
+            model=mdl,
+            api_key=api_key,
+            user_prompt=user_prompt,
+            timeout_sec=timeout_sec,
+            http_client=http_client,
+        )
+        items, dropped, corrected = _ground_llm_items(parsed.get("items") or [], truth)
+        if not items:
+            return _deterministic_triage(
+                scan,
+                note=f"Open-source AI ({prov}/{mdl}) returned zero matching finding IDs ({dropped} ungrounded dropped); fell back to deterministic rules.",
             )
-            resp.raise_for_status()
-            content = ((resp.json() or {}).get("message") or {}).get("content") or ""
-        elif prov in {"openai_compat", "openai", "vllm", "lmstudio", "openrouter"}:
-            headers = {"Content-Type": "application/json"}
-            if api_key:
-                headers["Authorization"] = f"Bearer {api_key}"
-            resp = client.post(
-                f"{url}/v1/chat/completions",
-                headers=headers,
-                json={
-                    "model": mdl,
-                    "temperature": 0.1,
-                    "messages": [
-                        {"role": "system", "content": _SYSTEM_PROMPT},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                },
-            )
-            resp.raise_for_status()
-            choices = (resp.json() or {}).get("choices") or []
-            content = ((choices[0].get("message") or {}).get("content") or "") if choices else ""
-        else:
-            return _deterministic_triage(scan, note=f"Unsupported AI provider '{prov}'; used deterministic rule engine.")
-
-        parsed = _extract_json_block(content)
-        items: list[AITriageItem] = []
-        for idx, raw_item in enumerate(parsed.get("items") or [], start=1):
-            if not isinstance(raw_item, dict):
-                continue
-            items.append(
-                AITriageItem(
-                    finding_id=str(raw_item.get("finding_id") or f"item-{idx}"),
-                    title=str(raw_item.get("title") or "Finding")[:200],
-                    priority=int(raw_item.get("priority") or idx),
-                    severity=_coerce_severity(raw_item.get("severity")),
-                    summary=str(raw_item.get("summary") or "")[:500],
-                    remediation=str(raw_item.get("remediation") or "")[:600],
-                )
-            )
-        items.sort(key=lambda x: x.priority)
+        grounding_bits = ["Redacted findings metadata sent only (no raw secrets or full source files)."]
+        if dropped:
+            grounding_bits.append(f"Dropped {dropped} ungrounded/duplicate LLM item(s).")
+        if corrected:
+            grounding_bits.append(f"Annotated {corrected} item(s) with authoritative KEV/EPSS or file context.")
         return AITriageReport(
             provider=prov,
             model=mdl,
             generated_at=_now_iso(),
             overview=str(parsed.get("overview") or "AI triage completed.")[:600],
             items=items,
-            note="Redacted findings metadata sent only (no raw secrets or full source files).",
+            note=" ".join(grounding_bits),
         )
     except Exception as exc:
         return _deterministic_triage(
             scan,
             note=f"Open-source AI backend ({prov}/{mdl}) unavailable ({type(exc).__name__}: {str(exc)[:140]}); fell back to deterministic rules.",
         )
-    finally:
-        if owns_client:
-            client.close()
+
+
+def triage_web_findings(
+    target_url: str,
+    findings: list[SecurityFinding],
+    *,
+    provider: str = "",
+    base_url: str = "",
+    model: str = "",
+    api_key: str = "",
+    timeout_sec: float = 60.0,
+    http_client: httpx.Client | None = None,
+) -> AITriageReport:
+    """Triage passive web-audit findings using configured open-source LLM or deterministic rules."""
+    sorted_f = sorted(findings, key=lambda f: (-SEVERITY_RANK.get(f.severity, 0), f.rule_id))
+    det_items = [
+        AITriageItem(
+            finding_id=f.id,
+            title=f.title,
+            priority=idx,
+            severity=f.severity,
+            summary=f"[{f.cwe or 'WEB'}] {f.description}",
+            remediation=f.remediation,
+        )
+        for idx, f in enumerate(sorted_f[:20], start=1)
+    ]
+    prov = provider.strip().lower()
+    url = base_url.strip().rstrip("/")
+    mdl = model.strip()
+    if not findings or not prov or not url or not mdl:
+        return AITriageReport(
+            provider="deterministic-rules",
+            model="rule-engine",
+            generated_at=_now_iso(),
+            overview=(
+                f"Prioritized {len(det_items)} web-audit finding(s) for {target_url}."
+                if findings
+                else f"No passive web-audit findings raised for {target_url}."
+            ),
+            items=det_items,
+            note="Deterministic rule ranking (no LLM called)." if findings else None,
+        )
+
+    entries: list[dict[str, Any]] = []
+    truth: dict[str, dict[str, Any]] = {}
+    for f in sorted_f[:20]:
+        rec = {
+            "finding_id": f.id,
+            "kind": "web_audit",
+            "rule_id": f.rule_id,
+            "title": f.title,
+            "severity": f.severity.value,
+            "cwe": f.cwe,
+            "file_context": "web",
+            "remediation_hint": f.remediation[:220],
+            "snippet_redacted": f.snippet[:120],
+        }
+        entries.append(rec)
+        truth[f.id] = rec
+    user_prompt = json.dumps({"target_url": target_url, "findings": entries}, indent=2)
+    try:
+        parsed = _call_llm_json(
+            provider=prov,
+            url=url,
+            model=mdl,
+            api_key=api_key,
+            user_prompt=user_prompt,
+            timeout_sec=timeout_sec,
+            http_client=http_client,
+        )
+        items, dropped, corrected = _ground_llm_items(parsed.get("items") or [], truth)
+        if not items:
+            return AITriageReport(
+                provider="deterministic-rules",
+                model="rule-engine",
+                generated_at=_now_iso(),
+                overview=f"Prioritized {len(det_items)} web-audit finding(s) for {target_url}.",
+                items=det_items,
+                note=f"LLM returned zero matching finding IDs ({dropped} dropped); fell back to deterministic rules.",
+            )
+        note = "Redacted web-audit findings metadata sent only."
+        if dropped or corrected:
+            note += f" Grounded: dropped={dropped}, annotated={corrected}."
+        return AITriageReport(
+            provider=prov,
+            model=mdl,
+            generated_at=_now_iso(),
+            overview=str(parsed.get("overview") or "Web audit AI triage completed.")[:600],
+            items=items,
+            note=note,
+        )
+    except Exception as exc:
+        return AITriageReport(
+            provider="deterministic-rules",
+            model="rule-engine",
+            generated_at=_now_iso(),
+            overview=f"Prioritized {len(det_items)} web-audit finding(s) for {target_url}.",
+            items=det_items,
+            note=f"LLM unavailable ({type(exc).__name__}); used deterministic rules.",
+        )

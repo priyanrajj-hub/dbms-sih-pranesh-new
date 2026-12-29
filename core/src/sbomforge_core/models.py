@@ -138,7 +138,7 @@ class VulnerabilityFinding(BaseModel):
 class SecurityFinding(BaseModel):
     id: str
     rule_id: str
-    category: str  # sast | secret | iac
+    category: str  # sast | secret | iac | web
     severity: Severity = Severity.MEDIUM
     confidence: Confidence = Confidence.MEDIUM
     title: str
@@ -149,6 +149,7 @@ class SecurityFinding(BaseModel):
     cwe: str | None = None
     owasp: str | None = None
     snippet: str = ""
+    context: str | None = None  # production | migration | test | fixture | ci | container | web
 
 
 class SecuritySummary(BaseModel):

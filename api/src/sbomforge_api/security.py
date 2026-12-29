@@ -61,7 +61,8 @@ _SPARSE_MANIFEST_NAMES = {
 _SPARSE_SOURCE_EXTS = {
     ".py", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs",
     ".go", ".java", ".c", ".cc", ".cpp", ".h", ".hpp",
-    ".rs", ".php", ".rb", ".cs", ".sh", ".bash", ".sql", ".yml", ".yaml",
+    ".rs", ".php", ".rb", ".cs", ".kt", ".kts", ".scala", ".swift",
+    ".sh", ".bash", ".sql", ".tf", ".conf", ".yml", ".yaml",
 }
 _SPARSE_VENDOR_DIRS = {"vendor", "third_party"}
 _SPARSE_MAX_SOURCE_FILES = 150
