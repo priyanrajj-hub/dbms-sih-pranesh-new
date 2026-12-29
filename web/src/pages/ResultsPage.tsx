@@ -18,6 +18,8 @@ import {
   downloadSbom,
   getApiKey,
   getScan,
+  runAiTriage,
+  type AITriageReport,
   type ComponentItem,
   type ScanResult,
   type VulnerabilityFinding,
@@ -84,8 +86,12 @@ export function ResultsPage() {
   const [ecoFilter, setEcoFilter] = useState('all');
   const [vulnFilter, setVulnFilter] = useState('all');
   const [selected, setSelected] = useState<ComponentItem | null>(null);
-  const [tab, setTab] = useState<'table' | 'graph' | 'vulns'>('table');
+  const [tab, setTab] = useState<'table' | 'graph' | 'vulns' | 'security' | 'triage'>('table');
   const [vulnSeverityFilter, setVulnSeverityFilter] = useState('all');
+  const [secCategoryFilter, setSecCategoryFilter] = useState('all');
+  const [triageLoading, setTriageLoading] = useState(false);
+  const [triageErr, setTriageErr] = useState<string | null>(null);
+  const [triageReport, setTriageReport] = useState<AITriageReport | null>(null);
 
   useEffect(() => {
     const onAuth = () => setAuthTick((n) => n + 1);
@@ -108,7 +114,10 @@ export function ResultsPage() {
     setError(null);
     getScan(id)
       .then((res) => {
-        if (!cancelled) setScan(res);
+        if (!cancelled) {
+          setScan(res);
+          setTriageReport(res.ai_triage || null);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -188,6 +197,26 @@ export function ResultsPage() {
       .sort((a, b) => (rank[b.severity] ?? 0) - (rank[a.severity] ?? 0));
   }, [scan, vulnSeverityFilter]);
 
+  const securityFindings = useMemo(() => {
+    const list = scan?.security?.findings || [];
+    if (secCategoryFilter === 'all') return list;
+    return list.filter((f) => f.category === secCategoryFilter);
+  }, [scan, secCategoryFilter]);
+
+  const handleRunTriage = async () => {
+    if (!id) return;
+    setTriageLoading(true);
+    setTriageErr(null);
+    try {
+      const rep = await runAiTriage(id);
+      setTriageReport(rep);
+    } catch (err) {
+      setTriageErr(err instanceof Error ? err.message : 'AI triage failed');
+    } finally {
+      setTriageLoading(false);
+    }
+  };
+
   const handleDownload = async (fmt: string, ext: string) => {
     if (!id || !scan) return;
     setExportOpen(false);
@@ -240,6 +269,9 @@ export function ResultsPage() {
   const unmanagedCount = scan.components.filter((c) => c.origin === 'unmanaged').length;
   const vulnsChecked = scan.vulnerabilities.checked;
   const vulnCount = scan.vulnerabilities.findings.length;
+  const secCount = scan.security?.findings.length || 0;
+  const secChecked = Boolean(scan.security?.checked);
+  const kevCount = scan.vulnerabilities.findings.filter((f) => f.in_kev).length;
 
   const metrics: Array<{ label: string; value: string; tone?: string }> = [
     { label: 'Components', value: String(scan.components.length) },
@@ -247,14 +279,14 @@ export function ResultsPage() {
     { label: 'Vendored', value: String(vendoredCount), tone: vendoredCount > 0 ? 'var(--warn)' : undefined },
     { label: 'Unmanaged AST', value: String(unmanagedCount), tone: unmanagedCount > 0 ? 'var(--danger)' : undefined },
     {
-      label: 'Vulnerabilities',
+      label: kevCount > 0 ? `Vulns (${kevCount} KEV)` : 'Vulnerabilities',
       value: vulnsChecked ? String(vulnCount) : 'Not checked',
       tone: vulnsChecked && vulnCount > 0 ? 'var(--danger)' : vulnsChecked ? 'var(--ok)' : 'var(--ink-muted)',
     },
     {
-      label: 'NTIA elements',
-      value: scan.ntia ? (scan.ntia.passed ? '7 / 7' : `${scan.ntia.elements.filter((e) => e.passed).length} / 7`) : 'N/A',
-      tone: scan.ntia ? (scan.ntia.passed ? 'var(--ok)' : 'var(--warn)') : 'var(--ink-muted)',
+      label: 'Code & config',
+      value: secChecked ? String(secCount) : 'Not run',
+      tone: secChecked && secCount > 0 ? 'var(--warn)' : secChecked ? 'var(--ok)' : 'var(--ink-muted)',
     },
   ];
 
@@ -377,11 +409,13 @@ export function ResultsPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)]">
-        <div role="tablist" className="flex items-center gap-1">
+        <div role="tablist" className="flex flex-wrap items-center gap-1">
           {[
             { key: 'table' as const, label: 'Inventory', count: String(filtered.length) },
             { key: 'graph' as const, label: 'Dependency graph', count: String(scan.edges.length) },
             { key: 'vulns' as const, label: 'Vulnerabilities', count: vulnsChecked ? String(vulnCount) : '—' },
+            { key: 'security' as const, label: 'Code & config', count: secChecked ? String(secCount) : '—' },
+            { key: 'triage' as const, label: 'AI triage', count: triageReport ? String(triageReport.items.length) : 'run' },
           ].map((t) => (
             <button
               key={t.key}
@@ -415,6 +449,22 @@ export function ResultsPage() {
               <option value="medium">Medium</option>
               <option value="low">Low</option>
               <option value="unknown">Unknown</option>
+            </select>
+          </div>
+        )}
+
+        {tab === 'security' && secChecked && (
+          <div className="pb-2">
+            <select
+              aria-label="Filter code findings by category"
+              value={secCategoryFilter}
+              onChange={(e) => setSecCategoryFilter(e.target.value)}
+              className="input-field h-7 rounded-[4px] px-2 text-xs"
+            >
+              <option value="all">All categories</option>
+              <option value="sast">SAST</option>
+              <option value="secret">Secrets (redacted)</option>
+              <option value="iac">Dockerfile / Compose</option>
             </select>
           </div>
         )}
@@ -627,16 +677,32 @@ export function ResultsPage() {
                         <tr key={`${f.id}-${f.component_key}-${idx}`} className="hover:bg-[var(--surface-subtle)]/60">
                           <td className="whitespace-nowrap px-4 py-2.5 font-mono font-medium">{f.id}</td>
                           <td className="whitespace-nowrap px-3 py-2.5">
-                            <span
-                              className="tabular inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
-                              style={{
-                                backgroundColor: SEV_STYLE[f.severity].bg,
-                                color: SEV_STYLE[f.severity].color,
-                                borderColor: SEV_STYLE[f.severity].border,
-                              }}
-                            >
-                              {f.severity}{f.cvss_score != null ? ` ${f.cvss_score}` : ''}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className="tabular inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
+                                style={{
+                                  backgroundColor: SEV_STYLE[f.severity].bg,
+                                  color: SEV_STYLE[f.severity].color,
+                                  borderColor: SEV_STYLE[f.severity].border,
+                                }}
+                              >
+                                {f.severity}{f.cvss_score != null ? ` ${f.cvss_score}` : ''}
+                              </span>
+                              {f.in_kev && (
+                                <span
+                                  className="inline-block rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
+                                  style={{ backgroundColor: '#7f1d1d', color: '#ffffff' }}
+                                  title={f.kev_date_added ? `Added to CISA KEV ${f.kev_date_added}` : 'Listed in CISA KEV'}
+                                >
+                                  KEV
+                                </span>
+                              )}
+                              {f.epss_score != null && (
+                                <span className="tabular font-mono text-[10px] text-[var(--ink-muted)]">
+                                  EPSS {(f.epss_score * 100).toFixed(1)}%
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-[var(--ink-secondary)]">
                             {f.component_name}@{f.component_version || '?'}
@@ -666,6 +732,172 @@ export function ResultsPage() {
                 </table>
               </div>
             </>
+          )}
+        </div>
+      )}
+
+      {tab === 'security' && (
+        <div className="space-y-4">
+          {!secChecked ? (
+            <div className="panel rounded-[6px] p-6">
+              <p className="text-sm font-medium">Static code &amp; config analysis was not run for this scan.</p>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                Re-scan the project to run Python AST SAST, JS/TS security patterns, redacted secret scanning, and Dockerfile/Compose checks.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="panel flex flex-wrap items-center justify-between gap-2 rounded-[6px] px-4 py-2.5 text-xs text-[var(--ink-secondary)]">
+                <span>
+                  Static scan across <strong className="tabular font-mono text-[var(--ink)]">{scan.security?.files_scanned || 0}</strong> file(s) ·{' '}
+                  <strong className="tabular font-mono text-[var(--ink)]">{secCount}</strong> finding(s) (secrets are always redacted)
+                </span>
+                <span className="font-mono text-[11px] text-[var(--ink-muted)]">Python AST · JS/TS · Secrets · Docker/Compose</span>
+              </div>
+
+              <div className="panel overflow-x-auto rounded-[6px]">
+                <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+                  <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                    <tr>
+                      <th className="px-4 py-2.5 font-medium">Rule</th>
+                      <th className="px-3 py-2.5 font-medium">Severity</th>
+                      <th className="px-3 py-2.5 font-medium">Category</th>
+                      <th className="px-3 py-2.5 font-medium">Location</th>
+                      <th className="px-3 py-2.5 font-medium">Finding &amp; remediation</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {securityFindings.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-10 text-center text-[var(--ink-muted)]">
+                          No static security, secret, or container misconfig findings matched.
+                        </td>
+                      </tr>
+                    ) : (
+                      securityFindings.map((sf) => (
+                        <tr key={sf.id} className="align-top hover:bg-[var(--surface-subtle)]/60">
+                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px]">
+                            <div className="font-medium text-[var(--ink)]">{sf.rule_id}</div>
+                            {sf.cwe && <div className="text-[10px] text-[var(--ink-muted)]">{sf.cwe}</div>}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <span
+                              className="inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
+                              style={{
+                                backgroundColor: SEV_STYLE[sf.severity].bg,
+                                color: SEV_STYLE[sf.severity].color,
+                                borderColor: SEV_STYLE[sf.severity].border,
+                              }}
+                            >
+                              {sf.severity}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+                            {sf.category}
+                          </td>
+                          <td className="px-3 py-2.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+                            {sf.file}{sf.line ? `:${sf.line}` : ''}
+                            {sf.snippet && (
+                              <div className="mt-1 max-w-xs truncate rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ink-muted)]" title={sf.snippet}>
+                                {sf.snippet}
+                              </div>
+                            )}
+                          </td>
+                          <td className="max-w-md px-3 py-2.5">
+                            <div className="font-medium text-[var(--ink)]">{sf.title}</div>
+                            <div className="mt-0.5 text-[var(--ink-secondary)]">{sf.remediation}</div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {tab === 'triage' && (
+        <div className="space-y-4">
+          <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-[6px] px-4 py-3 text-xs">
+            <div className="space-y-0.5">
+              <div className="font-medium text-[var(--ink)]">Open-source cybersecurity AI triage</div>
+              <div className="text-[var(--ink-muted)]">
+                Uses server-configured Ollama (e.g. <code className="font-mono">qwen2.5-coder:7b</code>) or OpenAI-compatible open-weight model; falls back honestly to deterministic rules when no LLM is configured.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleRunTriage}
+              disabled={triageLoading}
+              className="btn-primary inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium disabled:opacity-60"
+            >
+              {triageLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {triageReport ? 'Re-run triage' : 'Run triage'}
+            </button>
+          </div>
+
+          {triageErr && (
+            <div
+              role="alert"
+              className="rounded-[4px] border px-3.5 py-2 text-xs"
+              style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+            >
+              {triageErr}
+            </div>
+          )}
+
+          {triageReport && (
+            <div className="space-y-4">
+              <div className="panel rounded-[6px] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--ink-muted)]">
+                  <span>
+                    engine: <strong className="text-[var(--ink)]">{triageReport.provider}</strong> / {triageReport.model}
+                  </span>
+                  <span>{triageReport.generated_at}</span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--ink)]">{triageReport.overview}</p>
+                {triageReport.note && (
+                  <p className="mt-2 border-t border-[var(--border)] pt-2 text-[11px] text-[var(--ink-muted)]">
+                    {triageReport.note}
+                  </p>
+                )}
+              </div>
+
+              {triageReport.items.length > 0 && (
+                <div className="panel overflow-hidden rounded-[6px]">
+                  <ul className="divide-y divide-[var(--border)]">
+                    {triageReport.items.map((it, idx) => (
+                      <li key={`${it.finding_id}-${idx}`} className="grid gap-3 px-4 py-3 text-xs sm:grid-cols-12">
+                        <div className="flex items-start gap-2.5 sm:col-span-4">
+                          <span className="tabular mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+                            #{it.priority}
+                          </span>
+                          <div>
+                            <div className="font-medium text-[var(--ink)]">{it.title}</div>
+                            <span
+                              className="mt-1 inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
+                              style={{
+                                backgroundColor: SEV_STYLE[it.severity].bg,
+                                color: SEV_STYLE[it.severity].color,
+                                borderColor: SEV_STYLE[it.severity].border,
+                              }}
+                            >
+                              {it.severity}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="space-y-1 sm:col-span-8">
+                          <p className="text-[var(--ink-secondary)]">{it.summary}</p>
+                          <p className="font-medium text-[var(--ink)]">Fix: <span className="font-normal text-[var(--ink-secondary)]">{it.remediation}</span></p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}

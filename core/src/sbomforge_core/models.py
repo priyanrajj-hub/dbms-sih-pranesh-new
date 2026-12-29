@@ -124,11 +124,55 @@ class VulnerabilityFinding(BaseModel):
     component_purl: str | None = None
     severity: Severity = Severity.UNKNOWN
     cvss_score: float | None = None
+    in_kev: bool = False
+    kev_date_added: str | None = None
+    epss_score: float | None = None
+    epss_percentile: float | None = None
     summary: str = ""
     fixed_versions: list[str] = Field(default_factory=list)
     advisory_url: str | None = None
     modified: str | None = None
     source: str = "osv.dev"
+
+
+class SecurityFinding(BaseModel):
+    id: str
+    rule_id: str
+    category: str  # sast | secret | iac
+    severity: Severity = Severity.MEDIUM
+    confidence: Confidence = Confidence.MEDIUM
+    title: str
+    description: str
+    remediation: str
+    file: str
+    line: int | None = None
+    cwe: str | None = None
+    owasp: str | None = None
+    snippet: str = ""
+
+
+class SecuritySummary(BaseModel):
+    checked: bool = False
+    files_scanned: int = 0
+    findings: list[SecurityFinding] = Field(default_factory=list)
+
+
+class AITriageItem(BaseModel):
+    finding_id: str
+    title: str
+    priority: int  # 1 = highest
+    severity: Severity = Severity.MEDIUM
+    summary: str
+    remediation: str
+
+
+class AITriageReport(BaseModel):
+    provider: str  # ollama | openai_compat | deterministic-rules
+    model: str
+    generated_at: str
+    overview: str
+    items: list[AITriageItem] = Field(default_factory=list)
+    note: str | None = None
 
 
 class VulnerabilitySummary(BaseModel):
@@ -198,6 +242,8 @@ class ScanResult(BaseModel):
     components: list[Component] = Field(default_factory=list)
     edges: list[DependencyEdge] = Field(default_factory=list)
     vulnerabilities: VulnerabilitySummary = Field(default_factory=VulnerabilitySummary)
+    security: SecuritySummary = Field(default_factory=SecuritySummary)
+    ai_triage: AITriageReport | None = None
     policy: PolicyResult = Field(default_factory=PolicyResult)
     ntia: NTIAReport | None = None
     undeclared_imports: list[dict[str, Any]] = Field(default_factory=list)

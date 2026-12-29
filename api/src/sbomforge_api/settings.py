@@ -40,3 +40,8 @@ class ApiSettings:
     rate_limit_per_min: int = field(default_factory=lambda: _env_int("SBOMFORGE_RATE_LIMIT_PER_MIN", 30))
     cors_origins: list[str] = field(default_factory=_env_origins)
     osv_cache_ttl_sec: int = field(default_factory=lambda: _env_int("SBOMFORGE_OSV_CACHE_TTL", 86_400))
+    ai_provider: str = field(default_factory=lambda: os.environ.get("SBOMFORGE_AI_PROVIDER", ""))
+    ai_url: str = field(default_factory=lambda: os.environ.get("SBOMFORGE_AI_URL", ""))
+    ai_model: str = field(default_factory=lambda: os.environ.get("SBOMFORGE_AI_MODEL", ""))
+    ai_api_key: str = field(default_factory=lambda: os.environ.get("SBOMFORGE_AI_API_KEY", ""))
+    allow_local_ai: bool = field(default_factory=lambda: os.environ.get("SBOMFORGE_ALLOW_LOCAL_AI", "").lower() in {"1", "true", "yes"})

@@ -29,8 +29,10 @@ from sbomforge_core.parsers import get_parsers
 from sbomforge_core.parsers.base import ParseContext, ParseResult, make_purl
 from sbomforge_core.policy import evaluate_policy
 from sbomforge_core.resolve import merge_parse_results
+from sbomforge_core.security_scan import run_security_scan
 from sbomforge_core.storage import Storage
 from sbomforge_core.validate import evaluate_ntia_minimum_elements
+from sbomforge_core.vuln.kev_epss import enrich_kev_epss
 from sbomforge_core.vuln.osv import check_vulnerabilities_osv
 
 ProgressCallback = Callable[[str, str], None]
@@ -43,6 +45,7 @@ def scan_project(
     config_override: SbomForgeConfig | None = None,
     deep: bool = False,
     enable_inhouse: bool = True,
+    run_sast: bool = True,
     check_vulns: bool = False,
     offline: bool = False,
     fail_on: Severity | None = None,
@@ -234,9 +237,16 @@ def scan_project(
         undeclared_imports=undeclared_imports,
     )
 
+    if run_sast:
+        _emit("sast", "Running static SAST, redacted secret, and Dockerfile/Compose checks")
+        scan.security = run_security_scan(root, files)
+
     if check_vulns:
         _emit("vulns", "Checking third-party PURLs against OSV.dev" + (" (offline cache)" if offline else ""))
         vuln_summary, vuln_ms = check_vulnerabilities_osv(scan, storage=storage, offline=offline)
+        if vuln_summary.findings:
+            ti = enrich_kev_epss(vuln_summary, storage=storage, offline=offline)
+            scan.metadata.extra["threat_intel"] = ti
         scan.vulnerabilities = vuln_summary
         scan.metadata.extra["vuln_lookup_ms"] = vuln_ms
     elif offline:

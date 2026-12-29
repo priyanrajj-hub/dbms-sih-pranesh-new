@@ -39,10 +39,12 @@ from sbomforge_api.security import (
     clone_public_repo,
     download_github_repo_zip,
     safe_extract_zip,
+    validate_public_https_git_url,
     verify_api_key,
 )
 from sbomforge_api.settings import ApiSettings
 from sbomforge_core import __version__
+from sbomforge_core.ai_triage import run_ai_triage
 from sbomforge_core.diff import diff_sbom_contents, diff_scan_results
 from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
 from sbomforge_core.emit.reports import emit_csv, emit_html
@@ -57,6 +59,12 @@ _STARTED_AT = time.monotonic()
 class DiffByIdRequest(BaseModel):
     old_scan_id: str
     new_scan_id: str
+
+
+class AiTriageRequest(BaseModel):
+    provider: str | None = None
+    base_url: str | None = None
+    model: str | None = None
 
 
 class ProgressBus:
@@ -139,6 +147,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         source_label: str,
         zip_temp_file: Path | None,
         git_url: str | None,
+        run_sast: bool,
         check_vulns: bool,
         offline: bool,
         fail_on: Severity | None,
@@ -188,6 +197,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                 target,
                 deep=False,
                 enable_inhouse=True,
+                run_sast=run_sast,
                 check_vulns=check_vulns,
                 offline=offline,
                 fail_on=fail_on,
@@ -224,6 +234,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                 "root_name": result.metadata.root_name,
                 "component_count": len(result.components),
                 "vuln_count": len(result.vulnerabilities.findings),
+                "security_count": len(result.security.findings),
                 "incomplete": result.metadata.incomplete,
                 "policy_passed": result.policy.passed,
                 "duration_ms": result.metadata.duration_ms,
@@ -263,12 +274,16 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             "serverless": bool(os.environ.get("VERCEL")),
             "git_available": shutil.which("git") is not None,
             "git_archive_fallback": True,
+            "ai_configured": bool(settings.ai_provider and settings.ai_url and settings.ai_model),
+            "ai_provider": settings.ai_provider or None,
+            "ai_model": settings.ai_model or None,
         }
 
     @app.post("/api/v1/scans", tags=["scans"], dependencies=[Depends(require_auth)])
     async def create_scan(
         file: UploadFile | None = File(default=None),  # noqa: B008
         git_url: str | None = Form(default=None),
+        run_sast: bool = Form(default=True),
         check_vulns: bool = Form(default=False),
         offline: bool = Form(default=False),
         fail_on: Severity | None = Form(default=None),  # noqa: B008
@@ -331,6 +346,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             source_label=source_label,
             zip_temp_file=zip_temp_file,
             git_url=git_url,
+            run_sast=run_sast,
             check_vulns=check_vulns,
             offline=offline,
             fail_on=fail_on,
@@ -497,6 +513,66 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Completed scan not found.")
         scan = ScanResult.model_validate_json(rec.result_json)
         return scan.vulnerabilities.model_dump(mode="json")
+
+    @app.get("/api/v1/scans/{scan_id}/security", tags=["scans"], dependencies=[Depends(require_auth)])
+    def get_security_findings(scan_id: str) -> dict[str, Any]:
+        rec = storage.get_scan(scan_id)
+        if rec is None or rec.status != "completed":
+            raise HTTPException(status_code=404, detail="Completed scan not found.")
+        scan = ScanResult.model_validate_json(rec.result_json)
+        return scan.security.model_dump(mode="json")
+
+    @app.post("/api/v1/scans/{scan_id}/ai-triage", tags=["scans"], dependencies=[Depends(require_auth)])
+    def ai_triage_endpoint(scan_id: str, body: AiTriageRequest | None = None) -> dict[str, Any]:
+        rec = storage.get_scan(scan_id)
+        if rec is None or rec.status != "completed":
+            raise HTTPException(status_code=404, detail="Completed scan not found.")
+        scan = ScanResult.model_validate_json(rec.result_json)
+
+        provider = settings.ai_provider
+        base_url = settings.ai_url
+        model = settings.ai_model
+        api_key = settings.ai_api_key
+        if body is not None:
+            if body.provider:
+                provider = body.provider.strip()
+            if body.model:
+                model = body.model.strip()
+            if body.base_url:
+                cand_url = body.base_url.strip()
+                if not settings.allow_local_ai:
+                    try:
+                        cand_url = validate_public_https_git_url(cand_url, resolve_dns=True)
+                    except SecurityValidationError as exc:
+                        raise HTTPException(status_code=400, detail=f"Invalid AI base_url: {exc}") from exc
+                base_url = cand_url
+                api_key = ""  # never forward server AI key to caller-supplied endpoint
+
+        report = run_ai_triage(
+            scan,
+            provider=provider,
+            base_url=base_url,
+            model=model,
+            api_key=api_key,
+        )
+        scan.ai_triage = report
+        storage.save_scan(
+            scan_id=rec.id,
+            root_name=rec.root_name,
+            root_version=rec.root_version,
+            source_type=rec.source_type,
+            source_label=rec.source_label,
+            duration_ms=rec.duration_ms,
+            clone_ms=rec.clone_ms,
+            vuln_lookup_ms=rec.vuln_lookup_ms,
+            component_count=rec.component_count,
+            vuln_count=rec.vuln_count,
+            incomplete=rec.incomplete,
+            policy_passed=rec.policy_passed,
+            status=rec.status,
+            result_json=scan.model_dump_json(),
+        )
+        return report.model_dump(mode="json")
 
     @app.post("/api/v1/diff", tags=["diff"], dependencies=[Depends(require_auth)])
     async def diff_endpoint(request: Request) -> dict[str, Any]:

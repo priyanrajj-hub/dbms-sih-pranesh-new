@@ -59,6 +59,10 @@ export interface VulnerabilityFinding {
   component_purl?: string | null;
   severity: Severity;
   cvss_score?: number | null;
+  in_kev?: boolean;
+  kev_date_added?: string | null;
+  epss_score?: number | null;
+  epss_percentile?: number | null;
   summary: string;
   fixed_versions: string[];
   advisory_url?: string | null;
@@ -75,6 +79,46 @@ export interface VulnerabilitySummary {
   lookup_errors: string[];
   component_status: Record<string, VulnStatus>;
   findings: VulnerabilityFinding[];
+}
+
+export interface SecurityFinding {
+  id: string;
+  rule_id: string;
+  category: 'sast' | 'secret' | 'iac' | string;
+  severity: Severity;
+  confidence: Confidence;
+  title: string;
+  description: string;
+  remediation: string;
+  file: string;
+  line?: number | null;
+  cwe?: string | null;
+  owasp?: string | null;
+  snippet: string;
+}
+
+export interface SecuritySummary {
+  checked: boolean;
+  files_scanned: number;
+  findings: SecurityFinding[];
+}
+
+export interface AITriageItem {
+  finding_id: string;
+  title: string;
+  priority: number;
+  severity: Severity;
+  summary: string;
+  remediation: string;
+}
+
+export interface AITriageReport {
+  provider: string;
+  model: string;
+  generated_at: string;
+  overview: string;
+  items: AITriageItem[];
+  note?: string | null;
 }
 
 export interface PolicyViolation {
@@ -138,6 +182,8 @@ export interface ScanResult {
   components: ComponentItem[];
   edges: DependencyEdge[];
   vulnerabilities: VulnerabilitySummary;
+  security?: SecuritySummary;
+  ai_triage?: AITriageReport | null;
   policy: PolicyResult;
   ntia?: NTIAReport | null;
   undeclared_imports: Array<{
@@ -183,6 +229,10 @@ export interface HealthResponse {
   database: string;
   serverless?: boolean;
   git_available?: boolean;
+  git_archive_fallback?: boolean;
+  ai_configured?: boolean;
+  ai_provider?: string | null;
+  ai_model?: string | null;
 }
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';
@@ -294,6 +344,14 @@ export function diffSbomFiles(oldFile: File, newFile: File): Promise<DiffResult>
   form.append('old_file', oldFile);
   form.append('new_file', newFile);
   return apiFetch<DiffResult>('/diff', { method: 'POST', body: form });
+}
+
+export function runAiTriage(scanId: string): Promise<AITriageReport> {
+  return apiFetch<AITriageReport>(`/scans/${encodeURIComponent(scanId)}/ai-triage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
 }
 
 export async function streamScanEvents(

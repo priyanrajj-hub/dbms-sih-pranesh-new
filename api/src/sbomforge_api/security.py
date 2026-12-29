@@ -51,8 +51,12 @@ _SPARSE_MANIFEST_NAMES = {
     "gemfile.lock",
     "conan.lock",
     "vcpkg.json",
+    "requirements.lock",
     "sbomforge.yaml",
     "sbomforge.yml",
+    "dockerfile",
+    "docker-compose.yml",
+    "docker-compose.yaml",
 }
 _SPARSE_SOURCE_EXTS = {".py", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs"}
 _SPARSE_VENDOR_DIRS = {"vendor", "third_party"}
@@ -242,7 +246,8 @@ def _classify_sparse_entry(path: str, size: int) -> int | None:
     name_low = pp.name.lower()
     if (
         name_low in _SPARSE_MANIFEST_NAMES
-        or (name_low.startswith("requirements") and name_low.endswith(".txt"))
+        or (name_low.startswith("requirements") and name_low.endswith((".txt", ".lock")))
+        or name_low.startswith("dockerfile.")
         or name_low.endswith(".csproj")
     ):
         return 0 if size <= _SPARSE_MAX_MANIFEST_BYTES else None

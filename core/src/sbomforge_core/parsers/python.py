@@ -30,9 +30,18 @@ from sbomforge_core.parsers.base import (
 )
 
 _REQ_NAME_RE = re.compile(r"^requirements.*\.txt$", re.IGNORECASE)
+_REQ_LOCK_RE = re.compile(r"^requirements.*\.lock$", re.IGNORECASE)
 _HASH_OPT_RE = re.compile(r"--hash=([a-zA-Z0-9]+:[0-9a-fA-F]+)")
 _INDEX_OPT_RE = re.compile(r"(?:--index-url|-i|--extra-index-url)\s+(\S+)")
 _PINNED_EQ_RE = re.compile(r"^==([^=\s*]+)$")
+
+
+def _read_text_auto(path: Path) -> str:
+    """Decode UTF-16 LE/BE (Windows pip freeze output) or UTF-8 with optional BOM."""
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16", errors="replace")
+    return raw.decode("utf-8-sig", errors="replace")
 
 
 def _norm_pypi(name: str) -> str:
@@ -70,8 +79,10 @@ def _parse_requirements_file(
     ctx: ParseContext,
     visited: set[Path],
     active_index: str | None = None,
+    *,
+    is_lockfile: bool = False,
 ) -> ParseResult:
-    result = ParseResult(ecosystem="pypi", is_lockfile=False)
+    result = ParseResult(ecosystem="pypi", is_lockfile=is_lockfile)
     resolved = path.resolve(strict=False)
     if resolved in visited or not path.is_file():
         return result
@@ -85,7 +96,7 @@ def _parse_requirements_file(
     is_dev_file = any(tok in path.name.lower() for tok in ("dev", "test", "lint", "docs"))
     scope = Scope.DEV if is_dev_file else Scope.RUNTIME
 
-    raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    raw_lines = _read_text_auto(path).splitlines()
     logical_lines: list[tuple[int, str]] = []
     buf = ""
     start_line = 1
@@ -176,12 +187,15 @@ def _parse_requirements_file(
             evidence=[
                 Evidence(
                     file=rel_posix,
-                    method="manifest",
+                    method="lockfile" if is_lockfile else "manifest",
                     detail=f"requirement '{cleaned}'",
                     line=line_no,
                 )
             ],
-            confidence=Confidence.HIGH if (exact_ver and hashes) else (Confidence.MEDIUM if exact_ver else Confidence.LOW),
+            confidence=(
+                Confidence.HIGH if (exact_ver and (hashes or is_lockfile))
+                else (Confidence.MEDIUM if exact_ver else Confidence.LOW)
+            ),
             incomplete=exact_ver is None,
         )
         result.components.append(comp)
@@ -194,7 +208,7 @@ def _parse_requirements_file(
                 reason="Manifest contains unpinned or ranged Python requirements; transitive dependencies are not resolved without a lockfile.",
             )
         )
-    elif result.components:
+    elif result.components and not is_lockfile:
         result.issues.append(
             CompletenessIssue(
                 file=rel_posix,
@@ -203,6 +217,19 @@ def _parse_requirements_file(
             )
         )
     return result
+
+
+class RequirementsLockParser(ParserPlugin):
+    name = "python-requirements-lock"
+    ecosystem = "pypi"
+    is_lockfile = True
+    priority = 70
+
+    def match(self, path: Path) -> bool:
+        return bool(_REQ_LOCK_RE.match(path.name))
+
+    def parse(self, ctx: ParseContext) -> ParseResult:
+        return _parse_requirements_file(ctx.file_path, ctx, set(), is_lockfile=True)
 
 
 class RequirementsTxtParser(ParserPlugin):
@@ -658,6 +685,7 @@ PYTHON_PARSERS: list[ParserPlugin] = [
     UvLockParser(),
     PoetryLockParser(),
     PipfileLockParser(),
+    RequirementsLockParser(),
     RequirementsTxtParser(),
     PyprojectTomlParser(),
 ]

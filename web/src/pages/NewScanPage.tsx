@@ -246,9 +246,9 @@ export function NewScanPage() {
                     className="mt-0.5 h-3.5 w-3.5 accent-[var(--ink)]"
                   />
                   <span>
-                    <span className="font-medium">OSV check</span>
+                    <span className="font-medium">OSV + KEV/EPSS</span>
                     <span className="block text-[11px] text-[var(--ink-muted)]">
-                      Public third-party PURLs only.
+                      Third-party CVEs, active exploits &amp; EPSS.
                     </span>
                   </span>
                 </label>

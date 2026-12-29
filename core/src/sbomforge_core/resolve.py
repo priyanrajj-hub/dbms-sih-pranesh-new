@@ -202,5 +202,14 @@ def merge_parse_results(
                 seen_edges.add(pair)
                 edges.append(DependencyEdge(parent=root_component.key, child=comp.key, scope=comp.scope))
 
+    # Deduplicate identical completeness issues while preserving order
+    seen_issues: set[tuple[str, str, str]] = set()
+    dedup_issues: list[CompletenessIssue] = []
+    for iss in issues:
+        ikey = (iss.file, iss.ecosystem, iss.reason)
+        if ikey not in seen_issues:
+            seen_issues.add(ikey)
+            dedup_issues.append(iss)
+
     components = sorted(by_key.values(), key=lambda c: (c.ecosystem, c.namespace or "", c.name, c.version or ""))
-    return components, edges, issues, sorted(set(lockfiles_used)), sorted(set(manifests_only))
+    return components, edges, dedup_issues, sorted(set(lockfiles_used)), sorted(set(manifests_only))
