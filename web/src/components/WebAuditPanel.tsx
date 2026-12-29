@@ -3,6 +3,8 @@ import { Download, Loader2, Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import {
   downloadWebAuditHtml,
   downloadWebAuditSarif,
+  sendWebAuditChat,
+  type ChatMessage,
   type WebAuditReport,
 } from '../api';
 import { CopyButton } from './CopyButton';
@@ -40,6 +42,30 @@ export function WebAuditPanel({
   const [subTab, setSubTab] = useState<'overview' | 'findings' | 'js' | 'devtools' | 'insights'>('overview');
   const [sevFilter, setSevFilter] = useState('all');
   const [snipTab, setSnipTab] = useState<'nginx' | 'vercel_json' | 'express_helmet' | 'fastapi'>('nginx');
+  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatMeta, setChatMeta] = useState<string | null>(null);
+  const [chatErr, setChatErr] = useState<string | null>(null);
+
+  const handleWebChat = async (promptText?: string) => {
+    const text = (promptText ?? chatInput).trim();
+    if (!text) return;
+    const nextMsgs: ChatMessage[] = [...chatHistory, { role: 'user', content: text }];
+    setChatHistory(nextMsgs);
+    if (!promptText) setChatInput('');
+    setChatLoading(true);
+    setChatErr(null);
+    try {
+      const reply = await sendWebAuditChat(report, nextMsgs, selectedModel || undefined);
+      setChatHistory([...nextMsgs, { role: 'assistant', content: reply.reply }]);
+      setChatMeta(`${reply.provider}/${reply.model}`);
+    } catch (err) {
+      setChatErr(err instanceof Error ? err.message : 'Web copilot failed');
+    } finally {
+      setChatLoading(false);
+    }
+  };
 
   const grade = report.insights?.grade || 'C';
   const score = report.insights?.score ?? 0;
@@ -482,10 +508,89 @@ export function WebAuditPanel({
                     className="!border-white/15 !bg-white/5 !text-white/80 hover:!border-white/30 hover:!text-white"
                   />
                 </div>
-                <pre className="overflow-x-auto p-3.5 text-[11px] leading-relaxed">{report.insights.snippets[snipTab]}</pre>
+                <pre className="overflow-x-auto whitespace-pre-wrap break-words p-3.5 text-[11px] leading-relaxed">{report.insights.snippets[snipTab]}</pre>
               </div>
             </>
           )}
+
+          <div className="panel space-y-3 rounded-[6px] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="font-medium text-[var(--ink)]">Web security copilot</div>
+                <p className="text-[var(--ink-muted)]">Q&amp;A strictly over this website&rsquo;s headers, TLS, CSP, JS bundles, CVEs, and DevTools findings.</p>
+              </div>
+              {chatMeta && <span className="font-mono text-[10px] text-[var(--ink-muted)]">{chatMeta}</span>}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                'Write a strict CSP',
+                'Fix TLS/cookie gaps',
+                'Summarize breach risks',
+                'Explain JS bundle risks',
+              ].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={chatLoading}
+                  onClick={() => void handleWebChat(q)}
+                  className="btn-secondary rounded-[4px] px-2.5 py-1 text-[11px] disabled:opacity-60"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+            {chatHistory.length > 0 && (
+              <div className="max-h-72 space-y-2 overflow-y-auto rounded-[4px] border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+                {chatHistory.map((msg, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-[4px] px-3 py-2 ${
+                      msg.role === 'user'
+                        ? 'ml-8 bg-[var(--accent-soft)] text-[var(--ink)]'
+                        : 'mr-4 border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    <div className="mb-0.5 font-mono text-[9px] uppercase tracking-wider text-[var(--ink-muted)]">
+                      {msg.role}
+                    </div>
+                    <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {chatErr && (
+              <div
+                role="alert"
+                className="rounded-[4px] border px-3 py-2 text-xs"
+                style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+              >
+                {chatErr}
+              </div>
+            )}
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleWebChat();
+              }}
+            >
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Ask about CSP, TLS, headers, JS sinks, or hardening..."
+                className="input-field h-8 flex-1 rounded-[4px] px-3 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={chatLoading || !chatInput.trim()}
+                className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium disabled:opacity-60"
+              >
+                {chatLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Ask
+              </button>
+            </form>
+          </div>
         </div>
       )}
     </div>

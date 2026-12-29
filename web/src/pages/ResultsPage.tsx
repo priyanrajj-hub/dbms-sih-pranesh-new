@@ -16,13 +16,19 @@ import {
   AUTH_CHANGE_EVENT,
   ApiError,
   downloadSbom,
+  draftFindingPatch,
   ensureAuthRequired,
   fetchAiModels,
   getApiKey,
   getScan,
+  runAiConsensus,
   runAiTriage,
+  sendScanChat,
   type AITriageReport,
+  type ChatMessage,
   type ComponentItem,
+  type ConsensusReport,
+  type PatchDraft,
   type ScanResult,
   type VulnerabilityFinding,
 } from '../api';
@@ -98,6 +104,18 @@ export function ResultsPage() {
   const [triageReport, setTriageReport] = useState<AITriageReport | null>(null);
   const [aiModels, setAiModels] = useState<string[]>([]);
   const [selectedAiModel, setSelectedAiModel] = useState('');
+  const [councilModels, setCouncilModels] = useState<string[]>([]);
+  const [councilLoading, setCouncilLoading] = useState(false);
+  const [councilErr, setCouncilErr] = useState<string | null>(null);
+  const [councilReport, setCouncilReport] = useState<ConsensusReport | null>(null);
+  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatMeta, setChatMeta] = useState<string | null>(null);
+  const [chatErr, setChatErr] = useState<string | null>(null);
+  const [patchDrafts, setPatchDrafts] = useState<Record<string, PatchDraft>>({});
+  const [patchLoadingId, setPatchLoadingId] = useState<string | null>(null);
+  const [patchErr, setPatchErr] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -108,8 +126,10 @@ export function ResultsPage() {
       })
       .then((m) => {
         if (!cancelled && m) {
-          setAiModels(m.models || []);
+          const list = m.models || [];
+          setAiModels(list);
           if (m.default_model) setSelectedAiModel(m.default_model);
+          setCouncilModels((prev) => (prev.length > 0 ? prev : list.slice(0, 2)));
         }
       })
       .catch(() => {
@@ -243,6 +263,62 @@ export function ResultsPage() {
       setTriageErr(err instanceof Error ? err.message : 'AI triage failed');
     } finally {
       setTriageLoading(false);
+    }
+  };
+
+  const toggleCouncilModel = (mdl: string) => {
+    setCouncilModels((prev) => {
+      if (prev.includes(mdl)) return prev.filter((x) => x !== mdl);
+      if (prev.length >= 3) return prev;
+      return [...prev, mdl];
+    });
+  };
+
+  const handleRunCouncil = async () => {
+    if (!id || councilModels.length === 0) return;
+    setCouncilLoading(true);
+    setCouncilErr(null);
+    try {
+      const rep = await runAiConsensus(id, councilModels);
+      setCouncilReport(rep);
+    } catch (err) {
+      setCouncilErr(err instanceof Error ? err.message : 'Consensus council failed');
+    } finally {
+      setCouncilLoading(false);
+    }
+  };
+
+  const handleSendChat = async (promptText?: string) => {
+    if (!id) return;
+    const text = (promptText ?? chatInput).trim();
+    if (!text) return;
+    const nextMsgs: ChatMessage[] = [...chatHistory, { role: 'user', content: text }];
+    setChatHistory(nextMsgs);
+    if (!promptText) setChatInput('');
+    setChatLoading(true);
+    setChatErr(null);
+    try {
+      const reply = await sendScanChat(id, nextMsgs, selectedAiModel || undefined);
+      setChatHistory([...nextMsgs, { role: 'assistant', content: reply.reply }]);
+      setChatMeta(`${reply.provider}/${reply.model}`);
+    } catch (err) {
+      setChatErr(err instanceof Error ? err.message : 'Chat failed');
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const handleDraftPatch = async (findingId: string) => {
+    if (!id) return;
+    setPatchLoadingId(findingId);
+    setPatchErr(null);
+    try {
+      const draft = await draftFindingPatch(id, findingId, selectedAiModel || undefined);
+      setPatchDrafts((prev) => ({ ...prev, [findingId]: draft }));
+    } catch (err) {
+      setPatchErr(err instanceof Error ? err.message : 'Patch draft failed');
+    } finally {
+      setPatchLoadingId(null);
     }
   };
 
@@ -683,6 +759,16 @@ export function ResultsPage() {
                 </div>
               )}
 
+              {patchErr && (
+                <div
+                  role="alert"
+                  className="rounded-[4px] border px-3.5 py-2 text-xs"
+                  style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+                >
+                  {patchErr}
+                </div>
+              )}
+
               <div className="panel overflow-x-auto rounded-[6px]">
                 <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
                   <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
@@ -790,6 +876,16 @@ export function ResultsPage() {
                 <span className="font-mono text-[11px] text-[var(--ink-muted)]">AST call-chain taint · API auth audit · Tree-sitter · Local LLM</span>
               </div>
 
+              {patchErr && (
+                <div
+                  role="alert"
+                  className="rounded-[4px] border px-3.5 py-2 text-xs"
+                  style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+                >
+                  {patchErr}
+                </div>
+              )}
+
               <div className="panel overflow-x-auto rounded-[6px]">
                 <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
                   <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
@@ -866,6 +962,37 @@ export function ResultsPage() {
                               <pre className="overflow-x-auto rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1 font-mono text-[10px] text-[var(--ink)]">
                                 {sf.patch_suggestion}
                               </pre>
+                            )}
+                            <div className="pt-1">
+                              <button
+                                type="button"
+                                onClick={() => void handleDraftPatch(sf.id)}
+                                disabled={patchLoadingId === sf.id}
+                                className="btn-secondary inline-flex h-6 items-center gap-1 rounded-[4px] px-2 font-mono text-[10px] disabled:opacity-60"
+                              >
+                                {patchLoadingId === sf.id && <Loader2 className="h-3 w-3 animate-spin" />}
+                                {patchDrafts[sf.id] ? 'Regenerate AI fix' : 'Draft AI fix'}
+                              </button>
+                            </div>
+                            {patchDrafts[sf.id] && (
+                              <div className="mt-2 space-y-1.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-subtle)] p-2.5 text-[11px]">
+                                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[var(--ink-muted)]">
+                                  <span>{patchDrafts[sf.id].provider}/{patchDrafts[sf.id].model}</span>
+                                  <CopyButton text={patchDrafts[sf.id].patch_code} label="Copy snippet" />
+                                </div>
+                                <div className="text-[var(--ink)]">{patchDrafts[sf.id].root_cause}</div>
+                                <pre className="whitespace-pre-wrap break-words rounded border border-[var(--border)] bg-[var(--code-bg)] p-2 font-mono text-[10px] text-[var(--code-ink)]">
+                                  {patchDrafts[sf.id].patch_code}
+                                </pre>
+                                <ul className="list-disc space-y-0.5 pl-4 text-[10px] text-[var(--ink-secondary)]">
+                                  {patchDrafts[sf.id].verification_steps.map((vs, vi) => (
+                                    <li key={vi}>{vs}</li>
+                                  ))}
+                                </ul>
+                                {patchDrafts[sf.id].note && (
+                                  <div className="text-[10px] text-[var(--ink-muted)]">{patchDrafts[sf.id].note}</div>
+                                )}
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -975,6 +1102,213 @@ export function ResultsPage() {
               )}
             </div>
           )}
+
+          <div className="panel space-y-3 rounded-[6px] p-4 text-xs">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="font-medium text-[var(--ink)]">Multi-model consensus council</div>
+                <p className="text-[var(--ink-muted)]">
+                  Runs 2–3 local open-weight models sequentially against redacted findings to reduce single-model false positives.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleRunCouncil()}
+                disabled={councilLoading || councilModels.length === 0}
+                className="btn-primary inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium disabled:opacity-60"
+              >
+                {councilLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Run consensus council
+              </button>
+            </div>
+            {aiModels.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {aiModels.map((mdl) => {
+                  const checked = councilModels.includes(mdl);
+                  const disabled = !checked && councilModels.length >= 3;
+                  return (
+                    <label
+                      key={mdl}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border px-2.5 py-1 font-mono text-[11px] ${
+                        checked
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]'
+                          : 'border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]'
+                      } ${disabled ? 'opacity-50' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() => toggleCouncilModel(mdl)}
+                        className="accent-[var(--accent)]"
+                      />
+                      {mdl}
+                    </label>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="font-mono text-[11px] text-[var(--ink-muted)]">
+                No local LLM models detected. Configure Ollama to run multi-model verification.
+              </p>
+            )}
+            {councilErr && (
+              <div
+                role="alert"
+                className="rounded-[4px] border px-3 py-2 text-xs"
+                style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+              >
+                {councilErr}
+              </div>
+            )}
+            {councilReport && (
+              <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--ink-muted)]">
+                  <span>
+                    succeeded: <strong className="text-[var(--ink)]">{councilReport.models_succeeded.join(', ') || 'none'}</strong>
+                  </span>
+                  <span>{councilReport.generated_at}</span>
+                </div>
+                {councilReport.errors.length > 0 && (
+                  <p className="font-mono text-[11px]" style={{ color: 'var(--warn)' }}>
+                    errors: {councilReport.errors.join(' | ')}
+                  </p>
+                )}
+                {councilReport.items.length > 0 ? (
+                  <div className="overflow-x-auto rounded-[4px] border border-[var(--border)]">
+                    <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+                      <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                        <tr>
+                          <th className="px-3 py-2 font-medium">Finding</th>
+                          <th className="px-3 py-2 font-medium">Consensus</th>
+                          <th className="px-3 py-2 font-medium">Agreement</th>
+                          <th className="px-3 py-2 font-medium">Votes</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border)]">
+                        {councilReport.items.map((ci) => {
+                          const vColor =
+                            ci.consensus_verdict === 'unanimous_risk'
+                              ? 'var(--danger)'
+                              : ci.consensus_verdict === 'majority_risk'
+                                ? 'var(--warn)'
+                                : ci.consensus_verdict === 'likely_benign'
+                                  ? 'var(--ok)'
+                                  : 'var(--accent)';
+                          return (
+                            <tr key={ci.finding_id} className="align-top">
+                              <td className="px-3 py-2">
+                                <div className="font-medium text-[var(--ink)]">{ci.title}</div>
+                                <div className="mt-0.5 font-mono text-[10px] text-[var(--ink-muted)]">
+                                  {ci.severity}{ci.in_kev ? ' · KEV' : ''}{ci.epss_pct ? ` · EPSS ${ci.epss_pct}` : ''} · {ci.file_context}
+                                </div>
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px]" style={{ color: vColor }}>
+                                {ci.consensus_verdict.replace(/_/g, ' ')}
+                              </td>
+                              <td className="tabular whitespace-nowrap px-3 py-2 font-mono text-[11px]">
+                                {ci.agreement_pct.toFixed(0)}%
+                              </td>
+                              <td className="px-3 py-2 space-y-1 text-[11px]">
+                                {ci.votes.map((vt) => (
+                                  <div key={vt.model}>
+                                    <span className="font-mono text-[var(--ink)]">{vt.model}</span>{' '}
+                                    <span className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">[{vt.verdict}]</span>{' '}
+                                    <span className="text-[var(--ink-secondary)]">{vt.rationale}</span>
+                                  </div>
+                                ))}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-[var(--ink-muted)]">{councilReport.note || 'No consensus items returned.'}</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="panel space-y-3 rounded-[6px] p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="font-medium text-[var(--ink)]">Grounded security copilot</div>
+                <p className="text-[var(--ink-muted)]">Ask questions strictly over this scan&rsquo;s redacted dossier (CVEs, rule IDs, file:line, NTIA gaps).</p>
+              </div>
+              {chatMeta && <span className="font-mono text-[10px] text-[var(--ink-muted)]">{chatMeta}</span>}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                'What should I fix first?',
+                'Which findings look like false positives?',
+                'Summarize NTIA compliance gaps',
+                'Give upgrade commands for vulnerable packages',
+              ].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={chatLoading}
+                  onClick={() => void handleSendChat(q)}
+                  className="btn-secondary rounded-[4px] px-2.5 py-1 text-[11px] disabled:opacity-60"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+            {chatHistory.length > 0 && (
+              <div className="max-h-72 space-y-2 overflow-y-auto rounded-[4px] border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+                {chatHistory.map((msg, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-[4px] px-3 py-2 ${
+                      msg.role === 'user'
+                        ? 'ml-8 bg-[var(--accent-soft)] text-[var(--ink)]'
+                        : 'mr-4 border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    <div className="mb-0.5 font-mono text-[9px] uppercase tracking-wider text-[var(--ink-muted)]">
+                      {msg.role}
+                    </div>
+                    <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {chatErr && (
+              <div
+                role="alert"
+                className="rounded-[4px] border px-3 py-2 text-xs"
+                style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+              >
+                {chatErr}
+              </div>
+            )}
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSendChat();
+              }}
+            >
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Ask about CVEs, taint paths, licences, or fixes..."
+                className="input-field h-8 flex-1 rounded-[4px] px-3 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={chatLoading || !chatInput.trim()}
+                className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium disabled:opacity-60"
+              >
+                {chatLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Ask
+              </button>
+            </form>
+          </div>
         </div>
       )}
 

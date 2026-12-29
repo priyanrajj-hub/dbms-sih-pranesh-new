@@ -44,6 +44,14 @@ from sbomforge_api.security import (
 )
 from sbomforge_api.settings import ApiSettings
 from sbomforge_core import __version__
+from sbomforge_core.ai_hub import (
+    ChatMessage,
+    build_scan_dossier,
+    draft_finding_patch,
+    fetch_ai_catalog,
+    run_ai_consensus_council,
+    run_grounded_ai_chat,
+)
 from sbomforge_core.ai_triage import list_ollama_models, run_ai_triage, triage_web_findings
 from sbomforge_core.diff import diff_sbom_contents, diff_scan_results
 from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
@@ -72,6 +80,99 @@ class AiTriageRequest(BaseModel):
     provider: str | None = None
     base_url: str | None = None
     model: str | None = None
+
+
+class ConsensusRequest(BaseModel):
+    models: list[str]
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage]
+    model: str | None = None
+
+
+class PatchRequest(BaseModel):
+    finding_id: str
+    model: str | None = None
+
+
+class WebChatRequest(BaseModel):
+    report: dict[str, Any]
+    messages: list[ChatMessage]
+    model: str | None = None
+
+
+def _compact_web_dossier(raw_report: dict[str, Any]) -> dict[str, Any]:
+    insights = raw_report.get("insights") if isinstance(raw_report.get("insights"), dict) else {}
+    tls = raw_report.get("tls") if isinstance(raw_report.get("tls"), dict) else {}
+    findings = raw_report.get("findings") if isinstance(raw_report.get("findings"), list) else []
+    bundles = raw_report.get("js_bundles") if isinstance(raw_report.get("js_bundles"), list) else []
+    libs = raw_report.get("detected_libs") if isinstance(raw_report.get("detected_libs"), list) else []
+    tech = raw_report.get("tech_stack") if isinstance(raw_report.get("tech_stack"), list) else []
+    headers = raw_report.get("headers") if isinstance(raw_report.get("headers"), list) else []
+    csp = raw_report.get("csp_directives") if isinstance(raw_report.get("csp_directives"), list) else []
+    return {
+        "url": str(raw_report.get("final_url") or raw_report.get("url") or "")[:300],
+        "status_code": raw_report.get("status_code"),
+        "grade": insights.get("grade"),
+        "score": insights.get("score"),
+        "deductions": (insights.get("deductions") or [])[:12],
+        "tls": {
+            "protocol": tls.get("protocol"),
+            "cipher": tls.get("cipher"),
+            "days_remaining": tls.get("days_remaining"),
+            "error": tls.get("error"),
+        },
+        "headers_failed": [
+            {"header": h.get("header"), "status": h.get("status"), "detail": str(h.get("detail") or "")[:140]}
+            for h in headers
+            if isinstance(h, dict) and h.get("status") != "pass"
+        ][:12],
+        "csp_directive_count": len(csp),
+        "csp_issues": [
+            {"directive": d.get("directive"), "issues": d.get("issues")}
+            for d in csp
+            if isinstance(d, dict) and d.get("issues")
+        ][:10],
+        "tech_stack": [t.get("name") for t in tech if isinstance(t, dict) and t.get("name")][:15],
+        "detected_libs": [
+            {
+                "name": lb.get("name"),
+                "version": lb.get("version"),
+                "vuln_count": lb.get("vuln_count"),
+                "vuln_ids": (lb.get("vuln_ids") or [])[:5],
+            }
+            for lb in libs
+            if isinstance(lb, dict)
+        ][:15],
+        "js_bundles": [
+            {
+                "url": str(b.get("url") or "")[:200],
+                "size_bytes": b.get("size_bytes"),
+                "sinks_found": (b.get("sinks_found") or [])[:8],
+                "secrets_redacted": b.get("secrets_redacted"),
+                "source_map_hint": b.get("source_map_hint"),
+                "api_endpoints_sample": (b.get("api_endpoints") or [])[:8],
+            }
+            for b in bundles
+            if isinstance(b, dict)
+        ][:8],
+        "console_errors": len(raw_report.get("console_errors") or []),
+        "page_errors": len(raw_report.get("page_errors") or []),
+        "failed_requests": len(raw_report.get("failed_requests") or []),
+        "mixed_content": len(raw_report.get("mixed_content_requests") or []),
+        "findings": [
+            {
+                "rule_id": f.get("rule_id"),
+                "severity": f.get("severity"),
+                "title": str(f.get("title") or "")[:140],
+                "cwe": f.get("cwe"),
+                "remediation": str(f.get("remediation") or "")[:200],
+            }
+            for f in findings[:15]
+            if isinstance(f, dict)
+        ],
+    }
 
 
 class WebAuditRequest(BaseModel):
@@ -328,6 +429,14 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             "default_model": settings.ai_model or None,
             "models": models,
         }
+
+    @app.get("/api/v1/ai/catalog", tags=["security"], dependencies=[Depends(require_auth)])
+    def ai_catalog() -> dict[str, Any]:
+        return fetch_ai_catalog(
+            provider=settings.ai_provider,
+            base_url=settings.ai_url,
+            default_model=settings.ai_model,
+        ).model_dump(mode="json")
 
     @app.post("/api/v1/scans", tags=["scans"], dependencies=[Depends(require_auth)])
     async def create_scan(
@@ -633,6 +742,69 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             result_json=scan.model_dump_json(),
         )
         return report.model_dump(mode="json")
+
+    @app.post("/api/v1/scans/{scan_id}/ai-consensus", tags=["security"], dependencies=[Depends(require_auth)])
+    def ai_consensus_endpoint(scan_id: str, body: ConsensusRequest) -> dict[str, Any]:
+        rec = storage.get_scan(scan_id)
+        if rec is None or rec.status != "completed":
+            raise HTTPException(status_code=404, detail="Completed scan not found.")
+        scan = ScanResult.model_validate_json(rec.result_json)
+        return run_ai_consensus_council(
+            scan,
+            models=body.models,
+            provider=settings.ai_provider,
+            base_url=settings.ai_url,
+            api_key=settings.ai_api_key,
+        ).model_dump(mode="json")
+
+    @app.post("/api/v1/scans/{scan_id}/ai-chat", tags=["security"], dependencies=[Depends(require_auth)])
+    def ai_scan_chat_endpoint(scan_id: str, body: ChatRequest) -> dict[str, Any]:
+        rec = storage.get_scan(scan_id)
+        if rec is None or rec.status != "completed":
+            raise HTTPException(status_code=404, detail="Completed scan not found.")
+        scan = ScanResult.model_validate_json(rec.result_json)
+        chosen_model = (body.model or settings.ai_model).strip()
+        return run_grounded_ai_chat(
+            context_label=f"scan:{scan.metadata.root_name}",
+            dossier=build_scan_dossier(scan),
+            messages=body.messages,
+            provider=settings.ai_provider,
+            base_url=settings.ai_url,
+            model=chosen_model,
+            api_key=settings.ai_api_key,
+        ).model_dump(mode="json")
+
+    @app.post("/api/v1/scans/{scan_id}/ai-patch", tags=["security"], dependencies=[Depends(require_auth)])
+    def ai_patch_endpoint(scan_id: str, body: PatchRequest) -> dict[str, Any]:
+        rec = storage.get_scan(scan_id)
+        if rec is None or rec.status != "completed":
+            raise HTTPException(status_code=404, detail="Completed scan not found.")
+        scan = ScanResult.model_validate_json(rec.result_json)
+        finding = next((f for f in scan.security.findings if f.id == body.finding_id), None)
+        if finding is None:
+            raise HTTPException(status_code=404, detail="Security finding not found.")
+        chosen_model = (body.model or settings.ai_model).strip()
+        return draft_finding_patch(
+            finding,
+            provider=settings.ai_provider,
+            base_url=settings.ai_url,
+            model=chosen_model,
+            api_key=settings.ai_api_key,
+        ).model_dump(mode="json")
+
+    @app.post("/api/v1/web-audit/ai-chat", tags=["security"], dependencies=[Depends(require_auth)])
+    def ai_web_chat_endpoint(body: WebChatRequest) -> dict[str, Any]:
+        dossier = _compact_web_dossier(body.report)
+        chosen_model = (body.model or settings.ai_model).strip()
+        return run_grounded_ai_chat(
+            context_label=f"web-audit:{dossier.get('url') or 'target'}",
+            dossier=dossier,
+            messages=body.messages,
+            provider=settings.ai_provider,
+            base_url=settings.ai_url,
+            model=chosen_model,
+            api_key=settings.ai_api_key,
+        ).model_dump(mode="json")
 
     @app.post("/api/v1/web-audit", tags=["security"], dependencies=[Depends(require_auth)])
     def web_audit_endpoint(body: WebAuditRequest) -> Response:

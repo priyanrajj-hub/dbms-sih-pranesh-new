@@ -24,6 +24,7 @@ const NAV_ITEMS = [
   { to: '/scan', label: 'New Scan', end: false },
   { to: '/history', label: 'History', end: false },
   { to: '/compliance', label: 'Compliance', end: false },
+  { to: '/ai', label: 'AI Hub', end: false },
   { to: '/docs', label: 'Docs', end: false },
 ];
 

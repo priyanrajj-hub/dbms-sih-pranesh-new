@@ -365,6 +365,102 @@ export interface AiModelsResponse {
   models: string[];
 }
 
+export interface InstalledModelInfo {
+  name: string;
+  family?: string | null;
+  parameter_size?: string | null;
+  quantization?: string | null;
+  size_gb?: number | null;
+  context_length?: number | null;
+  capabilities: string[];
+}
+
+export interface RecommendedModelInfo {
+  name: string;
+  family: string;
+  best_for: string;
+  license: string;
+  pull_cmd: string | null;
+  source_url: string;
+}
+
+export interface ProviderPresetInfo {
+  id: string;
+  name: string;
+  default_url: string;
+  example_model: string;
+  auth: string;
+}
+
+export interface ToolStatusItem {
+  name: string;
+  kind: 'builtin' | 'browser' | 'external' | 'threat_intel' | string;
+  available: boolean;
+  detail: string;
+}
+
+export interface AiCatalogResponse {
+  provider?: string | null;
+  base_url_configured: boolean;
+  default_model?: string | null;
+  reachable: boolean;
+  installed_models: InstalledModelInfo[];
+  recommended_models: RecommendedModelInfo[];
+  provider_presets: ProviderPresetInfo[];
+  tools: ToolStatusItem[];
+}
+
+export interface ConsensusVote {
+  model: string;
+  verdict: 'confirmed' | 'needs_review' | 'likely_safe' | string;
+  rationale: string;
+}
+
+export interface ConsensusItem {
+  finding_id: string;
+  title: string;
+  severity: Severity;
+  in_kev: boolean;
+  epss_pct?: string | null;
+  file_context: string;
+  consensus_verdict: 'unanimous_risk' | 'majority_risk' | 'split_review' | 'likely_benign' | string;
+  agreement_pct: number;
+  votes: ConsensusVote[];
+}
+
+export interface ConsensusReport {
+  models_queried: string[];
+  models_succeeded: string[];
+  generated_at: string;
+  items: ConsensusItem[];
+  errors: string[];
+  note: string;
+}
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatReply {
+  provider: string;
+  model: string;
+  reply: string;
+  generated_at: string;
+  note?: string | null;
+}
+
+export interface PatchDraft {
+  finding_id: string;
+  provider: string;
+  model: string;
+  root_cause: string;
+  patch_code: string;
+  verification_steps: string[];
+  generated_at: string;
+  note?: string | null;
+}
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';
 const KEY_STORAGE = 'sbomforge_api_key';
 
@@ -503,6 +599,46 @@ export function diffSbomFiles(oldFile: File, newFile: File): Promise<DiffResult>
 
 export function fetchAiModels(): Promise<AiModelsResponse> {
   return apiFetch<AiModelsResponse>('/ai/models');
+}
+
+export function fetchAiCatalog(): Promise<AiCatalogResponse> {
+  return apiFetch<AiCatalogResponse>('/ai/catalog');
+}
+
+export function runAiConsensus(scanId: string, models: string[]): Promise<ConsensusReport> {
+  return apiFetch<ConsensusReport>(`/scans/${encodeURIComponent(scanId)}/ai-consensus`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ models }),
+  });
+}
+
+export function sendScanChat(scanId: string, messages: ChatMessage[], model?: string): Promise<ChatReply> {
+  return apiFetch<ChatReply>(`/scans/${encodeURIComponent(scanId)}/ai-chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages, ...(model ? { model } : {}) }),
+  });
+}
+
+export function draftFindingPatch(scanId: string, findingId: string, model?: string): Promise<PatchDraft> {
+  return apiFetch<PatchDraft>(`/scans/${encodeURIComponent(scanId)}/ai-patch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finding_id: findingId, ...(model ? { model } : {}) }),
+  });
+}
+
+export function sendWebAuditChat(
+  report: WebAuditReport,
+  messages: ChatMessage[],
+  model?: string,
+): Promise<ChatReply> {
+  return apiFetch<ChatReply>('/web-audit/ai-chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ report, messages, ...(model ? { model } : {}) }),
+  });
 }
 
 export function runAiTriage(scanId: string, model?: string): Promise<AITriageReport> {

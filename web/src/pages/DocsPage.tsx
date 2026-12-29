@@ -47,8 +47,13 @@ const ENDPOINTS = [
   { method: 'GET', path: '/api/v1/scans/{id}/vulnerabilities', desc: 'Tri-state vulnerability report with CISA KEV & EPSS enrichment' },
   { method: 'GET', path: '/api/v1/scans/{id}/security', desc: 'Multi-language SAST, redacted secrets, and IaC/K8s/CI/Terraform/Nginx findings' },
   { method: 'POST', path: '/api/v1/scans/{id}/ai-triage', desc: 'Grounded open-source AI triage (Ollama / OpenAI-compat) with rule fallback' },
+  { method: 'POST', path: '/api/v1/scans/{id}/ai-consensus', desc: 'Sequential multi-model consensus council across 2–3 local open-weight models' },
+  { method: 'POST', path: '/api/v1/scans/{id}/ai-chat', desc: 'Grounded defensive security copilot chat over redacted scan dossier' },
+  { method: 'POST', path: '/api/v1/scans/{id}/ai-patch', desc: 'Targeted defensive patch & verification checklist for a single finding' },
   { method: 'GET', path: '/api/v1/ai/models', desc: 'Reachable models on server-configured Ollama endpoint' },
+  { method: 'GET', path: '/api/v1/ai/catalog', desc: 'Live local model metadata, recommended security models, presets & tool status' },
   { method: 'POST', path: '/api/v1/web-audit', desc: 'SSRF-guarded passive HTTPS/HTML audit + optional Chrome DevTools capture' },
+  { method: 'POST', path: '/api/v1/web-audit/ai-chat', desc: 'Grounded defensive copilot Q&A over web audit report dossier' },
   { method: 'POST', path: '/api/v1/diff', desc: 'Compare two scan IDs (JSON) or two uploaded SBOM files' },
   { method: 'GET', path: '/health · /api/v1/health', desc: 'Unauthenticated liveness, DB, AI, and browser engine status' },
 ];

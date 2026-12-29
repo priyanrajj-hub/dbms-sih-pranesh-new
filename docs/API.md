@@ -3,11 +3,11 @@
 Interactive OpenAPI docs are served live by the API at `/api/docs` (Swagger UI), `/api/redoc`, and `/api/v1/openapi.json`.
 
 ## Authentication
-All `/api/v1/*` endpoints except `/health` require:
+When `SBOMFORGE_AUTH_REQUIRED=true` (default), all `/api/v1/*` endpoints except `/health` require:
 ```http
 X-API-Key: <SBOMFORGE_API_KEY>
 ```
-Verification uses constant-time `hmac.compare_digest`. If `SBOMFORGE_API_KEY` is unset, protected routes fail closed with HTTP `503`.
+Verification uses constant-time `hmac.compare_digest`. If `SBOMFORGE_API_KEY` is unset while auth is required, protected routes fail closed with HTTP `503`. Set `SBOMFORGE_AUTH_REQUIRED=false` for public web mode (disables the API-key prompt while keeping rate limiting and upload/SSRF guards active).
 
 ## Endpoints
 
@@ -22,8 +22,13 @@ Verification uses constant-time `hmac.compare_digest`. If `SBOMFORGE_API_KEY` is
 | `GET` | `/api/v1/scans/{id}/vulnerabilities` | Yes | Vulnerability summary (`checked`, `offline`, `skipped_first_party`, `component_status` tri-state map, `findings` incl. CISA KEV & EPSS) |
 | `GET` | `/api/v1/scans/{id}/security` | Yes | Multi-language SAST (Python AST, JS/TS tree-sitter, Go, Java, C/C++, Rust, PHP, Ruby, C#, Kotlin, Scala, Swift, Shell, SQL), redacted secrets, and IaC/CI/K8s/Terraform/Nginx/npm lifecycle findings |
 | `POST` | `/api/v1/scans/{id}/ai-triage` | Yes | Grounded open-source AI triage (Ollama or OpenAI-compatible open-weight model) with optional `{"model": "..."}` override and honest `deterministic-rules` fallback |
+| `POST` | `/api/v1/scans/{id}/ai-consensus` | Yes | Runs 2–3 local open-weight models sequentially against redacted findings to produce agreement % and consensus verdicts (`unanimous_risk`, `majority_risk`, `split_review`, `likely_benign`) |
+| `POST` | `/api/v1/scans/{id}/ai-chat` | Yes | Grounded defensive security copilot chat strictly over the scan's redacted dossier |
+| `POST` | `/api/v1/scans/{id}/ai-patch` | Yes | Targeted defensive code/config remediation patch draft & verification checklist for a single finding |
 | `GET` | `/api/v1/ai/models` | Yes | Lists reachable models from server-configured Ollama endpoint (never caller-supplied URLs) |
-| `POST` | `/api/v1/web-audit` | Yes | SSRF-guarded passive HTTPS/HTML audit + optional headless Chrome DevTools capture (`use_browser`), optional `ai_triage`, and `report_format: "json" | "html"` |
+| `GET` | `/api/v1/ai/catalog` | Yes | Live local model metadata, verified cybersecurity LLM directory, provider `.env` presets, and built-in/external tool status |
+| `POST` | `/api/v1/web-audit` | Yes | SSRF-guarded passive HTTPS/HTML audit + optional headless Chrome DevTools capture (`use_browser`), deep inspection, optional `ai_triage`, and `report_format: "json" \| "html" \| "sarif"` |
+| `POST` | `/api/v1/web-audit/ai-chat` | Yes | Grounded defensive copilot Q&A strictly over a web audit dossier |
 | `POST` | `/api/v1/diff` | Yes | JSON body `{"old_scan_id", "new_scan_id"}` **or** multipart `old_file` + `new_file` |
 
 ## Security Controls Enforced

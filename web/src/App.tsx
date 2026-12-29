@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { AiHubPage } from './pages/AiHubPage';
 import { CompliancePage } from './pages/CompliancePage';
 import { DocsPage } from './pages/DocsPage';
 import { HistoryPage } from './pages/HistoryPage';
@@ -16,6 +17,7 @@ export function App() {
         <Route path="/scans/:id" element={<ResultsPage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/compliance" element={<CompliancePage />} />
+        <Route path="/ai" element={<AiHubPage />} />
         <Route path="/docs" element={<DocsPage />} />
       </Routes>
     </Layout>
