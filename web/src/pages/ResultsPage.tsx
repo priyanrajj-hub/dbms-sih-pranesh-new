@@ -29,6 +29,7 @@ import {
 import { AuthPrompt } from '../components/AuthPrompt';
 import { CopyButton } from '../components/CopyButton';
 import { DependencyGraph } from '../components/DependencyGraph';
+import { ScanInsights } from '../components/ScanInsights';
 
 const ORIGIN_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
   first_party: { label: 'first-party', color: 'var(--ok)', bg: 'var(--ok-soft)', border: 'var(--ok-border)' },
@@ -615,7 +616,7 @@ export function ResultsPage() {
                             <span className="font-mono text-[11px] text-[var(--ink-muted)]">not checked</span>
                           )}
                         </td>
-                        <td className="px-3 py-2 font-mono text-[11px] text-[var(--ink-muted)]">
+                        <td className="max-w-[190px] truncate px-3 py-2 font-mono text-[11px] text-[var(--ink-muted)]" title={c.evidence[0] ? `${c.evidence[0].method}:${c.evidence[0].file}` : ''}>
                           {c.evidence[0] ? `${c.evidence[0].method}:${c.evidence[0].file}` : '—'}
                         </td>
                       </tr>
@@ -880,6 +881,7 @@ export function ResultsPage() {
 
       {tab === 'triage' && (
         <div className="space-y-4">
+          <ScanInsights scan={scan} />
           <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-[6px] px-4 py-3 text-xs">
             <div className="space-y-0.5">
               <div className="font-medium text-[var(--ink)]">Open-source cybersecurity AI triage</div>

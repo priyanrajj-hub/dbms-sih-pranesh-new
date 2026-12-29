@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Download, FileArchive, GitBranch, Globe, Loader2, Upload } from 'lucide-react';
-import { AUTH_CHANGE_EVENT, ApiError, downloadWebAuditHtml, fetchHealth, openApiKeyModal, runWebAudit, streamScanEvents, submitScan, type WebAuditReport } from '../api';
+import { AlertCircle, CheckCircle2, FileArchive, GitBranch, Globe, Loader2, Upload } from 'lucide-react';
+import { AUTH_CHANGE_EVENT, ApiError, fetchAiModels, fetchHealth, openApiKeyModal, runWebAudit, streamScanEvents, submitScan, type WebAuditReport } from '../api';
+import { WebAuditPanel } from '../components/WebAuditPanel';
 
 interface StageEvent {
   stage: string;
@@ -19,6 +20,8 @@ export function NewScanPage() {
   const [webAiTriage, setWebAiTriage] = useState(false);
   const [browserAvailable, setBrowserAvailable] = useState(false);
   const [browserEngine, setBrowserEngine] = useState<string | null>(null);
+  const [webAiModels, setWebAiModels] = useState<string[]>([]);
+  const [selectedWebModel, setSelectedWebModel] = useState('');
   const [checkVulns, setCheckVulns] = useState(false);
   const [deepAi, setDeepAi] = useState(false);
   const [aiModelLabel, setAiModelLabel] = useState<string | null>(null);
@@ -52,6 +55,16 @@ export function NewScanPage() {
           setBrowserAvailable(Boolean(h.browser_available));
           setBrowserEngine(h.browser_engine || null);
           setAiModelLabel(h.ai_configured ? `${h.ai_provider}/${h.ai_model}` : null);
+          if (h.ai_configured) {
+            fetchAiModels()
+              .then((m) => {
+                if (!cancelled) {
+                  setWebAiModels(m.models || []);
+                  if (m.default_model) setSelectedWebModel(m.default_model);
+                }
+              })
+              .catch(() => {});
+          }
         }
       })
       .catch(() => {
@@ -86,7 +99,7 @@ export function NewScanPage() {
       }
       setSubmitting(true);
       try {
-        setWebAudit(await runWebAudit(webUrl.trim(), { useBrowser, aiTriage: webAiTriage }));
+        setWebAudit(await runWebAudit(webUrl.trim(), { useBrowser, aiTriage: webAiTriage, model: selectedWebModel || undefined }));
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
           setAuthError(true);
@@ -454,148 +467,32 @@ export function NewScanPage() {
           </form>
 
           {webAudit && (
-            <div className="space-y-4">
-              <div className="panel rounded-[6px] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div>
-                    <div className="font-mono font-medium text-[var(--ink)]">{webAudit.final_url}</div>
-                    <div className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
-                      HTTP {webAudit.status_code} · {webAudit.checks_passed}/{webAudit.checks_total} header checks passed · {webAudit.findings.length} finding(s)
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const blob = new Blob([JSON.stringify(webAudit, null, 2)], { type: 'application/json' });
-                        const u = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = u;
-                        a.download = 'sbomforge-web-audit.json';
-                        document.body.appendChild(a);
-                        a.click();
-                        a.remove();
-                        URL.revokeObjectURL(u);
-                      }}
-                      className="btn-secondary inline-flex h-7 items-center gap-1 rounded-[4px] px-2 font-mono text-[11px]"
-                    >
-                      <Download className="h-3 w-3" /> JSON
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void downloadWebAuditHtml(webAudit.url, { useBrowser, aiTriage: webAiTriage })}
-                      className="btn-secondary inline-flex h-7 items-center gap-1 rounded-[4px] px-2 font-mono text-[11px]"
-                    >
-                      <Download className="h-3 w-3" /> HTML
-                    </button>
-                    <span
-                      className="tabular rounded-[3px] border px-2 py-0.5 font-mono text-[11px]"
-                      style={
-                        webAudit.findings.length === 0
-                          ? { borderColor: 'var(--ok-border)', backgroundColor: 'var(--ok-soft)', color: 'var(--ok)' }
-                          : { borderColor: 'var(--warn-border)', backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }
-                      }
-                    >
-                      {webAudit.checks_passed}/{webAudit.checks_total} headers
-                    </span>
-                  </div>
-                </div>
-                {webAudit.browser_checked && (
-                  <div className="mt-2 grid gap-2 border-t border-[var(--border)] pt-2 font-mono text-[11px] text-[var(--ink-secondary)] sm:grid-cols-4">
-                    <div>engine: <span className="text-[var(--ink)]">{webAudit.browser_engine}</span></div>
-                    <div>load: <span className="tabular text-[var(--ink)]">{webAudit.load_ms?.toFixed(0)} ms</span></div>
-                    <div>3p origins: <span className="tabular text-[var(--ink)]">{webAudit.third_party_origins?.length || 0}</span></div>
-                    <div className="truncate" title={webAudit.rendered_html_sha256 || ''}>
-                      dom sha: <span className="text-[var(--ink)]">{webAudit.rendered_html_sha256?.slice(0, 12) || '—'}</span>
-                    </div>
-                  </div>
-                )}
-                {webAudit.browser_note && (
-                  <p className="mt-2 border-t border-[var(--border)] pt-2 text-[11px] text-[var(--ink-muted)]">
-                    {webAudit.browser_note}
-                  </p>
-                )}
-              </div>
-
-              {(webAudit.console_errors.length > 0 || (webAudit.page_errors?.length || 0) > 0 || webAudit.failed_requests.length > 0 || (webAudit.storage_keys_flagged?.length || 0) > 0) && (
-                <div className="panel rounded-[6px] p-4 text-xs space-y-2">
-                  <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">DevTools runtime signals</div>
-                  {(webAudit.page_errors || []).map((e, i) => (
-                    <div key={`pe-${i}`} className="font-mono text-[11px]" style={{ color: 'var(--danger)' }}>[pageerror] {e}</div>
-                  ))}
-                  {webAudit.console_errors.map((e, i) => (
-                    <div key={`ce-${i}`} className="font-mono text-[11px]" style={{ color: 'var(--warn)' }}>[console] {e}</div>
-                  ))}
-                  {webAudit.failed_requests.map((e, i) => (
-                    <div key={`fr-${i}`} className="font-mono text-[11px] text-[var(--ink-secondary)]">[network] {e}</div>
-                  ))}
-                  {(webAudit.storage_keys_flagged || []).length > 0 && (
-                    <div className="font-mono text-[11px] text-[var(--ink-muted)]">
-                      [storage keys] {(webAudit.storage_keys_flagged || []).join(', ')}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {webAudit.ai_triage && (
-                <div className="panel rounded-[6px] p-4 text-xs space-y-1.5">
-                  <div className="font-mono text-[11px] text-[var(--ink-muted)]">
-                    AI triage: <strong className="text-[var(--ink)]">{webAudit.ai_triage.provider}</strong> / {webAudit.ai_triage.model}
-                  </div>
-                  <p className="text-[var(--ink)]">{webAudit.ai_triage.overview}</p>
-                  {webAudit.ai_triage.note && (
-                    <p className="text-[11px] text-[var(--ink-muted)]">{webAudit.ai_triage.note}</p>
-                  )}
-                </div>
-              )}
-
-              <div className="panel overflow-x-auto rounded-[6px]">
-                <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
-                  <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-                    <tr>
-                      <th className="px-4 py-2 font-medium">Header</th>
-                      <th className="px-3 py-2 font-medium">Status</th>
-                      <th className="px-3 py-2 font-medium">Detail</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
-                    {webAudit.headers.map((h) => (
-                      <tr key={h.header}>
-                        <td className="whitespace-nowrap px-4 py-2 font-mono text-[11px]">{h.header}</td>
-                        <td className="px-3 py-2 font-mono text-[11px] uppercase" style={{ color: h.status === 'pass' ? 'var(--ok)' : h.status === 'warn' ? 'var(--warn)' : 'var(--danger)' }}>
-                          {h.status}
-                        </td>
-                        <td className="px-3 py-2 text-[var(--ink-secondary)]">{h.detail}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {webAudit.findings.length > 0 && (
-                <div className="panel overflow-hidden rounded-[6px]">
-                  <ul className="divide-y divide-[var(--border)] text-xs">
-                    {webAudit.findings.map((wf) => (
-                      <li key={wf.id} className="space-y-1 px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[11px] font-medium uppercase" style={{ color: wf.severity === 'critical' || wf.severity === 'high' ? 'var(--danger)' : wf.severity === 'medium' ? 'var(--warn)' : 'var(--ink-muted)' }}>
-                            [{wf.severity}]
-                          </span>
-                          <span className="font-medium text-[var(--ink)]">{wf.title}</span>
-                          {wf.cwe && <span className="font-mono text-[10px] text-[var(--ink-muted)]">{wf.cwe}</span>}
-                        </div>
-                        <p className="text-[var(--ink-secondary)]">{wf.remediation}</p>
-                        {wf.snippet && (
-                          <code className="block truncate rounded bg-[var(--surface-subtle)] px-2 py-1 font-mono text-[10px] text-[var(--ink-muted)]">
-                            {wf.snippet}
-                          </code>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
+            <WebAuditPanel
+              report={webAudit}
+              useBrowser={useBrowser}
+              aiTriage={webAiTriage}
+              aiModels={webAiModels}
+              selectedModel={selectedWebModel}
+              onModelChange={setSelectedWebModel}
+              aiLoading={submitting}
+              onRunAi={async () => {
+                setSubmitting(true);
+                setError(null);
+                try {
+                  setWebAudit(
+                    await runWebAudit(webAudit.url, {
+                      useBrowser,
+                      aiTriage: true,
+                      model: selectedWebModel || undefined,
+                    }),
+                  );
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'AI web insights failed');
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+            />
           )}
 
           {events.length > 0 && (

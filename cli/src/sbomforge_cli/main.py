@@ -281,7 +281,7 @@ def audit_url(
 ) -> None:
     """Passively audit a public HTTPS URL (headers, cookies, CORS, HTML, optional Chrome DevTools)."""
     try:
-        rep = run_passive_web_audit(url, use_browser=browser)
+        rep = run_passive_web_audit(url, use_browser=browser, deep_inspect=True, check_lib_vulns=True)
     except Exception as exc:
         console.print(f"[red]Audit failed:[/red] {exc}")
         raise typer.Exit(EXIT_ERROR) from exc
@@ -294,9 +294,12 @@ def audit_url(
         sys.stdout.write(rep.model_dump_json(indent=2) + "\n")
         raise typer.Exit(EXIT_OK)
 
+    grade_txt = f"{rep.insights.grade} ({rep.insights.score}/100)" if rep.insights else "n/a"
     console.print(
         f"[green]OK[/green] {rep.final_url} | HTTP {rep.status_code} | "
+        f"grade={grade_txt} | "
         f"headers={rep.checks_passed}/{rep.checks_total} | "
+        f"libs={len(rep.detected_libs)} | js_bundles={len(rep.js_bundles)} | "
         f"findings={len(rep.findings)} | "
         f"devtools={rep.browser_engine or 'off'}"
     )

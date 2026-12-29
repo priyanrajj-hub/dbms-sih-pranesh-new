@@ -1,0 +1,686 @@
+"""Deep passive website analysis helpers: TLS/X.509, CSP/HSTS parsing, public hygiene files, tech fingerprinting, JS bundle & library CVE checks, grading, and tailored fix configs."""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import json
+import re
+import socket
+import ssl
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import urljoin, urlparse
+
+import httpx
+from cryptography import x509
+from pydantic import BaseModel, Field
+
+from sbomforge_core.models import Confidence, SecurityFinding, Severity
+
+
+class TlsInfo(BaseModel):
+    protocol: str | None = None
+    cipher: str | None = None
+    cipher_bits: int | None = None
+    issuer: str | None = None
+    subject: str | None = None
+    sans: list[str] = Field(default_factory=list)
+    not_before: str | None = None
+    not_after: str | None = None
+    days_remaining: int | None = None
+    error: str | None = None
+
+
+class CspDirective(BaseModel):
+    directive: str
+    values: list[str] = Field(default_factory=list)
+    issues: list[str] = Field(default_factory=list)
+
+
+class TechSignal(BaseModel):
+    name: str
+    category: str  # server | cdn | framework | library | analytics | auth
+    evidence: str
+
+
+class WebDetectedLib(BaseModel):
+    name: str
+    version: str
+    purl: str
+    source_url: str
+    vuln_count: int = 0
+    vuln_ids: list[str] = Field(default_factory=list)
+
+
+class PublicFileCheck(BaseModel):
+    path: str
+    present: bool
+    status_code: int | None = None
+    detail: str = ""
+    highlights: list[str] = Field(default_factory=list)
+
+
+class JsBundleReport(BaseModel):
+    url: str
+    size_bytes: int
+    sha256: str
+    source_map_hint: str | None = None
+    sinks_found: list[str] = Field(default_factory=list)
+    api_endpoints: list[str] = Field(default_factory=list)
+    secrets_redacted: int = 0
+
+
+class ScoreDeduction(BaseModel):
+    reason: str
+    points: int
+    severity: str
+
+
+class HardeningSnippets(BaseModel):
+    nginx: str = ""
+    vercel_json: str = ""
+    express_helmet: str = ""
+    fastapi: str = ""
+
+
+class WebDeepInsights(BaseModel):
+    score: int = 100
+    grade: str = "A+"
+    deductions: list[ScoreDeduction] = Field(default_factory=list)
+    quick_wins: list[str] = Field(default_factory=list)
+    short_term: list[str] = Field(default_factory=list)
+    architectural: list[str] = Field(default_factory=list)
+    snippets: HardeningSnippets = Field(default_factory=HardeningSnippets)
+
+
+_WEAK_CIPHER_RE = re.compile(r"\b(?:RC4|DES|3DES|NULL|EXPORT|MD5|ANON)\b", re.IGNORECASE)
+_SENSITIVE_ROBOTS_RE = re.compile(r"/(?:admin|internal|backup|api|debug|config|wp-admin|dashboard|private|secret|staging|db|graphql)\b", re.IGNORECASE)
+
+_CDN_LIB_PATTERNS: list[re.Pattern[str]] = [
+    re.compile(r"cdnjs\.cloudflare\.com/ajax/libs/([A-Za-z0-9_.-]+)/(\d+\.\d+\.\d+[\w.-]*)/", re.IGNORECASE),
+    re.compile(r"cdn\.jsdelivr\.net/npm/(@?[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)@(\d+\.\d+\.\d+[\w.-]*)", re.IGNORECASE),
+    re.compile(r"unpkg\.com/(@?[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)@(\d+\.\d+\.\d+[\w.-]*)", re.IGNORECASE),
+    re.compile(r"ajax\.googleapis\.com/ajax/libs/([A-Za-z0-9_.-]+)/(\d+\.\d+\.\d+[\w.-]*)/", re.IGNORECASE),
+    re.compile(r"/([a-z][a-z0-9_.-]{1,28})-(\d+\.\d+\.\d+)(?:\.min)?\.js(?:$|\?)", re.IGNORECASE),
+]
+
+_JS_SINK_RES: list[tuple[str, str, Severity, str, re.Pattern[str]]] = [
+    ("WEB-JS-EVAL", "Dynamic eval()/new Function() in client bundle", Severity.MEDIUM, "CWE-95", re.compile(r"\b(?:eval|new\s+Function)\s*\(")),
+    ("WEB-JS-INNERHTML", "innerHTML/outerHTML assignment in client bundle", Severity.LOW, "CWE-79", re.compile(r"\.(?:innerHTML|outerHTML)\s*=")),
+    ("WEB-JS-DOCWRITE", "document.write() call in client bundle", Severity.LOW, "CWE-79", re.compile(r"\bdocument\.write\s*\(")),
+    ("WEB-JS-POSTMSG-STAR", "postMessage(..., '*') wildcard targetOrigin", Severity.MEDIUM, "CWE-345", re.compile(r"\.postMessage\s*\([^)]{1,120},\s*['\"]\*['\"]\s*\)")),
+    ("WEB-JS-HTTP-API", "Plaintext http:// API URL hardcoded in client JS", Severity.MEDIUM, "CWE-319", re.compile(r"""['"]http://(?!localhost|127\.0\.0\.1|www\.w3\.org|schemas\.)[A-Za-z0-9.-]+(?:/[A-Za-z0-9_./-]*)?['"]""")),
+    ("WEB-JS-STORAGE-AUTH", "localStorage.setItem() with auth/token key in JS bundle", Severity.LOW, "CWE-922", re.compile(r"""localStorage\.setItem\s*\(\s*['"][^'"]*(?:token|jwt|auth|secret|api_?key)[^'"]*['"]""", re.IGNORECASE)),
+]
+_API_PATH_RE = re.compile(r"""['"](/(?:api|v\d|graphql|auth|oauth|admin)[A-Za-z0-9_./{}-]{0,60})['"]""")
+_SOURCEMAP_RE = re.compile(r"//[#@]\s*sourceMappingURL=([^\s]+)")
+
+_TECH_RULES: list[tuple[str, str, str, str, re.Pattern[str]]] = [
+    ("Cloudflare", "cdn", "header", "server", re.compile(r"cloudflare", re.IGNORECASE)),
+    ("Vercel", "cdn", "header", "x-vercel-id", re.compile(r".+")),
+    ("Netlify", "cdn", "header", "server", re.compile(r"netlify", re.IGNORECASE)),
+    ("Nginx", "server", "header", "server", re.compile(r"nginx", re.IGNORECASE)),
+    ("Apache", "server", "header", "server", re.compile(r"apache", re.IGNORECASE)),
+    ("Express", "framework", "header", "x-powered-by", re.compile(r"express", re.IGNORECASE)),
+    ("PHP", "framework", "header", "x-powered-by", re.compile(r"php", re.IGNORECASE)),
+    ("ASP.NET", "framework", "header", "x-powered-by", re.compile(r"asp\.net", re.IGNORECASE)),
+    ("Next.js", "framework", "html", "body", re.compile(r"__NEXT_DATA__|/_next/static/")),
+    ("Nuxt", "framework", "html", "body", re.compile(r"__NUXT__|/_nuxt/")),
+    ("Vite", "framework", "html", "body", re.compile(r"/assets/index-[A-Za-z0-9_-]+\.js|@vite/client")),
+    ("WordPress", "framework", "html", "body", re.compile(r"/wp-content/|generator\" content=\"WordPress", re.IGNORECASE)),
+    ("React", "library", "html", "body", re.compile(r"react-dom|__reactContainer|data-reactroot", re.IGNORECASE)),
+    ("Vue", "library", "html", "body", re.compile(r"data-v-[0-9a-f]{6,}|vue\.runtime", re.IGNORECASE)),
+    ("Angular", "framework", "html", "body", re.compile(r"ng-version=|app-root", re.IGNORECASE)),
+    ("jQuery", "library", "html", "body", re.compile(r"jquery(?:-\d|\.min\.js)", re.IGNORECASE)),
+    ("Bootstrap", "library", "html", "body", re.compile(r"bootstrap(?:\.min)?\.(?:css|js)", re.IGNORECASE)),
+    ("Google Tag Manager / Analytics", "analytics", "html", "body", re.compile(r"googletagmanager\.com|google-analytics\.com|gtag\(")),
+    ("Sentry", "analytics", "html", "body", re.compile(r"sentry\.io|__SENTRY__", re.IGNORECASE)),
+    ("Stripe", "auth", "html", "body", re.compile(r"js\.stripe\.com", re.IGNORECASE)),
+]
+
+
+def _fid(rule: str, target: str) -> str:
+    return f"{rule}-{hashlib.sha256(f'{rule}:{target}'.encode()).hexdigest()[:10]}"
+
+
+def inspect_tls_certificate(url: str, *, validate_url_fn=None, timeout_sec: float = 6.0) -> tuple[TlsInfo, list[SecurityFinding]]:
+    """Perform a read-only TLS handshake on an SSRF-validated HTTPS host and inspect its X.509 certificate."""
+    parsed = urlparse(url)
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
+        return TlsInfo(error="Target is not HTTPS."), []
+    if validate_url_fn is not None:
+        validate_url_fn(url)
+    host = parsed.hostname
+    port = parsed.port or 443
+    findings: list[SecurityFinding] = []
+    try:
+        ctx = ssl.create_default_context()
+        with (
+            socket.create_connection((host, port), timeout=timeout_sec) as raw_sock,
+            ctx.wrap_socket(raw_sock, server_hostname=host) as tls_sock,
+        ):
+            proto = tls_sock.version()
+            cipher_tuple = tls_sock.cipher()
+            cipher_name = cipher_tuple[0] if cipher_tuple else None
+            cipher_bits = int(cipher_tuple[2]) if cipher_tuple and len(cipher_tuple) >= 3 and cipher_tuple[2] else None
+            der = tls_sock.getpeercert(binary_form=True)
+        if not der:
+            return TlsInfo(protocol=proto, cipher=cipher_name, cipher_bits=cipher_bits, error="No peer certificate returned."), []
+        cert = x509.load_der_x509_certificate(der)
+        issuer = cert.issuer.rfc4514_string()
+        subject = cert.subject.rfc4514_string()
+        sans: list[str] = []
+        with contextlib.suppress(x509.ExtensionNotFound):
+            ext = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+            sans = [str(v) for v in ext.value.get_values_for_type(x509.DNSName)[:20]]
+        nb = cert.not_valid_before_utc
+        na = cert.not_valid_after_utc
+        days_left = (na - datetime.now(UTC)).days
+
+        if proto in {"SSLv3", "TLSv1", "TLSv1.1"}:
+            findings.append(SecurityFinding(
+                id=_fid("WEB-TLS-WEAK-PROTO", url), rule_id="WEB-TLS-WEAK-PROTO", category="web",
+                severity=Severity.HIGH, confidence=Confidence.HIGH,
+                title=f"Deprecated TLS protocol negotiated ({proto})",
+                description="TLS versions prior to 1.2 have known cryptographic weaknesses.",
+                remediation="Disable TLS 1.0/1.1 and enforce TLS 1.2+ (prefer TLS 1.3).",
+                file=url, cwe="CWE-327", owasp="A02:2021-Cryptographic Failures", snippet=str(proto), context="web",
+            ))
+        if cipher_name and _WEAK_CIPHER_RE.search(cipher_name):
+            findings.append(SecurityFinding(
+                id=_fid("WEB-TLS-WEAK-CIPHER", url), rule_id="WEB-TLS-WEAK-CIPHER", category="web",
+                severity=Severity.HIGH, confidence=Confidence.HIGH,
+                title=f"Weak TLS cipher suite negotiated ({cipher_name})",
+                description="Weak ciphers expose encrypted sessions to downgrade or brute-force attacks.",
+                remediation="Restrict server cipher suites to modern AEAD suites (AES-GCM, CHACHA20-POLY1305).",
+                file=url, cwe="CWE-327", owasp="A02:2021-Cryptographic Failures", snippet=cipher_name, context="web",
+            ))
+        if days_left < 0:
+            findings.append(SecurityFinding(
+                id=_fid("WEB-TLS-EXPIRED", url), rule_id="WEB-TLS-EXPIRED", category="web",
+                severity=Severity.CRITICAL, confidence=Confidence.HIGH,
+                title="TLS certificate has expired",
+                description=f"Certificate expired {abs(days_left)} day(s) ago ({na.isoformat()}).",
+                remediation="Renew and deploy a valid TLS certificate immediately.",
+                file=url, cwe="CWE-295", owasp="A02:2021-Cryptographic Failures", snippet=na.isoformat(), context="web",
+            ))
+        elif days_left < 30:
+            findings.append(SecurityFinding(
+                id=_fid("WEB-TLS-EXPIRING", url), rule_id="WEB-TLS-EXPIRING", category="web",
+                severity=Severity.MEDIUM, confidence=Confidence.HIGH,
+                title=f"TLS certificate expires soon ({days_left} days)",
+                description=f"Certificate expires on {na.isoformat()}.",
+                remediation="Enable automated certificate renewal (e.g. ACME/Certbot) before expiry.",
+                file=url, cwe="CWE-295", owasp="A02:2021-Cryptographic Failures", snippet=na.isoformat(), context="web",
+            ))
+
+        return TlsInfo(
+            protocol=proto,
+            cipher=cipher_name,
+            cipher_bits=cipher_bits,
+            issuer=issuer[:160],
+            subject=subject[:160],
+            sans=sans,
+            not_before=nb.isoformat().replace("+00:00", "Z"),
+            not_after=na.isoformat().replace("+00:00", "Z"),
+            days_remaining=days_left,
+        ), findings
+    except Exception as exc:
+        return TlsInfo(error=f"{type(exc).__name__}: {str(exc)[:140]}"), []
+
+
+def analyze_csp_directives(csp_value: str | None, url: str) -> tuple[list[CspDirective], list[SecurityFinding]]:
+    """Parse Content-Security-Policy into directives and flag unsafe relaxations."""
+    if not csp_value:
+        return [], []
+    directives: list[CspDirective] = []
+    findings: list[SecurityFinding] = []
+    seen_names: set[str] = set()
+    for part in csp_value.split(";"):
+        toks = part.strip().split()
+        if not toks:
+            continue
+        dname = toks[0].lower()
+        vals = toks[1:]
+        seen_names.add(dname)
+        issues: list[str] = []
+        low_vals = [v.lower() for v in vals]
+        if dname in {"script-src", "default-src"}:
+            if "'unsafe-inline'" in low_vals:
+                issues.append("allows 'unsafe-inline'")
+            if "'unsafe-eval'" in low_vals:
+                issues.append("allows 'unsafe-eval'")
+            if "*" in low_vals:
+                issues.append("wildcard '*' source")
+        if dname == "script-src" and ("data:" in low_vals or "https:" in low_vals):
+            issues.append("broad scheme allowance (data:/https:)")
+        directives.append(CspDirective(directive=dname, values=vals[:12], issues=issues))
+        if issues and dname in {"script-src", "default-src"}:
+            findings.append(SecurityFinding(
+                id=_fid(f"WEB-CSP-{dname.upper()}", url), rule_id=f"WEB-CSP-{dname.upper()}", category="web",
+                severity=Severity.MEDIUM if "'unsafe-eval'" in low_vals or "*" in low_vals else Severity.LOW,
+                confidence=Confidence.HIGH,
+                title=f"Weak CSP {dname} directive ({', '.join(issues)})",
+                description=f"CSP directive '{dname}' weakens XSS script containment.",
+                remediation="Use cryptographic nonces/hashes instead of 'unsafe-inline'/'unsafe-eval' and list explicit script hosts.",
+                file=url, cwe="CWE-693", owasp="A05:2021-Security Misconfiguration",
+                snippet=f"{dname} {' '.join(vals)}"[:140], context="web",
+            ))
+    missing_hard = [d for d in ("object-src", "base-uri", "frame-ancestors") if d not in seen_names]
+    if missing_hard:
+        findings.append(SecurityFinding(
+            id=_fid("WEB-CSP-MISSING-DIR", url), rule_id="WEB-CSP-MISSING-DIR", category="web",
+            severity=Severity.LOW, confidence=Confidence.HIGH,
+            title=f"CSP omits hardening directive(s): {', '.join(missing_hard)}",
+            description="Omitting object-src 'none', base-uri 'self', or frame-ancestors leaves plugin/base-tag/framing gaps.",
+            remediation="Add object-src 'none'; base-uri 'self'; frame-ancestors 'none' (or explicit origins).",
+            file=url, cwe="CWE-693", owasp="A05:2021-Security Misconfiguration",
+            snippet=f"Missing: {', '.join(missing_hard)}", context="web",
+        ))
+    return directives, findings
+
+
+def analyze_hsts(hsts_value: str | None, url: str) -> list[SecurityFinding]:
+    if not hsts_value:
+        return []
+    out: list[SecurityFinding] = []
+    m = re.search(r"max-age=(\d+)", hsts_value, re.IGNORECASE)
+    if m and int(m.group(1)) < 15_768_000:
+        out.append(SecurityFinding(
+            id=_fid("WEB-HSTS-SHORT", url), rule_id="WEB-HSTS-SHORT", category="web",
+            severity=Severity.LOW, confidence=Confidence.HIGH,
+            title=f"HSTS max-age is short ({m.group(1)}s)",
+            description="Short HSTS max-age (< 180 days) reduces downgrade protection window.",
+            remediation="Raise Strict-Transport-Security max-age to at least 31536000 (1 year).",
+            file=url, cwe="CWE-319", owasp="A02:2021-Cryptographic Failures", snippet=hsts_value[:140], context="web",
+        ))
+    return out
+
+
+def fingerprint_tech_stack(hdrs: dict[str, str], html_text: str) -> list[TechSignal]:
+    out: list[TechSignal] = []
+    seen: set[str] = set()
+    for name, cat, kind, field, pat in _TECH_RULES:
+        if name in seen:
+            continue
+        hay = hdrs.get(field, "") if kind == "header" else html_text
+        if hay and pat.search(hay):
+            seen.add(name)
+            ev = f"{field}: {hay[:60]}" if kind == "header" else f"matched /{pat.pattern[:40]}/ in HTML"
+            out.append(TechSignal(name=name, category=cat, evidence=ev))
+    return out
+
+
+def inspect_public_metadata(
+    base_url: str,
+    client: httpx.Client,
+    *,
+    validate_url_fn=None,
+) -> tuple[list[PublicFileCheck], list[SecurityFinding]]:
+    """Read-only check of 3 standard public metadata files: security.txt, robots.txt, sitemap.xml."""
+    parsed = urlparse(base_url)
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    checks: list[PublicFileCheck] = []
+    findings: list[SecurityFinding] = []
+    for path in ("/.well-known/security.txt", "/robots.txt", "/sitemap.xml"):
+        full = urljoin(origin, path)
+        try:
+            if validate_url_fn is not None:
+                validate_url_fn(full)
+            r = client.get(full, headers={"User-Agent": "sbomforge-passive-audit/0.1"}, timeout=6.0)
+            ok = r.status_code == 200 and len(r.content) > 0
+            txt = r.text[:16_000] if ok else ""
+            highlights: list[str] = []
+            if path == "/.well-known/security.txt":
+                if ok and "contact:" in txt.lower():
+                    highlights = [ln.strip()[:100] for ln in txt.splitlines() if ln.lower().startswith(("contact:", "expires:", "policy:"))][:5]
+                    checks.append(PublicFileCheck(path=path, present=True, status_code=r.status_code, detail="RFC 9116 security.txt published.", highlights=highlights))
+                else:
+                    checks.append(PublicFileCheck(path=path, present=False, status_code=r.status_code, detail="No valid RFC 9116 security.txt found."))
+            elif path == "/robots.txt":
+                if ok and ("user-agent:" in txt.lower() or "disallow:" in txt.lower()):
+                    disallowed = [ln.split(":", 1)[1].strip() for ln in txt.splitlines() if ln.lower().startswith("disallow:") and ln.split(":", 1)[1].strip()]
+                    sens = [d for d in disallowed if _SENSITIVE_ROBOTS_RE.search(d)]
+                    highlights = disallowed[:8]
+                    checks.append(PublicFileCheck(path=path, present=True, status_code=r.status_code, detail=f"{len(disallowed)} Disallow rule(s), {len(sens)} sensitive path hint(s).", highlights=highlights))
+                    if sens:
+                        findings.append(SecurityFinding(
+                            id=_fid("WEB-ROBOTS-SENSITIVE", base_url), rule_id="WEB-ROBOTS-SENSITIVE", category="web",
+                            severity=Severity.LOW, confidence=Confidence.HIGH,
+                            title=f"robots.txt advertises {len(sens)} sensitive path hint(s)",
+                            description="Public robots.txt entries reveal admin/internal/API route hints to crawlers.",
+                            remediation="Ensure listed routes enforce strict authentication (robots.txt is not access control).",
+                            file=full, cwe="CWE-200", owasp="A01:2021-Broken Access Control",
+                            snippet=", ".join(sens[:4]), context="web",
+                        ))
+                else:
+                    checks.append(PublicFileCheck(path=path, present=False, status_code=r.status_code, detail="No robots.txt published."))
+            elif path == "/sitemap.xml":
+                if ok and "<loc>" in txt.lower():
+                    locs = re.findall(r"<loc>([^<]+)</loc>", txt, re.IGNORECASE)
+                    checks.append(PublicFileCheck(path=path, present=True, status_code=r.status_code, detail=f"Found {len(locs)} indexed URL(s).", highlights=locs[:6]))
+                else:
+                    checks.append(PublicFileCheck(path=path, present=False, status_code=r.status_code, detail="No sitemap.xml published."))
+        except Exception as exc:
+            checks.append(PublicFileCheck(path=path, present=False, detail=f"Skipped ({type(exc).__name__})."))
+    return checks, findings
+
+
+def detect_client_libraries(script_urls: list[str]) -> list[WebDetectedLib]:
+    libs: list[WebDetectedLib] = []
+    seen: set[tuple[str, str]] = set()
+    for su in script_urls:
+        for pat in _CDN_LIB_PATTERNS:
+            m = pat.search(su)
+            if m:
+                name = m.group(1).strip("/").lower()
+                ver = m.group(2).strip()
+                if (name, ver) in seen:
+                    break
+                seen.add((name, ver))
+                purl = f"pkg:npm/{name}@{ver}"
+                libs.append(WebDetectedLib(name=name, version=ver, purl=purl, source_url=su[:160]))
+                break
+    return libs[:25]
+
+
+def check_client_libs_osv(
+    libs: list[WebDetectedLib],
+    client: httpx.Client,
+    site_url: str,
+) -> list[SecurityFinding]:
+    """Query public OSV.dev batch API for detected third-party frontend CDN/npm library PURLs."""
+    if not libs:
+        return []
+    findings: list[SecurityFinding] = []
+    try:
+        resp = client.post(
+            "https://api.osv.dev/v1/querybatch",
+            json={"queries": [{"package": {"purl": lib.purl}} for lib in libs]},
+            timeout=10.0,
+        )
+        if resp.status_code >= 400:
+            return []
+        results = (resp.json() or {}).get("results") or []
+        for lib, res in zip(libs, results, strict=False):
+            vulns = res.get("vulns") or []
+            if not vulns:
+                continue
+            vids = [str(v.get("id")) for v in vulns if v.get("id")]
+            lib.vuln_count = len(vids)
+            lib.vuln_ids = vids[:8]
+            findings.append(SecurityFinding(
+                id=_fid("WEB-OUTDATED-LIB", f"{lib.name}@{lib.version}"), rule_id="WEB-OUTDATED-LIB", category="web",
+                severity=Severity.HIGH, confidence=Confidence.HIGH,
+                title=f"Vulnerable frontend library: {lib.name}@{lib.version} ({len(vids)} advisory/advisories)",
+                description=f"OSV.dev matched known vulnerabilities ({', '.join(vids[:5])}) for publicly loaded script.",
+                remediation=f"Upgrade {lib.name} to the latest patched release and pin Subresource Integrity (SRI) hashes.",
+                file=lib.source_url or site_url, cwe="CWE-1104", owasp="A06:2021-Vulnerable and Outdated Components",
+                snippet=", ".join(vids[:4]), context="web",
+            ))
+    except Exception:
+        return []
+    return findings
+
+
+def inspect_same_origin_js_bundles(
+    base_url: str,
+    script_urls: list[str],
+    client: httpx.Client,
+    secret_res: list[tuple[str, str, re.Pattern[str]]],
+    *,
+    validate_url_fn=None,
+    max_bundles: int = 4,
+    max_bytes: int = 512 * 1024,
+) -> tuple[list[JsBundleReport], list[SecurityFinding]]:
+    """Fetch up to 4 same-origin JS bundles passively and check for redacted secrets, risky sinks, source maps, and API paths."""
+    base_netloc = urlparse(base_url).netloc.lower()
+    same_origin: list[str] = []
+    seen_urls: set[str] = set()
+    for raw_u in script_urls:
+        abs_u = urljoin(base_url, raw_u)
+        p = urlparse(abs_u)
+        if p.scheme.lower() in {"https", "http"} and p.netloc.lower() == base_netloc and abs_u not in seen_urls:
+            seen_urls.add(abs_u)
+            same_origin.append(abs_u)
+
+    reports: list[JsBundleReport] = []
+    findings: list[SecurityFinding] = []
+    for js_url in same_origin[:max_bundles]:
+        with contextlib.suppress(Exception):
+            if validate_url_fn is not None:
+                validate_url_fn(js_url)
+            r = client.get(js_url, headers={"User-Agent": "sbomforge-passive-audit/0.1"}, timeout=8.0)
+            if r.status_code != 200 or len(r.content) == 0:
+                continue
+            blob = r.content[:max_bytes]
+            txt = blob.decode("utf-8", errors="replace")
+            sha = hashlib.sha256(blob).hexdigest()
+            sm_match = _SOURCEMAP_RE.search(txt)
+            sm_hint = sm_match.group(1)[:120] if sm_match else None
+            if sm_hint:
+                findings.append(SecurityFinding(
+                    id=_fid("WEB-SOURCEMAP-HINT", js_url), rule_id="WEB-SOURCEMAP-HINT", category="web",
+                    severity=Severity.LOW, confidence=Confidence.HIGH,
+                    title="JavaScript bundle references a source map",
+                    description="Source maps can reveal unminified application source code, comments, and internal route structures.",
+                    remediation="Avoid publishing .map files to public production origins (upload privately to error tracking).",
+                    file=js_url, cwe="CWE-540", owasp="A05:2021-Security Misconfiguration",
+                    snippet=f"sourceMappingURL={sm_hint}", context="web",
+                ))
+            sinks_found: list[str] = []
+            for srid, stitle, ssev, scwe, spat in _JS_SINK_RES:
+                m = spat.search(txt)
+                if m:
+                    sinks_found.append(srid)
+                    findings.append(SecurityFinding(
+                        id=_fid(srid, js_url), rule_id=srid, category="web",
+                        severity=ssev, confidence=Confidence.MEDIUM,
+                        title=stitle,
+                        description=f"Matched pattern in served JS bundle {js_url}.",
+                        remediation="Audit the flagged bundle call site for untrusted data flow and replace with safe APIs.",
+                        file=js_url, cwe=scwe, owasp="A03:2021-Injection",
+                        snippet=m.group(0)[:140], context="web",
+                    ))
+            secrets_hit = 0
+            for sec_rule, sec_title, sec_pat in secret_res:
+                m = sec_pat.search(txt)
+                if m:
+                    secrets_hit += 1
+                    val = m.group(1).strip()
+                    red = f"{val[:4]}***{val[-2:]} (len={len(val)})" if len(val) > 8 else "***"
+                    findings.append(SecurityFinding(
+                        id=_fid(f"{sec_rule}-JS", js_url), rule_id=f"{sec_rule}-JS", category="web",
+                        severity=Severity.CRITICAL, confidence=Confidence.HIGH,
+                        title=f"{sec_title} (in JS bundle)",
+                        description="High-confidence credential pattern discovered in publicly served JavaScript (redacted).",
+                        remediation="Remove the secret from frontend code immediately, move server-side, and rotate the key.",
+                        file=js_url, cwe="CWE-798", owasp="A07:2021-Identification and Authentication Failures",
+                        snippet=f"REDACTED: {red}", context="web",
+                    ))
+            api_paths = sorted(set(_API_PATH_RE.findall(txt)))[:20]
+            reports.append(JsBundleReport(
+                url=js_url,
+                size_bytes=len(blob),
+                sha256=sha,
+                source_map_hint=sm_hint,
+                sinks_found=sinks_found,
+                api_endpoints=api_paths,
+                secrets_redacted=secrets_hit,
+            ))
+    return reports, findings
+
+
+def compute_grade_and_fixes(
+    headers_map: dict[str, str],
+    findings: list[SecurityFinding],
+    https_used: bool,
+) -> WebDeepInsights:
+    """Compute a transparent 0-100 score, A+..F letter grade, roadmap, and tailored security-header config snippets."""
+    score = 100
+    deductions: list[ScoreDeduction] = []
+
+    def _deduct(reason: str, pts: int, sev: str) -> None:
+        nonlocal score
+        score -= pts
+        deductions.append(ScoreDeduction(reason=reason, points=-pts, severity=sev))
+
+    if not https_used:
+        _deduct("Site did not serve over HTTPS", 35, "critical")
+
+    seen_rules = {f.rule_id for f in findings}
+    if "WEB-HDR-STRICT_TRANSPORT_SECURITY" in seen_rules:
+        _deduct("Missing Strict-Transport-Security (HSTS)", 10, "medium")
+    if "WEB-HDR-CONTENT_SECURITY_POLICY" in seen_rules:
+        _deduct("Missing Content-Security-Policy (CSP)", 15, "medium")
+    if any(r.startswith("WEB-CSP-") for r in seen_rules):
+        _deduct("Weak/incomplete CSP directives", 8, "medium")
+    if "WEB-HDR-X_CONTENT_TYPE_OPTIONS" in seen_rules:
+        _deduct("Missing X-Content-Type-Options: nosniff", 6, "low")
+    if "WEB-CLICKJACK" in seen_rules:
+        _deduct("Missing X-Frame-Options / frame-ancestors", 6, "low")
+    if "WEB-HDR-REFERRER_POLICY" in seen_rules:
+        _deduct("Missing Referrer-Policy", 4, "low")
+    if "WEB-HDR-PERMISSIONS_POLICY" in seen_rules:
+        _deduct("Missing Permissions-Policy", 4, "low")
+    if "WEB-CORS-CREDS" in seen_rules:
+        _deduct("CORS wildcard '*' with credentials", 20, "high")
+    if any(r.startswith("WEB-SECRET-") for r in seen_rules):
+        _deduct("Exposed credential pattern in client HTML/JS", 30, "critical")
+    if "WEB-OUTDATED-LIB" in seen_rules:
+        _deduct("Vulnerable frontend library matched OSV.dev", 20, "high")
+    if "WEB-TLS-EXPIRED" in seen_rules or "WEB-TLS-WEAK-PROTO" in seen_rules:
+        _deduct("TLS certificate expired or deprecated protocol", 25, "critical")
+    if "WEB-COOKIE-FLAGS" in seen_rules:
+        _deduct("Cookie missing Secure/HttpOnly/SameSite", 8, "medium")
+    if "WEB-MIXED-CONTENT" in seen_rules or "WEB-DEVTOOLS-MIXED-REQ" in seen_rules:
+        _deduct("Mixed HTTP content on HTTPS page", 10, "medium")
+    if "WEB-DEVTOOLS-PAGEERROR" in seen_rules:
+        _deduct("Uncaught runtime JavaScript exception(s)", 6, "medium")
+
+    score = max(0, min(100, score))
+    grade = (
+        "A+" if score >= 95
+        else "A" if score >= 85
+        else "B" if score >= 75
+        else "C" if score >= 60
+        else "D" if score >= 45
+        else "F"
+    )
+
+    # Tailored header recommendations
+    rec_headers: dict[str, str] = {}
+    if https_used and not headers_map.get("strict-transport-security"):
+        rec_headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+    if not headers_map.get("content-security-policy"):
+        rec_headers["Content-Security-Policy"] = "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; img-src 'self' data: https:; script-src 'self'"
+    if not headers_map.get("x-content-type-options"):
+        rec_headers["X-Content-Type-Options"] = "nosniff"
+    if not headers_map.get("x-frame-options") and "frame-ancestors" not in (headers_map.get("content-security-policy") or "").lower():
+        rec_headers["X-Frame-Options"] = "DENY"
+    if not headers_map.get("referrer-policy"):
+        rec_headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if not headers_map.get("permissions-policy"):
+        rec_headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if not headers_map.get("cross-origin-opener-policy"):
+        rec_headers["Cross-Origin-Opener-Policy"] = "same-origin"
+
+    nginx = "\n".join([f'add_header {k} "{v}" always;' for k, v in rec_headers.items()]) or "# All baseline headers already set."
+    vercel_obj = {
+        "headers": [
+            {
+                "source": "/(.*)",
+                "headers": [{"key": k, "value": v} for k, v in rec_headers.items()],
+            }
+        ]
+    }
+    vercel_json = json.dumps(vercel_obj, indent=2)
+    express_helmet = (
+        "import helmet from 'helmet';\n"
+        "app.use(helmet({\n"
+        "  hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },\n"
+        "  contentSecurityPolicy: {\n"
+        "    directives: { defaultSrc: [\"'self'\"], objectSrc: [\"'none'\"], frameAncestors: [\"'none'\"] }\n"
+        "  },\n"
+        "  referrerPolicy: { policy: 'strict-origin-when-cross-origin' }\n"
+        "}));"
+    )
+    fastapi_lines = "\n".join(f'    response.headers.setdefault("{k}", "{v}")' for k, v in rec_headers.items())
+    fastapi_snip = (
+        "@app.middleware('http')\n"
+        "async def security_headers(request, call_next):\n"
+        "    response = await call_next(request)\n"
+        f"{fastapi_lines or '    pass'}\n"
+        "    return response"
+    )
+
+    quick_wins = [f"Add {k}" for k in list(rec_headers.keys())[:4]]
+    short_term = []
+    if "WEB-OUTDATED-LIB" in seen_rules:
+        short_term.append("Upgrade vulnerable CDN/JS libraries flagged by OSV.dev and pin SRI hashes.")
+    if "WEB-COOKIE-FLAGS" in seen_rules:
+        short_term.append("Set Secure, HttpOnly, and SameSite attributes on session/auth cookies.")
+    if "WEB-SOURCEMAP-HINT" in seen_rules:
+        short_term.append("Stop serving public .map files in production bundles.")
+    if not short_term:
+        short_term.append("Publish /.well-known/security.txt (RFC 9116) for vulnerability disclosure.")
+    architectural = [
+        "Enforce nonce-based CSP and eliminate inline scripts/styles.",
+        "Run continuous dependency + SARIF scanning in CI/CD before each release.",
+    ]
+
+    return WebDeepInsights(
+        score=score,
+        grade=grade,
+        deductions=deductions,
+        quick_wins=quick_wins,
+        short_term=short_term,
+        architectural=architectural,
+        snippets=HardeningSnippets(
+            nginx=nginx,
+            vercel_json=vercel_json,
+            express_helmet=express_helmet,
+            fastapi=fastapi_snip,
+        ),
+    )
+
+
+def emit_web_audit_sarif(url: str, findings: list[SecurityFinding]) -> str:
+    """Emit WebAudit findings in OASIS SARIF 2.1.0 format."""
+    rules: dict[str, dict[str, Any]] = {}
+    results: list[dict[str, Any]] = []
+    sev_map = {
+        Severity.CRITICAL: ("error", "9.5"),
+        Severity.HIGH: ("error", "7.5"),
+        Severity.MEDIUM: ("warning", "5.5"),
+        Severity.LOW: ("note", "3.0"),
+        Severity.UNKNOWN: ("note", "1.0"),
+    }
+    for sf in findings:
+        lvl, score = sev_map.get(sf.severity, ("warning", "5.0"))
+        if sf.rule_id not in rules:
+            rules[sf.rule_id] = {
+                "id": sf.rule_id,
+                "name": sf.rule_id,
+                "shortDescription": {"text": sf.title[:160]},
+                "fullDescription": {"text": sf.description},
+                "help": {"text": sf.remediation},
+                "defaultConfiguration": {"level": lvl},
+                "properties": {"security-severity": score, "tags": [t for t in ("security", "web", sf.cwe) if t]},
+            }
+        results.append({
+            "ruleId": sf.rule_id,
+            "level": lvl,
+            "message": {"text": f"{sf.title}. {sf.remediation}"},
+            "locations": [{"physicalLocation": {"artifactLocation": {"uri": sf.file or url}}}],
+            "partialFingerprints": {"primaryLocationLineHash": sf.id},
+        })
+    return json.dumps({
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {"name": "SBOMForge-WebAudit", "version": "0.1.0", "rules": list(rules.values())}},
+            "results": results,
+        }],
+    }, indent=2)

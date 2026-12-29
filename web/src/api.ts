@@ -142,6 +142,73 @@ export interface WebCookieSummary {
   same_site: string;
 }
 
+export interface TlsInfo {
+  protocol?: string | null;
+  cipher?: string | null;
+  cipher_bits?: number | null;
+  issuer?: string | null;
+  subject?: string | null;
+  sans: string[];
+  not_before?: string | null;
+  not_after?: string | null;
+  days_remaining?: number | null;
+  error?: string | null;
+}
+
+export interface CspDirective {
+  directive: string;
+  values: string[];
+  issues: string[];
+}
+
+export interface TechSignal {
+  name: string;
+  category: string;
+  evidence: string;
+}
+
+export interface WebDetectedLib {
+  name: string;
+  version: string;
+  purl: string;
+  source_url: string;
+  vuln_count: number;
+  vuln_ids: string[];
+}
+
+export interface PublicFileCheck {
+  path: string;
+  present: boolean;
+  status_code?: number | null;
+  detail: string;
+  highlights: string[];
+}
+
+export interface JsBundleReport {
+  url: string;
+  size_bytes: number;
+  sha256: string;
+  source_map_hint?: string | null;
+  sinks_found: string[];
+  api_endpoints: string[];
+  secrets_redacted: number;
+}
+
+export interface WebDeepInsights {
+  score: number;
+  grade: string;
+  deductions: Array<{ reason: string; points: number; severity: string }>;
+  quick_wins: string[];
+  short_term: string[];
+  architectural: string[];
+  snippets: {
+    nginx: string;
+    vercel_json: string;
+    express_helmet: string;
+    fastapi: string;
+  };
+}
+
 export interface WebAuditReport {
   url: string;
   final_url: string;
@@ -165,6 +232,13 @@ export interface WebAuditReport {
   third_party_origins?: string[];
   cookies_summary?: WebCookieSummary[];
   storage_keys_flagged?: string[];
+  tls?: TlsInfo | null;
+  csp_directives?: CspDirective[];
+  tech_stack?: TechSignal[];
+  public_files?: PublicFileCheck[];
+  detected_libs?: WebDetectedLib[];
+  js_bundles?: JsBundleReport[];
+  insights?: WebDeepInsights | null;
   ai_triage?: AITriageReport | null;
 }
 
@@ -481,6 +555,38 @@ export async function downloadWebAuditHtml(
   const a = document.createElement('a');
   a.href = objUrl;
   a.download = 'sbomforge-web-audit.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(objUrl);
+}
+
+export async function downloadWebAuditSarif(
+  url: string,
+  opts?: { useBrowser?: boolean; aiTriage?: boolean; model?: string },
+): Promise<void> {
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  const key = getApiKey();
+  if (key) headers.set('X-API-Key', key);
+  const resp = await fetch(`${API_BASE}/web-audit`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      url,
+      use_browser: opts?.useBrowser ?? true,
+      ai_triage: opts?.aiTriage ?? false,
+      report_format: 'sarif',
+      ...(opts?.model ? { model: opts.model } : {}),
+    }),
+  });
+  if (!resp.ok) {
+    throw new ApiError(resp.status, `SARIF export failed (${resp.status})`);
+  }
+  const blob = await resp.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objUrl;
+  a.download = 'sbomforge-web-audit.sarif.json';
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -1,0 +1,101 @@
+"""Tests for deep passive website analysis: CSP/HSTS parsing, tech stack, public metadata, JS bundles, client lib OSV check, grading, snippets, and SARIF."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+
+from sbomforge_core.web_audit import _SECRET_CLIENT_RES, emit_web_audit_html, run_passive_web_audit
+from sbomforge_core.web_deep import (
+    analyze_csp_directives,
+    analyze_hsts,
+    check_client_libs_osv,
+    compute_grade_and_fixes,
+    detect_client_libraries,
+    emit_web_audit_sarif,
+    fingerprint_tech_stack,
+    inspect_public_metadata,
+    inspect_same_origin_js_bundles,
+)
+
+
+def test_csp_hsts_tech_and_client_libs() -> None:
+    dirs, csp_f = analyze_csp_directives("default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'", "https://example.com")
+    assert len(dirs) == 2
+    rules = {f.rule_id for f in csp_f}
+    assert "WEB-CSP-SCRIPT-SRC" in rules
+    assert "WEB-CSP-MISSING-DIR" in rules
+
+    hsts_f = analyze_hsts("max-age=300", "https://example.com")
+    assert hsts_f and hsts_f[0].rule_id == "WEB-HSTS-SHORT"
+
+    tech = fingerprint_tech_stack({"server": "cloudflare", "x-vercel-id": "bom1::abc"}, '<div id="__NEXT_DATA__"></div>')
+    names = {t.name for t in tech}
+    assert {"Cloudflare", "Vercel", "Next.js"} <= names
+
+    libs = detect_client_libraries([
+        "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js",
+        "https://cdn.jsdelivr.net/npm/lodash@4.17.20/lodash.min.js",
+    ])
+    assert {lib.purl for lib in libs} == {"pkg:npm/jquery@3.5.1", "pkg:npm/lodash@4.17.20"}
+
+
+def test_public_metadata_js_bundles_osv_grade_and_sarif() -> None:
+    fake_tok = "ghp_" + "B" * 36
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "api.osv.dev":
+            return httpx.Response(200, json={"results": [{"vulns": [{"id": "GHSA-jquery-test"}]}]})
+        if req.url.path == "/.well-known/security.txt":
+            return httpx.Response(200, text="Contact: mailto:sec@example.com\nExpires: 2027-01-01\n")
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /admin\nDisallow: /public-ok\n")
+        if req.url.path == "/sitemap.xml":
+            return httpx.Response(200, text="<urlset><url><loc>https://example.com/</loc></url></urlset>")
+        if req.url.path == "/assets/app.js":
+            return httpx.Response(
+                200,
+                text=(
+                    f'fetch("/api/v1/users"); window.postMessage("x", "*"); '
+                    f'const k="{fake_tok}"; //# sourceMappingURL=app.js.map'
+                ),
+            )
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/html", "server": "nginx/1.25.0"},
+            text='<html><body><script src="/assets/app.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script></body></html>',
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        pf, pf_f = inspect_public_metadata("https://example.com", client)
+        assert any(p.path == "/.well-known/security.txt" and p.present for p in pf)
+        assert any(f.rule_id == "WEB-ROBOTS-SENSITIVE" for f in pf_f)
+
+        bundles, js_f = inspect_same_origin_js_bundles("https://example.com", ["/assets/app.js"], client, _SECRET_CLIENT_RES)
+        assert len(bundles) == 1
+        assert "/api/v1/users" in bundles[0].api_endpoints
+        assert bundles[0].secrets_redacted == 1
+        assert any(f.rule_id == "WEB-SOURCEMAP-HINT" for f in js_f)
+        assert any(f.rule_id == "WEB-JS-POSTMSG-STAR" for f in js_f)
+        for f in js_f:
+            assert fake_tok not in f.snippet
+
+        libs = detect_client_libraries(["https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js"])
+        lib_f = check_client_libs_osv(libs, client, "https://example.com")
+        assert lib_f and libs[0].vuln_count == 1
+
+        rep = run_passive_web_audit("https://example.com", deep_inspect=False, http_client=client)
+        assert rep.insights is not None
+        insights = compute_grade_and_fixes({}, [*rep.findings, *js_f, *lib_f], https_used=True)
+        assert insights.grade in {"D", "F"}
+        assert "Content-Security-Policy" in insights.snippets.nginx
+        assert "helmet" in insights.snippets.express_helmet
+        assert "Content-Security-Policy" in insights.snippets.vercel_json
+
+        sarif = json.loads(emit_web_audit_sarif("https://example.com", js_f))
+        assert sarif["version"] == "2.1.0"
+        assert len(sarif["runs"][0]["results"]) >= 3
+
+        html_doc = emit_web_audit_html(rep)
+        assert "Grade:" in html_doc

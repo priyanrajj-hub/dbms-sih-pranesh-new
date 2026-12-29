@@ -58,6 +58,7 @@ from sbomforge_core.web_audit import (
     emit_web_audit_html,
     run_passive_web_audit,
 )
+from sbomforge_core.web_deep import emit_web_audit_sarif
 
 _STARTED_AT = time.monotonic()
 
@@ -76,9 +77,11 @@ class AiTriageRequest(BaseModel):
 class WebAuditRequest(BaseModel):
     url: str
     use_browser: bool = True
+    deep_inspect: bool = True
+    check_lib_vulns: bool = True
     ai_triage: bool = False
     model: str | None = None
-    report_format: str = "json"  # json | html
+    report_format: str = "json"  # json | html | sarif
 
 
 class ProgressBus:
@@ -640,21 +643,43 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                 target_url,
                 validate_url_fn=lambda u: validate_public_https_git_url(u, resolve_dns=True),
                 use_browser=body.use_browser,
+                deep_inspect=body.deep_inspect,
+                check_lib_vulns=body.check_lib_vulns,
             )
             if body.ai_triage:
+                ctx = {
+                    "grade": report.insights.grade if report.insights else None,
+                    "score": report.insights.score if report.insights else None,
+                    "tls_protocol": report.tls.protocol if report.tls else None,
+                    "tls_days_remaining": report.tls.days_remaining if report.tls else None,
+                    "tech_stack": [t.name for t in report.tech_stack],
+                    "detected_libs": [f"{lib.name}@{lib.version} (vulns={lib.vuln_count})" for lib in report.detected_libs],
+                    "js_bundles_scanned": len(report.js_bundles),
+                    "api_endpoints_sample": sorted({ep for b in report.js_bundles for ep in b.api_endpoints})[:15],
+                    "console_errors": len(report.console_errors),
+                    "page_errors": len(report.page_errors),
+                }
                 report.ai_triage = triage_web_findings(
                     report.final_url,
                     report.findings,
+                    extra_context=ctx,
                     provider=settings.ai_provider,
                     base_url=settings.ai_url,
                     model=(body.model or settings.ai_model),
                     api_key=settings.ai_api_key,
                 )
-            if body.report_format.lower() == "html":
+            rfmt = body.report_format.lower()
+            if rfmt == "html":
                 return Response(
                     content=emit_web_audit_html(report),
                     media_type="text/html; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="sbomforge-web-audit.html"'},
+                )
+            if rfmt == "sarif":
+                return Response(
+                    content=emit_web_audit_sarif(report.final_url, report.findings),
+                    media_type="application/sarif+json",
+                    headers={"Content-Disposition": 'attachment; filename="sbomforge-web-audit.sarif.json"'},
                 )
             return JSONResponse(content=report.model_dump(mode="json"))
         except SecurityValidationError as exc:

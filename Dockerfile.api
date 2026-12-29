@@ -19,11 +19,18 @@ RUN curl -fsSL --retry 3 --retry-delay 2 -o /tmp/uv-x86_64-unknown-linux-gnu.tar
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
+COPY core/pyproject.toml ./core/pyproject.toml
+COPY cli/pyproject.toml ./cli/pyproject.toml
+COPY api/pyproject.toml ./api/pyproject.toml
+
+# Cache third-party wheels separately so source changes rebuild in seconds
+RUN uv sync --all-packages --frozen --no-dev --no-install-workspace
+
 COPY core/ ./core/
 COPY cli/ ./cli/
 COPY api/ ./api/
 
-RUN uv sync --all-packages --frozen --no-dev
+RUN uv sync --all-packages --frozen --no-dev --no-editable
 
 FROM python:3.13.7-slim AS runtime
 

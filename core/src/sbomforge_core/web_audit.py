@@ -18,6 +18,24 @@ import httpx
 from pydantic import BaseModel, Field
 
 from sbomforge_core.models import AITriageReport, Confidence, SecurityFinding, Severity
+from sbomforge_core.web_deep import (
+    CspDirective,
+    JsBundleReport,
+    PublicFileCheck,
+    TechSignal,
+    TlsInfo,
+    WebDeepInsights,
+    WebDetectedLib,
+    analyze_csp_directives,
+    analyze_hsts,
+    check_client_libs_osv,
+    compute_grade_and_fixes,
+    detect_client_libraries,
+    fingerprint_tech_stack,
+    inspect_public_metadata,
+    inspect_same_origin_js_bundles,
+    inspect_tls_certificate,
+)
 
 _SECRET_CLIENT_RES: list[tuple[str, str, re.Pattern[str]]] = [
     ("WEB-SECRET-AWS", "AWS access key exposed in client HTML/JS", re.compile(r"\b(AKIA[0-9A-Z]{16})\b")),
@@ -78,12 +96,20 @@ class WebAuditReport(BaseModel):
     third_party_origins: list[str] = Field(default_factory=list)
     cookies_summary: list[WebCookieSummary] = Field(default_factory=list)
     storage_keys_flagged: list[str] = Field(default_factory=list)
+    tls: TlsInfo | None = None
+    csp_directives: list[CspDirective] = Field(default_factory=list)
+    tech_stack: list[TechSignal] = Field(default_factory=list)
+    public_files: list[PublicFileCheck] = Field(default_factory=list)
+    detected_libs: list[WebDetectedLib] = Field(default_factory=list)
+    js_bundles: list[JsBundleReport] = Field(default_factory=list)
+    insights: WebDeepInsights | None = None
     ai_triage: AITriageReport | None = None
 
 
 class _HtmlSecurityParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
+        self.all_script_urls: list[str] = []
         self.external_scripts_no_sri: list[str] = []
         self.mixed_content: list[str] = []
         self.insecure_forms: list[str] = []
@@ -98,6 +124,8 @@ class _HtmlSecurityParser(HTMLParser):
                 self.inline_event_handlers += 1
         if t == "script":
             src = ad.get("src", "")
+            if src:
+                self.all_script_urls.append(src)
             if src.startswith("http://"):
                 self.mixed_content.append(f"script:{src[:100]}")
             elif src.startswith(("https://", "//")) and not ad.get("integrity"):
@@ -267,7 +295,8 @@ def _run_browser_devtools_audit(
             page.on("requestfailed", _on_requestfailed)
             page.on("response", _on_response)
 
-            page.goto(target_url, wait_until="networkidle", timeout=int(timeout_sec * 1000))
+            page.goto(target_url, wait_until="load", timeout=int(timeout_sec * 1000))
+            page.wait_for_timeout(1200)
             load_ms = round((time.perf_counter() - t0) * 1000.0, 1)
             final_url = page.url or target_url
 
@@ -346,6 +375,8 @@ def run_passive_web_audit(
     timeout_sec: float = 15.0,
     max_body_bytes: int = 2 * 1024 * 1024,
     use_browser: bool = False,
+    deep_inspect: bool = False,
+    check_lib_vulns: bool = False,
     http_client: httpx.Client | None = None,
 ) -> WebAuditReport:
     """
@@ -584,10 +615,12 @@ def run_passive_web_audit(
             if ("html" in ctype or "javascript" in ctype or "json" in ctype)
             else ""
         )
+        script_urls: list[str] = []
         if "html" in ctype and body_text:
             hp = _HtmlSecurityParser()
             with contextlib.suppress(Exception):
                 hp.feed(body_text)
+            script_urls = hp.all_script_urls
             if https_used and hp.mixed_content:
                 _add_finding(
                     "WEB-MIXED-CONTENT",
@@ -796,6 +829,62 @@ def run_passive_web_audit(
                     "(Playwright or Chrome/Chromium binary not installed). Passive HTTP/HTML inspection completed."
                 )
 
+        # Deep passive inspection: TLS/X.509, CSP/HSTS directives, tech stack, public metadata, JS bundles & client libs
+        csp_directives, csp_findings = analyze_csp_directives(hdrs.get("content-security-policy"), final_url)
+        findings.extend(f for f in csp_findings if f.id not in seen_ids and not seen_ids.add(f.id))
+        hsts_findings = analyze_hsts(hdrs.get("strict-transport-security"), final_url)
+        findings.extend(f for f in hsts_findings if f.id not in seen_ids and not seen_ids.add(f.id))
+        tech_stack = fingerprint_tech_stack(hdrs, body_text)
+        detected_libs = detect_client_libraries([urljoin(final_url, u) for u in script_urls])
+        tls_info: TlsInfo | None = None
+        public_files: list[PublicFileCheck] = []
+        js_bundles: list[JsBundleReport] = []
+
+        if deep_inspect:
+            # Extra isolation header checks (informational)
+            for iso_hdr, iso_detail in (
+                ("Cross-Origin-Opener-Policy", "COOP isolates browsing context against cross-origin window attacks."),
+                ("Cross-Origin-Resource-Policy", "CORP prevents unintended cross-origin reads of responses."),
+            ):
+                iv = hdrs.get(iso_hdr.lower())
+                checks.append(WebHeaderCheck(
+                    header=iso_hdr,
+                    present=bool(iv),
+                    value=iv[:120] if iv else None,
+                    status="pass" if iv else "warn",
+                    detail=f"{iso_hdr} set." if iv else iso_detail,
+                ))
+            if https_used:
+                tls_info, tls_findings = inspect_tls_certificate(final_url, validate_url_fn=validate_url_fn)
+                for tf in tls_findings:
+                    if tf.id not in seen_ids:
+                        seen_ids.add(tf.id)
+                        findings.append(tf)
+            public_files, pf_findings = inspect_public_metadata(final_url, client, validate_url_fn=validate_url_fn)
+            for pf in pf_findings:
+                if pf.id not in seen_ids:
+                    seen_ids.add(pf.id)
+                    findings.append(pf)
+            if script_urls:
+                js_bundles, js_findings = inspect_same_origin_js_bundles(
+                    final_url,
+                    script_urls,
+                    client,
+                    _SECRET_CLIENT_RES,
+                    validate_url_fn=validate_url_fn,
+                )
+                for jf in js_findings:
+                    if jf.id not in seen_ids:
+                        seen_ids.add(jf.id)
+                        findings.append(jf)
+            if check_lib_vulns and detected_libs:
+                lib_findings = check_client_libs_osv(detected_libs, client, final_url)
+                for lf in lib_findings:
+                    if lf.id not in seen_ids:
+                        seen_ids.add(lf.id)
+                        findings.append(lf)
+
+        insights = compute_grade_and_fixes(hdrs, findings, https_used)
         passed = sum(1 for c in checks if c.status == "pass")
         return WebAuditReport(
             url=url,
@@ -820,6 +909,13 @@ def run_passive_web_audit(
             third_party_origins=third_party_origins,
             cookies_summary=cookies_summary,
             storage_keys_flagged=storage_keys_flagged,
+            tls=tls_info,
+            csp_directives=csp_directives,
+            tech_stack=tech_stack,
+            public_files=public_files,
+            detected_libs=detected_libs,
+            js_bundles=js_bundles,
+            insights=insights,
         )
     finally:
         if owns_client:
@@ -847,6 +943,28 @@ def emit_web_audit_html(report: WebAuditReport) -> str:
             + "".join(f"<li><strong>[network]</strong> {esc(e)}</li>" for e in report.failed_requests)
         )
         err_section = f"<h2>Chrome DevTools Runtime Signals</h2><ul>{items}</ul>"
+    grade_html = (
+        f" | Grade: <strong>{esc(report.insights.grade)} ({report.insights.score}/100)</strong>"
+        if report.insights
+        else ""
+    )
+    tls_html = ""
+    if report.tls and report.tls.protocol:
+        tls_html = (
+            f"<h2>TLS &amp; Certificate</h2><p class='meta'>"
+            f"Protocol: <code>{esc(report.tls.protocol)}</code> | Cipher: <code>{esc(report.tls.cipher or '')}</code> | "
+            f"Issuer: <code>{esc(report.tls.issuer or '')}</code> | Expires in: <strong>{report.tls.days_remaining} day(s)</strong></p>"
+        )
+    libs_html = ""
+    if report.detected_libs:
+        lrows = "".join(
+            f"<tr><td>{esc(lib.name)}</td><td>{esc(lib.version)}</td><td><code>{esc(lib.purl)}</code></td><td>{lib.vuln_count}</td></tr>"
+            for lib in report.detected_libs
+        )
+        libs_html = f"<h2>Detected Client Libraries</h2><table><thead><tr><th>Library</th><th>Version</th><th>PURL</th><th>CVEs</th></tr></thead><tbody>{lrows}</tbody></table>"
+    snip_html = ""
+    if report.insights and report.insights.snippets.nginx:
+        snip_html = f"<h2>Recommended Security Headers (Nginx)</h2><pre style='background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow-x:auto'>{esc(report.insights.snippets.nginx)}</pre>"
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -868,17 +986,20 @@ def emit_web_audit_html(report: WebAuditReport) -> str:
 <body>
   <h1>SBOMForge Passive Web Audit</h1>
   <div class="meta">
-    Target: <code>{esc(report.final_url)}</code> | HTTP {report.status_code} |
+    Target: <code>{esc(report.final_url)}</code> | HTTP {report.status_code}{grade_html} |
     Headers: {report.checks_passed}/{report.checks_total} |
     DevTools: {esc(report.browser_engine or 'not run')} |
     Checked: {esc(report.checked_at)}
   </div>
   <p class="meta">{esc(report.browser_note or '')}</p>
+  {tls_html}
   <h2>Security Headers</h2>
   <table><thead><tr><th>Header</th><th>Status</th><th>Detail</th></tr></thead><tbody>{hdr_rows}</tbody></table>
+  {libs_html}
   <h2>Findings ({len(report.findings)})</h2>
   <table><thead><tr><th>Rule</th><th>Severity</th><th>Finding &amp; Remediation</th><th>Evidence</th></tr></thead><tbody>{finding_rows}</tbody></table>
   {err_section}
+  {snip_html}
 </body>
 </html>
 """

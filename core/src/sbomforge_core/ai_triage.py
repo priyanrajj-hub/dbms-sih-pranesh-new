@@ -386,6 +386,7 @@ def triage_web_findings(
     target_url: str,
     findings: list[SecurityFinding],
     *,
+    extra_context: dict[str, Any] | None = None,
     provider: str = "",
     base_url: str = "",
     model: str = "",
@@ -439,7 +440,10 @@ def triage_web_findings(
         }
         entries.append(rec)
         truth[f.id] = rec
-    user_prompt = json.dumps({"target_url": target_url, "findings": entries}, indent=2)
+    prompt_obj: dict[str, Any] = {"target_url": target_url, "findings": entries}
+    if extra_context:
+        prompt_obj["site_context"] = extra_context
+    user_prompt = json.dumps(prompt_obj, indent=2)
     try:
         parsed = _call_llm_json(
             provider=prov,
