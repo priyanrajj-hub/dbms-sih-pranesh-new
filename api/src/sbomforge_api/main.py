@@ -145,6 +145,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         tmp_dir = Path(tempfile.mkdtemp(prefix="sbomforge-api-"))
         clone_ms: float | None = None
+        fetch_meta: dict[str, object] = {}
         try:
             bus.push(scan_id, "prepare", "Preparing isolated temporary workspace")
             if source_type == "zip" and zip_temp_file is not None:
@@ -169,8 +170,8 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                     bus.push(scan_id, "clone", "Cloning validated public HTTPS repository")
                     clone_ms = clone_public_repo(git_url, target, timeout_sec=settings.git_timeout_sec)
                 else:
-                    bus.push(scan_id, "clone", "Fetching public GitHub archive over HTTPS")
-                    clone_ms = download_github_repo_zip(
+                    bus.push(scan_id, "clone", "Fetching public GitHub repository over HTTPS")
+                    clone_ms, fetch_meta = download_github_repo_zip(
                         git_url,
                         target,
                         max_download_bytes=max(settings.max_upload_bytes, 25 * 1024 * 1024),
@@ -196,6 +197,8 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             result.metadata.root_path = source_label
             if clone_ms is not None:
                 result.metadata.extra["clone_ms"] = clone_ms
+            if fetch_meta:
+                result.metadata.extra.update(fetch_meta)
             vuln_ms = result.metadata.extra.get("vuln_lookup_ms")
 
             storage.save_scan(

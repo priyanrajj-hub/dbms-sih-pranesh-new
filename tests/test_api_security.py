@@ -188,7 +188,7 @@ def test_github_archive_fallback_and_redirect_ssrf(tmp_path: Path, monkeypatch: 
 
     dest = tmp_path / "repo"
     with httpx.Client(transport=httpx.MockTransport(ok_handler), follow_redirects=False) as client:
-        ms = download_github_repo_zip(
+        ms, meta = download_github_repo_zip(
             "https://github.com/org/repo",
             dest,
             max_download_bytes=2 * 1024 * 1024,
@@ -199,7 +199,45 @@ def test_github_archive_fallback_and_redirect_ssrf(tmp_path: Path, monkeypatch: 
             http_client=client,
         )
     assert ms >= 0.0
+    assert meta["github_fetch_mode"] == "zipball"
     assert (dest / "package.json").is_file()
+
+    # Large zipball (content-length over cap) triggers sparse GitHub Trees + raw fallback skipping binaries
+    def sparse_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "codeload.github.com":
+            return httpx.Response(200, headers={"content-length": str(99 * 1024 * 1024)}, content=b"")
+        if request.url.host == "api.github.com" and "/git/trees/" in request.url.path:
+            return httpx.Response(
+                200,
+                json={
+                    "truncated": False,
+                    "tree": [
+                        {"type": "blob", "path": "models/big.glb", "size": 50_000_000},
+                        {"type": "blob", "path": "package.json", "size": 80},
+                        {"type": "blob", "path": "../escape.json", "size": 10},
+                    ],
+                },
+            )
+        if request.url.host == "raw.githubusercontent.com" and request.url.path.endswith("/package.json"):
+            return httpx.Response(200, content=b'{"name":"sparse-demo","version":"1.0.0"}')
+        return httpx.Response(404)
+
+    sparse_dest = tmp_path / "repo_sparse"
+    with httpx.Client(transport=httpx.MockTransport(sparse_handler), follow_redirects=False) as client:
+        _ms2, meta2 = download_github_repo_zip(
+            "https://github.com/org/repo",
+            sparse_dest,
+            max_download_bytes=5 * 1024 * 1024,
+            max_uncompressed_bytes=5 * 1024 * 1024,
+            max_files=50,
+            max_compression_ratio=20,
+            resolve_dns=False,
+            http_client=client,
+        )
+    assert meta2["github_fetch_mode"] == "sparse_tree"
+    assert meta2["sparse_files_fetched"] == 1
+    assert (sparse_dest / "package.json").is_file()
+    assert not (sparse_dest / "models" / "big.glb").exists()
 
     def evil_redirect(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(302, headers={"location": "https://127.0.0.1/secret.zip"})

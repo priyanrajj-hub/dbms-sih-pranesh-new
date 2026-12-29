@@ -287,6 +287,19 @@ export function NewScanPage() {
                 </div>
               </div>
 
+              {checkVulns && offline && (
+                <div
+                  className="rounded-[4px] border px-3.5 py-2 text-xs"
+                  style={{
+                    borderColor: 'var(--warn-border)',
+                    backgroundColor: 'var(--warn-soft)',
+                    color: 'var(--warn)',
+                  }}
+                >
+                  Both <strong>OSV check</strong> and <strong>Offline cache</strong> are enabled — outbound OSV.dev lookups are disabled, so uncached packages will report <code className="font-mono">not_checked</code>. Uncheck Offline cache for live advisories.
+                </div>
+              )}
+
               {error && (
                 <div
                   role="alert"
