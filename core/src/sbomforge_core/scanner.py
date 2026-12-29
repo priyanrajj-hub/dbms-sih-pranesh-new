@@ -30,6 +30,7 @@ from sbomforge_core.models import (
 from sbomforge_core.parsers import get_parsers
 from sbomforge_core.parsers.base import ParseContext, ParseResult, make_purl
 from sbomforge_core.policy import evaluate_policy
+from sbomforge_core.repo_intel import run_repo_intel
 from sbomforge_core.resolve import merge_parse_results
 from sbomforge_core.security_scan import run_security_scan
 from sbomforge_core.storage import Storage
@@ -246,6 +247,11 @@ def scan_project(
     if run_sast:
         _emit("sast", "Running static SAST, redacted secret, and Dockerfile/Compose checks")
         scan.security = run_security_scan(root, files)
+        _emit("intel", "Discovering deployments (Vercel/Netlify/Firebase/etc.), leak artifacts, and config errors")
+        intel_summary, intel_findings = run_repo_intel(root, files, existing_findings=scan.security.findings)
+        scan.repo_intel = intel_summary
+        if intel_findings:
+            scan.security.findings.extend(intel_findings)
         _emit("taint", "Tracing AST source-to-sink call chains, API auth guards, and agent configs")
         taint_findings = run_taint_and_api_audit(
             root,

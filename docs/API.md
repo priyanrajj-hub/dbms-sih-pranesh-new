@@ -18,9 +18,10 @@ Verification uses constant-time `hmac.compare_digest`. If `SBOMFORGE_API_KEY` is
 | `GET` | `/api/v1/scans?limit=100` | Yes | List persisted scans from SQLite/PostgreSQL |
 | `GET` | `/api/v1/scans/{id}` | Yes | Full canonical `ScanResult` JSON (components, graph edges, evidence, NTIA, policy, security, ai_triage, undeclared imports) |
 | `GET` | `/api/v1/scans/{id}/events` | Yes | Server-Sent Events (SSE) stream of scan lifecycle stages |
-| `GET` | `/api/v1/scans/{id}/sbom?format=` | Yes | Download SBOM/report: `cyclonedx-json`, `cyclonedx-1.6-json`, `cyclonedx-xml`, `cyclonedx-1.6-xml`, `spdx-json`, `spdx-tv`, `vex-json`, `vex-xml`, `sarif`, `csv`, `html` |
+| `GET` | `/api/v1/scans/{id}/sbom?format=` | Yes | Download SBOM/report: `cyclonedx-json`, `cyclonedx-1.6-json`, `cyclonedx-xml`, `cyclonedx-1.6-xml`, `spdx-json`, `spdx-tv`, `vex-json`, `vex-xml`, `sarif`, `disclosure-md`, `csv`, `html` |
 | `GET` | `/api/v1/scans/{id}/vulnerabilities` | Yes | Vulnerability summary (`checked`, `offline`, `skipped_first_party`, `component_status` tri-state map, `findings` incl. CISA KEV & EPSS) |
-| `GET` | `/api/v1/scans/{id}/security` | Yes | Multi-language SAST (Python AST, JS/TS tree-sitter, Go, Java, C/C++, Rust, PHP, Ruby, C#, Kotlin, Scala, Swift, Shell, SQL), redacted secrets, and IaC/CI/K8s/Terraform/Nginx/npm lifecycle findings |
+| `GET` | `/api/v1/scans/{id}/security` | Yes | Multi-language SAST, AST taint, API auth checks, deployments, leaks, bugs, redacted secrets, and IaC/CI/K8s/Terraform/Nginx findings |
+| `GET` | `/api/v1/scans/{id}/intel` | Yes | Discovered deployments (Vercel, Netlify, Firebase, Cloudflare, Fly, Render, Next.js), live URLs, exposed sensitive artifacts, config syntax errors |
 | `POST` | `/api/v1/scans/{id}/ai-triage` | Yes | Grounded open-source AI triage (Ollama or OpenAI-compatible open-weight model) with optional `{"model": "..."}` override and honest `deterministic-rules` fallback |
 | `POST` | `/api/v1/scans/{id}/ai-consensus` | Yes | Runs 2–3 local open-weight models sequentially against redacted findings to produce agreement % and consensus verdicts (`unanimous_risk`, `majority_risk`, `split_review`, `likely_benign`) |
 | `POST` | `/api/v1/scans/{id}/ai-chat` | Yes | Grounded defensive security copilot chat strictly over the scan's redacted dossier |

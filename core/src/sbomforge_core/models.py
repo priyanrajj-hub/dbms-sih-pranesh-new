@@ -138,7 +138,7 @@ class VulnerabilityFinding(BaseModel):
 class SecurityFinding(BaseModel):
     id: str
     rule_id: str
-    category: str  # sast | taint | api | secret | iac | web | ai_deep
+    category: str  # sast | taint | api | secret | iac | web | ai_deep | deployment | leak | bug
     severity: Severity = Severity.MEDIUM
     confidence: Confidence = Confidence.MEDIUM
     title: str
@@ -160,6 +160,35 @@ class SecuritySummary(BaseModel):
     checked: bool = False
     files_scanned: int = 0
     findings: list[SecurityFinding] = Field(default_factory=list)
+
+
+class DeploymentTarget(BaseModel):
+    platform: str  # vercel | netlify | firebase | cloudflare | fly | render | railway | gcp_appengine | heroku | nextjs | docker
+    config_file: str
+    name: str | None = None
+    project_id: str | None = None
+    urls: list[str] = Field(default_factory=list)
+    details: list[str] = Field(default_factory=list)
+    issues: list[str] = Field(default_factory=list)
+
+
+class ExposedArtifact(BaseModel):
+    file: str
+    kind: str  # env_file | private_key | database_dump | credential_file | infra_state | backup_file | auth_config
+    severity: Severity = Severity.HIGH
+    size_bytes: int = 0
+    detail: str = ""
+
+
+class RepoIntelSummary(BaseModel):
+    checked: bool = False
+    deployments: list[DeploymentTarget] = Field(default_factory=list)
+    live_urls: list[str] = Field(default_factory=list)
+    exposed_artifacts: list[ExposedArtifact] = Field(default_factory=list)
+    config_errors: list[str] = Field(default_factory=list)
+    leak_signals_count: int = 0
+    high_entropy_hits: int = 0
+    bug_error_hits: int = 0
 
 
 class AITriageItem(BaseModel):
@@ -248,6 +277,7 @@ class ScanResult(BaseModel):
     edges: list[DependencyEdge] = Field(default_factory=list)
     vulnerabilities: VulnerabilitySummary = Field(default_factory=VulnerabilitySummary)
     security: SecuritySummary = Field(default_factory=SecuritySummary)
+    repo_intel: RepoIntelSummary = Field(default_factory=RepoIntelSummary)
     ai_triage: AITriageReport | None = None
     policy: PolicyResult = Field(default_factory=PolicyResult)
     ntia: NTIAReport | None = None

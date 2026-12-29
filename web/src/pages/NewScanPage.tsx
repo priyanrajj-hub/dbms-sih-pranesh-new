@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, FileArchive, GitBranch, Globe, Loader2, Upload } from 'lucide-react';
 import { AUTH_CHANGE_EVENT, ApiError, fetchAiModels, fetchHealth, openApiKeyModal, runWebAudit, streamScanEvents, submitScan, type WebAuditReport } from '../api';
 import { WebAuditPanel } from '../components/WebAuditPanel';
@@ -11,10 +11,15 @@ interface StageEvent {
 
 export function NewScanPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'zip' | 'git' | 'web'>('zip');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const initialUrl = searchParams.get('url') || '';
+  const [mode, setMode] = useState<'zip' | 'git' | 'web'>(
+    initialTab === 'web' ? 'web' : initialTab === 'git' ? 'git' : 'zip',
+  );
   const [file, setFile] = useState<File | null>(null);
-  const [gitUrl, setGitUrl] = useState('');
-  const [webUrl, setWebUrl] = useState('');
+  const [gitUrl, setGitUrl] = useState(initialTab === 'git' ? initialUrl : '');
+  const [webUrl, setWebUrl] = useState(initialTab === 'web' ? initialUrl : '');
   const [webAudit, setWebAudit] = useState<WebAuditReport | null>(null);
   const [useBrowser, setUseBrowser] = useState(true);
   const [webAiTriage, setWebAiTriage] = useState(false);

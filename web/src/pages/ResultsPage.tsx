@@ -73,6 +73,7 @@ const EXPORT_GROUPS = [
     items: [
       { fmt: 'vex-json', ext: 'vex.json', label: 'VDR/VEX JSON' },
       { fmt: 'sarif', ext: 'sarif.json', label: 'SARIF 2.1.0 JSON' },
+      { fmt: 'disclosure-md', ext: 'disclosure.md', label: 'Disclosure report (MD)' },
       { fmt: 'csv', ext: 'csv', label: 'CSV inventory' },
       { fmt: 'html', ext: 'html', label: 'HTML report (offline)' },
     ],
@@ -96,7 +97,7 @@ export function ResultsPage() {
   const [ecoFilter, setEcoFilter] = useState('all');
   const [vulnFilter, setVulnFilter] = useState('all');
   const [selected, setSelected] = useState<ComponentItem | null>(null);
-  const [tab, setTab] = useState<'table' | 'graph' | 'vulns' | 'security' | 'triage'>('table');
+  const [tab, setTab] = useState<'table' | 'graph' | 'vulns' | 'security' | 'intel' | 'triage'>('table');
   const [vulnSeverityFilter, setVulnSeverityFilter] = useState('all');
   const [secCategoryFilter, setSecCategoryFilter] = useState('all');
   const [triageLoading, setTriageLoading] = useState(false);
@@ -520,6 +521,13 @@ export function ResultsPage() {
             { key: 'graph' as const, label: 'Dependency graph', count: String(scan.edges.length) },
             { key: 'vulns' as const, label: 'Vulnerabilities', count: vulnsChecked ? String(vulnCount) : '—' },
             { key: 'security' as const, label: 'Code & config', count: secChecked ? String(secCount) : '—' },
+            {
+              key: 'intel' as const,
+              label: 'Deployments & leaks',
+              count: scan.repo_intel?.checked
+                ? String((scan.repo_intel.deployments?.length || 0) + (scan.repo_intel.exposed_artifacts?.length || 0))
+                : '—',
+            },
             { key: 'triage' as const, label: 'AI triage', count: triageReport ? String(triageReport.items.length) : 'run' },
           ].map((t) => (
             <button
@@ -572,6 +580,9 @@ export function ResultsPage() {
               <option value="ai_deep">Deep AI (line-audited)</option>
               <option value="sast">SAST</option>
               <option value="secret">Secrets (redacted)</option>
+              <option value="deployment">Deployments (Vercel/Netlify/etc.)</option>
+              <option value="leak">Data leaks &amp; artifacts</option>
+              <option value="bug">Config &amp; error bugs</option>
               <option value="iac">IaC / K8s / CI</option>
             </select>
           </div>
@@ -1001,6 +1012,158 @@ export function ResultsPage() {
                   </tbody>
                 </table>
               </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {tab === 'intel' && (
+        <div className="space-y-5 text-xs">
+          {!scan.repo_intel?.checked ? (
+            <div className="panel rounded-[6px] p-6">
+              <p className="text-sm font-medium">Deployment &amp; leak intelligence was not captured for this scan.</p>
+              <p className="mt-1 text-[var(--ink-secondary)]">
+                Re-scan the repository to detect Vercel, Netlify, Firebase, Cloudflare, Fly.io, Render, and Next.js configs, discovered live URLs, committed sensitive artifacts, and syntax/config errors.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="panel grid grid-cols-2 divide-x divide-y divide-[var(--border)] overflow-hidden rounded-[6px] sm:grid-cols-5 sm:divide-y-0">
+                {[
+                  { label: 'Platforms', value: String(scan.repo_intel.deployments.length) },
+                  { label: 'Live URLs', value: String(scan.repo_intel.live_urls.length) },
+                  {
+                    label: 'Exposed files',
+                    value: String(scan.repo_intel.exposed_artifacts.length),
+                    tone: scan.repo_intel.exposed_artifacts.length > 0 ? 'var(--danger)' : 'var(--ok)',
+                  },
+                  {
+                    label: 'Leak signals',
+                    value: String(scan.repo_intel.leak_signals_count),
+                    tone: scan.repo_intel.leak_signals_count > 0 ? 'var(--warn)' : 'var(--ok)',
+                  },
+                  {
+                    label: 'Config / bug hits',
+                    value: String(scan.repo_intel.bug_error_hits),
+                    tone: scan.repo_intel.bug_error_hits > 0 ? 'var(--warn)' : 'var(--ok)',
+                  },
+                ].map((c) => (
+                  <div key={c.label} className="px-4 py-3">
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">{c.label}</div>
+                    <div className="tabular mt-1 text-xl font-semibold" style={{ color: c.tone || 'var(--ink)' }}>{c.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2">
+                <h2 className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                  Detected deployment platforms ({scan.repo_intel.deployments.length})
+                </h2>
+                {scan.repo_intel.deployments.length === 0 ? (
+                  <div className="panel rounded-[6px] p-5 text-[var(--ink-muted)]">
+                    No Vercel, Netlify, Firebase, Cloudflare, Fly.io, Render, Next.js, or Docker deployment configs detected.
+                  </div>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {scan.repo_intel.deployments.map((d, idx) => (
+                      <div key={`${d.platform}-${d.config_file}-${idx}`} className="panel space-y-2 rounded-[6px] p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-semibold uppercase text-[var(--ink)]">{d.platform}</span>
+                          <span className="font-mono text-[11px] text-[var(--ink-muted)]">{d.config_file}</span>
+                        </div>
+                        {(d.name || d.project_id) && (
+                          <div className="font-mono text-[11px] text-[var(--ink-secondary)]">
+                            {d.name ? `name: ${d.name}` : ''}{d.name && d.project_id ? ' · ' : ''}{d.project_id ? `projectId: ${d.project_id}` : ''}
+                          </div>
+                        )}
+                        {d.details.length > 0 && (
+                          <div className="text-[11px] text-[var(--ink-secondary)]">{d.details.join(' · ')}</div>
+                        )}
+                        {d.issues.length > 0 ? (
+                          <ul className="space-y-0.5 text-[11px]" style={{ color: 'var(--warn)' }}>
+                            {d.issues.map((iss, ii) => <li key={ii}>• {iss}</li>)}
+                          </ul>
+                        ) : (
+                          <div className="font-mono text-[10px]" style={{ color: 'var(--ok)' }}>No config issues flagged</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {scan.repo_intel.live_urls.length > 0 && (
+                <div className="panel space-y-2 rounded-[6px] p-4">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                    Live deployment URLs referenced in repo ({scan.repo_intel.live_urls.length})
+                  </div>
+                  <ul className="divide-y divide-[var(--border)]">
+                    {scan.repo_intel.live_urls.map((u) => (
+                      <li key={u} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                        <a href={u} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 truncate font-mono text-[11px] text-[var(--accent)] hover:underline">
+                          {u} <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                        <Link
+                          to={`/scan?tab=web&url=${encodeURIComponent(u)}`}
+                          className="btn-secondary rounded-[4px] px-2.5 py-1 font-mono text-[10px] font-medium shrink-0"
+                        >
+                          Passive audit →
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="panel overflow-x-auto rounded-[6px]">
+                <div className="border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                  Exposed sensitive artifacts ({scan.repo_intel.exposed_artifacts.length})
+                </div>
+                <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {scan.repo_intel.exposed_artifacts.length === 0 ? (
+                      <tr>
+                        <td className="px-4 py-6 text-center text-[var(--ink-muted)]">
+                          No committed .env, private key, DB dump, .tfstate, or credential files detected.
+                        </td>
+                      </tr>
+                    ) : (
+                      scan.repo_intel.exposed_artifacts.map((a) => (
+                        <tr key={a.file}>
+                          <td className="px-4 py-2.5 font-mono text-[11px] font-medium text-[var(--ink)]">{a.file}</td>
+                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[10px] uppercase text-[var(--ink-muted)]">{a.kind}</td>
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <span
+                              className="inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
+                              style={{
+                                backgroundColor: SEV_STYLE[a.severity].bg,
+                                color: SEV_STYLE[a.severity].color,
+                                borderColor: SEV_STYLE[a.severity].border,
+                              }}
+                            >
+                              {a.severity}
+                            </span>
+                          </td>
+                          <td className="tabular whitespace-nowrap px-3 py-2.5 font-mono text-[10px] text-[var(--ink-muted)]">{a.size_bytes} B</td>
+                          <td className="px-3 py-2.5 text-[var(--ink-secondary)]">{a.detail}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {scan.repo_intel.config_errors.length > 0 && (
+                <div
+                  className="rounded-[6px] border p-4 space-y-1 text-xs"
+                  style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+                >
+                  <div className="font-mono text-[11px] uppercase tracking-wider font-medium">Configuration syntax errors</div>
+                  {scan.repo_intel.config_errors.map((ce, i) => (
+                    <div key={i} className="font-mono text-[11px]">{ce}</div>
+                  ))}
+                </div>
+              )}
             </>
           )}
         </div>

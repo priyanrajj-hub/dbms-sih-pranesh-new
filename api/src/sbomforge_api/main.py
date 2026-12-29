@@ -55,6 +55,7 @@ from sbomforge_core.ai_hub import (
 from sbomforge_core.ai_triage import list_ollama_models, run_ai_triage, triage_web_findings
 from sbomforge_core.diff import diff_sbom_contents, diff_scan_results
 from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
+from sbomforge_core.emit.disclosure import emit_disclosure_markdown
 from sbomforge_core.emit.reports import emit_csv, emit_html
 from sbomforge_core.emit.sarif import emit_sarif
 from sbomforge_core.emit.spdx import emit_spdx
@@ -673,6 +674,12 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                 media_type="application/sarif+json",
                 headers={"Content-Disposition": f'attachment; filename="{name_slug}.sarif.json"'},
             )
+        if fmt in {"disclosure-md", "disclosure"}:
+            return Response(
+                content=emit_disclosure_markdown(scan),
+                media_type="text/markdown; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{name_slug}-disclosure.md"'},
+            )
         raise HTTPException(status_code=400, detail=f"Unsupported format: {format}")
 
     @app.get("/api/v1/scans/{scan_id}/vulnerabilities", tags=["scans"], dependencies=[Depends(require_auth)])
@@ -690,6 +697,14 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Completed scan not found.")
         scan = ScanResult.model_validate_json(rec.result_json)
         return scan.security.model_dump(mode="json")
+
+    @app.get("/api/v1/scans/{scan_id}/intel", tags=["scans"], dependencies=[Depends(require_auth)])
+    def get_repo_intel(scan_id: str) -> dict[str, Any]:
+        rec = storage.get_scan(scan_id)
+        if rec is None or rec.status != "completed":
+            raise HTTPException(status_code=404, detail="Completed scan not found.")
+        scan = ScanResult.model_validate_json(rec.result_json)
+        return scan.repo_intel.model_dump(mode="json")
 
     @app.post("/api/v1/scans/{scan_id}/ai-triage", tags=["scans"], dependencies=[Depends(require_auth)])
     def ai_triage_endpoint(scan_id: str, body: AiTriageRequest | None = None) -> dict[str, Any]:

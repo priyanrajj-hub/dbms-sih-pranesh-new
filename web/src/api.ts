@@ -84,7 +84,7 @@ export interface VulnerabilitySummary {
 export interface SecurityFinding {
   id: string;
   rule_id: string;
-  category: 'sast' | 'taint' | 'api' | 'ai_deep' | 'secret' | 'iac' | 'web' | string;
+  category: 'sast' | 'taint' | 'api' | 'ai_deep' | 'secret' | 'iac' | 'web' | 'deployment' | 'leak' | 'bug' | string;
   severity: Severity;
   confidence: Confidence;
   title: string;
@@ -106,6 +106,35 @@ export interface SecuritySummary {
   checked: boolean;
   files_scanned: number;
   findings: SecurityFinding[];
+}
+
+export interface DeploymentTarget {
+  platform: string;
+  config_file: string;
+  name?: string | null;
+  project_id?: string | null;
+  urls: string[];
+  details: string[];
+  issues: string[];
+}
+
+export interface ExposedArtifact {
+  file: string;
+  kind: string;
+  severity: Severity;
+  size_bytes: number;
+  detail: string;
+}
+
+export interface RepoIntelSummary {
+  checked: boolean;
+  deployments: DeploymentTarget[];
+  live_urls: string[];
+  exposed_artifacts: ExposedArtifact[];
+  config_errors: string[];
+  leak_signals_count: number;
+  high_entropy_hits: number;
+  bug_error_hits: number;
 }
 
 export interface AITriageItem {
@@ -304,6 +333,7 @@ export interface ScanResult {
   edges: DependencyEdge[];
   vulnerabilities: VulnerabilitySummary;
   security?: SecuritySummary;
+  repo_intel?: RepoIntelSummary;
   ai_triage?: AITriageReport | null;
   policy: PolicyResult;
   ntia?: NTIAReport | null;

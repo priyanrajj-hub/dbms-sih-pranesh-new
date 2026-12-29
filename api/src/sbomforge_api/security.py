@@ -57,12 +57,30 @@ _SPARSE_MANIFEST_NAMES = {
     "dockerfile",
     "docker-compose.yml",
     "docker-compose.yaml",
+    "vercel.json",
+    "netlify.toml",
+    "firebase.json",
+    ".firebaserc",
+    "firestore.rules",
+    "storage.rules",
+    "wrangler.toml",
+    "fly.toml",
+    "render.yaml",
+    "railway.toml",
+    "app.yaml",
+    "procfile",
+    "next.config.js",
+    "next.config.mjs",
+    "next.config.cjs",
+    "next.config.ts",
+    "tsconfig.json",
+    "readme.md",
 }
 _SPARSE_SOURCE_EXTS = {
     ".py", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs",
     ".go", ".java", ".c", ".cc", ".cpp", ".h", ".hpp",
     ".rs", ".php", ".rb", ".cs", ".kt", ".kts", ".scala", ".swift",
-    ".sh", ".bash", ".sql", ".tf", ".conf", ".yml", ".yaml",
+    ".sh", ".bash", ".sql", ".tf", ".conf", ".toml", ".rules", ".yml", ".yaml",
 }
 _SPARSE_VENDOR_DIRS = {"vendor", "third_party"}
 _SPARSE_MAX_SOURCE_FILES = 150
