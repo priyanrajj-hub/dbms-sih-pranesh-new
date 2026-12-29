@@ -145,8 +145,11 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         request: Request,
         x_api_key: str | None = Header(default=None, alias="X-API-Key"),
     ) -> str:
-        verify_api_key(x_api_key, settings.api_key)
-        client_id = (request.client.host if request.client else "unknown") + ":" + (x_api_key or "")[:8]
+        if settings.auth_required:
+            verify_api_key(x_api_key, settings.api_key)
+            client_id = (request.client.host if request.client else "unknown") + ":" + (x_api_key or "")[:8]
+        else:
+            client_id = (request.client.host if request.client else "unknown") + ":public"
         if not limiter.allow(client_id):
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -294,6 +297,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             "ai_model": settings.ai_model or None,
             "browser_available": browser_ok,
             "browser_engine": browser_engine,
+            "auth_required": settings.auth_required,
         }
 
     @app.get("/api/v1/ai/models", tags=["security"], dependencies=[Depends(require_auth)])

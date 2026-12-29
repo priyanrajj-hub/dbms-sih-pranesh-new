@@ -270,3 +270,21 @@ def test_github_archive_fallback_and_redirect_ssrf(tmp_path: Path, monkeypatch: 
         r = client.post("/api/v1/scans", headers=headers, data={"git_url": "https://gitlab.com/org/repo.git"})
         assert r.status_code == 400
         assert "github.com" in r.text.lower()
+
+
+def test_public_web_mode_disables_key_prompt_and_keeps_rate_limit(tmp_path: Path) -> None:
+    app = create_app(
+        ApiSettings(
+            api_key="",
+            auth_required=False,
+            database_url=f"sqlite:///{tmp_path / 'pub.db'}",
+            rate_limit_per_min=2,
+        )
+    )
+    client = TestClient(app)
+    health = client.get("/api/v1/health")
+    assert health.status_code == 200
+    assert health.json()["auth_required"] is False
+    assert client.get("/api/v1/scans").status_code == 200
+    assert client.get("/api/v1/scans").status_code == 200
+    assert client.get("/api/v1/scans").status_code == 429

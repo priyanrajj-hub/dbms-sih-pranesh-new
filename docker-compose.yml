@@ -5,7 +5,8 @@ services:
       dockerfile: Dockerfile.api
     restart: unless-stopped
     environment:
-      SBOMFORGE_API_KEY: ${SBOMFORGE_API_KEY:?Set SBOMFORGE_API_KEY in .env}
+      SBOMFORGE_API_KEY: ${SBOMFORGE_API_KEY:-}
+      SBOMFORGE_AUTH_REQUIRED: ${SBOMFORGE_AUTH_REQUIRED:-false}
       SBOMFORGE_DATABASE_URL: ${SBOMFORGE_DOCKER_DATABASE_URL:-sqlite:////data/sbomforge.db}
       SBOMFORGE_CORS_ORIGINS: ${SBOMFORGE_CORS_ORIGINS:-http://localhost:8088,http://127.0.0.1:8088}
       SBOMFORGE_MAX_UPLOAD_MB: ${SBOMFORGE_MAX_UPLOAD_MB:-50}

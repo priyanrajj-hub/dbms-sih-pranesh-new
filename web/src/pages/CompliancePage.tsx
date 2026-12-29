@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import {
   AUTH_CHANGE_EVENT,
   ApiError,
+  ensureAuthRequired,
   getApiKey,
   getScan,
   listScans,
@@ -30,18 +31,18 @@ export function CompliancePage() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!getApiKey()) {
-      setLoading(false);
-      setError(null);
-      setScan(null);
-      setAuthState('missing');
-      return;
-    }
-    setAuthState('ok');
     setError(null);
     setLoading(true);
-    listScans(50)
-      .then(async (list) => {
+    ensureAuthRequired()
+      .then(async (required) => {
+        if (cancelled) return;
+        if (required && !getApiKey()) {
+          setScan(null);
+          setAuthState('missing');
+          return;
+        }
+        setAuthState('ok');
+        const list = await listScans(50);
         if (cancelled) return;
         const done = list.filter((s) => s.status === 'completed');
         setScans(done);

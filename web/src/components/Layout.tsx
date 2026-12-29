@@ -133,15 +133,17 @@ export function Layout({ children }: LayoutProps) {
               {health ? `api ${health.version}` : healthErr ? 'api offline' : 'checking'}
             </span>
 
-            <button
-              type="button"
-              onClick={() => setKeyOpen(true)}
-              className="btn-secondary inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 text-[12px] font-medium"
-              aria-label={hasKey ? 'API key configured — edit key' : 'Configure API key'}
-            >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" style={{ color: hasKey ? 'var(--ok)' : 'var(--warn)' }} />
-              <span className="hidden sm:inline">{hasKey ? 'Key set' : 'API key'}</span>
-            </button>
+            {health?.auth_required !== false && (
+              <button
+                type="button"
+                onClick={() => setKeyOpen(true)}
+                className="btn-secondary inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 text-[12px] font-medium"
+                aria-label={hasKey ? 'API key configured — edit key' : 'Configure API key'}
+              >
+                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" style={{ color: hasKey ? 'var(--ok)' : 'var(--warn)' }} />
+                <span className="hidden sm:inline">{hasKey ? 'Key set' : 'API key'}</span>
+              </button>
+            )}
 
             <button
               type="button"

@@ -16,6 +16,7 @@ import {
   AUTH_CHANGE_EVENT,
   ApiError,
   downloadSbom,
+  ensureAuthRequired,
   fetchAiModels,
   getApiKey,
   getScan,
@@ -98,11 +99,14 @@ export function ResultsPage() {
   const [selectedAiModel, setSelectedAiModel] = useState('');
 
   useEffect(() => {
-    if (!getApiKey()) return;
     let cancelled = false;
-    fetchAiModels()
+    ensureAuthRequired()
+      .then((required) => {
+        if (cancelled || (required && !getApiKey())) return null;
+        return fetchAiModels();
+      })
       .then((m) => {
-        if (!cancelled) {
+        if (!cancelled && m) {
           setAiModels(m.models || []);
           if (m.default_model) setSelectedAiModel(m.default_model);
         }
@@ -124,19 +128,21 @@ export function ResultsPage() {
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    if (!getApiKey()) {
-      setLoading(false);
-      setError(null);
-      setScan(null);
-      setAuthState('missing');
-      return;
-    }
-    setAuthState('ok');
     setLoading(true);
     setError(null);
-    getScan(id)
+    ensureAuthRequired()
+      .then((required) => {
+        if (cancelled) return null;
+        if (required && !getApiKey()) {
+          setScan(null);
+          setAuthState('missing');
+          return null;
+        }
+        setAuthState('ok');
+        return getScan(id);
+      })
       .then((res) => {
-        if (!cancelled) {
+        if (!cancelled && res) {
           setScan(res);
           setTriageReport(res.ai_triage || null);
         }

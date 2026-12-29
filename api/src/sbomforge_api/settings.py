@@ -30,6 +30,7 @@ def _default_db_url() -> str:
 @dataclass(slots=True)
 class ApiSettings:
     api_key: str = field(default_factory=lambda: os.environ.get("SBOMFORGE_API_KEY", ""))
+    auth_required: bool = field(default_factory=lambda: os.environ.get("SBOMFORGE_AUTH_REQUIRED", "true").lower() not in {"0", "false", "no"})
     database_url: str = field(default_factory=_default_db_url)
     max_upload_bytes: int = field(default_factory=lambda: _env_int("SBOMFORGE_MAX_UPLOAD_MB", 50) * 1024 * 1024)
     max_uncompressed_bytes: int = field(default_factory=lambda: _env_int("SBOMFORGE_MAX_UNCOMPRESSED_MB", 200) * 1024 * 1024)

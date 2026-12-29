@@ -115,7 +115,7 @@ export function DocsPage() {
         <div className="space-y-1">
           <h2 className="text-[15px] font-semibold tracking-tight">REST API (v1)</h2>
           <p className="text-xs text-[var(--ink-secondary)]">
-            Every route except <code className="font-mono">/health</code> requires header <code className="font-mono">X-API-Key</code>. Interactive OpenAPI docs are served at <code className="font-mono">/api/docs</code> (spec at <code className="font-mono">/api/v1/openapi.json</code>).
+            When <code className="font-mono">SBOMFORGE_AUTH_REQUIRED=true</code>, every route except <code className="font-mono">/health</code> requires header <code className="font-mono">X-API-Key</code>; public web mode (<code className="font-mono">false</code>) disables the key prompt while keeping rate limits and upload/SSRF guards. Interactive OpenAPI docs are served at <code className="font-mono">/api/docs</code> (spec at <code className="font-mono">/api/v1/openapi.json</code>).
           </p>
         </div>
         <div className="panel overflow-x-auto rounded-[6px]">

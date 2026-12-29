@@ -278,6 +278,7 @@ export interface HealthResponse {
   ai_model?: string | null;
   browser_available?: boolean;
   browser_engine?: string | null;
+  auth_required?: boolean;
 }
 
 export interface AiModelsResponse {
@@ -339,8 +340,33 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   return resp.json() as Promise<T>;
 }
 
+let authRequiredCache: boolean | null = null;
+let authRequiredPromise: Promise<boolean> | null = null;
+
+export function getCachedAuthRequired(): boolean | null {
+  return authRequiredCache;
+}
+
 export function fetchHealth(): Promise<HealthResponse> {
-  return apiFetch<HealthResponse>('/health');
+  return apiFetch<HealthResponse>('/health').then((h) => {
+    authRequiredCache = h.auth_required !== false;
+    return h;
+  });
+}
+
+export function ensureAuthRequired(): Promise<boolean> {
+  if (authRequiredCache !== null) {
+    return Promise.resolve(authRequiredCache);
+  }
+  if (!authRequiredPromise) {
+    authRequiredPromise = fetchHealth()
+      .then((h) => h.auth_required !== false)
+      .catch(() => true)
+      .finally(() => {
+        authRequiredPromise = null;
+      });
+  }
+  return authRequiredPromise;
 }
 
 export function listScans(limit = 100): Promise<ScanSummary[]> {

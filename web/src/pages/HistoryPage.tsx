@@ -6,6 +6,7 @@ import {
   ApiError,
   diffSbomFiles,
   diffScansById,
+  ensureAuthRequired,
   getApiKey,
   listScans,
   type DiffResult,
@@ -37,19 +38,22 @@ export function HistoryPage() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!getApiKey()) {
-      setLoading(false);
-      setError(null);
-      setScans([]);
-      setAuthState('missing');
-      return;
-    }
-    setAuthState('ok');
     setError(null);
     setLoading(true);
-    listScans(100)
+    ensureAuthRequired()
+      .then((required) => {
+        if (cancelled) return null;
+        if (required && !getApiKey()) {
+          setScans([]);
+          setAuthState('missing');
+          setLoading(false);
+          return null;
+        }
+        setAuthState('ok');
+        return listScans(100);
+      })
       .then((list) => {
-        if (!cancelled) {
+        if (!cancelled && list) {
           setScans(list);
           const done = list.filter((s) => s.status === 'completed');
           if (done.length >= 2) {
