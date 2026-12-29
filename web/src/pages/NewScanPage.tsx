@@ -350,7 +350,11 @@ export function NewScanPage() {
                   <input
                     type="checkbox"
                     checked={checkVulns}
-                    onChange={(e) => setCheckVulns(e.target.checked)}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setCheckVulns(next);
+                      if (next) setOffline(false);
+                    }}
                     className="mt-0.5 h-3.5 w-3.5 accent-[var(--ink)]"
                   />
                   <span>
@@ -384,9 +388,9 @@ export function NewScanPage() {
                     className="mt-0.5 h-3.5 w-3.5 accent-[var(--ink)]"
                   />
                   <span>
-                    <span className="font-medium">Offline cache</span>
+                    <span className="font-medium">Offline mode</span>
                     <span className="block text-[11px] text-[var(--ink-muted)]">
-                      Disable outbound network calls.
+                      Cache only; no outbound calls.
                     </span>
                   </span>
                 </label>
@@ -411,16 +415,25 @@ export function NewScanPage() {
               </div>
               )}
 
-              {checkVulns && offline && (
+              {mode !== 'web' && checkVulns && offline && (
                 <div
-                  className="rounded-[4px] border px-3.5 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border px-3.5 py-2 text-xs"
                   style={{
-                    borderColor: 'var(--warn-border)',
-                    backgroundColor: 'var(--warn-soft)',
-                    color: 'var(--warn)',
+                    borderColor: 'var(--border-strong)',
+                    backgroundColor: 'var(--surface-subtle)',
+                    color: 'var(--ink-secondary)',
                   }}
                 >
-                  Both <strong>OSV check</strong> and <strong>Offline cache</strong> are enabled — outbound OSV.dev lookups are disabled, so uncached packages will report <code className="font-mono">not_checked</code>. Uncheck Offline cache for live advisories.
+                  <span>
+                    <strong>Offline mode</strong> is active — OSV.dev checks will read the local SQLite cache only (uncached packages report <code className="font-mono">not_checked</code>).
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOffline(false)}
+                    className="btn-secondary rounded-[4px] px-2.5 py-1 text-[11px] font-medium shrink-0"
+                  >
+                    Use live OSV
+                  </button>
                 </div>
               )}
 
