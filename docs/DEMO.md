@@ -33,7 +33,7 @@ sbomforge validate demo.cdx.json
 sbomforge validate demo.spdx.json
 ```
 
-## Minute 2–4: Web Dashboard Walkthrough (`http://localhost:8080` or `:5173`)
+## Minute 2–4: Web Dashboard Walkthrough (`http://localhost:8088` or `:5173`)
 1. Show **Landing** with green `API v0.1.0` badge and click **API Key** -> enter `SBOMFORGE_API_KEY`.
 2. Go to **New Scan**, upload `polyglot-demo.zip`, check **OSV Vulnerability Scan**, set **Severity Gate = high**, click **Start Scan** to watch live SSE stage progress.
 3. On **Results**:

@@ -16,7 +16,7 @@ Complete, tested **Software Bill of Materials (SBOM)** generator for custom-deve
 ```mermaid
 flowchart LR
     CLI["cli/ (Typer)"] --> CORE["core/ (sbomforge_core)"]
-    CI["action/ (GitHub Action & GitLab CI)"] --> CLI
+    CI["action/ (GitHub Action · GitLab CI · Jenkinsfile)"] --> CLI
     WEB["web/ (React + TS + Vite + Tailwind)"] -->|REST + SSE| API["api/ (FastAPI v1)"]
     API --> CORE
     CORE --> DB[("SQLite / PostgreSQL\n(SQLAlchemy 2.x)")]
@@ -53,7 +53,7 @@ cp .env.example .env
 #   python -c "import secrets; print(secrets.token_urlsafe(32))"
 docker compose up --build
 ```
-- Web UI: `http://localhost:8080`
+- Web UI: `http://localhost:8088` (override via `WEB_PORT` in `.env`)
 - REST API & OpenAPI docs: `http://localhost:8000/api/docs`
 
 ### 2. Local Development (`uv` + `pnpm`)

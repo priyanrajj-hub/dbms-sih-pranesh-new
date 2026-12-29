@@ -14,7 +14,7 @@ def _env_int(name: str, default: int) -> int:
 
 
 def _env_origins() -> list[str]:
-    raw = os.environ.get("SBOMFORGE_CORS_ORIGINS", "http://localhost:5173,http://localhost:8080,http://127.0.0.1:5173")
+    raw = os.environ.get("SBOMFORGE_CORS_ORIGINS", "http://localhost:5173,http://localhost:8088,http://localhost:8080,http://127.0.0.1:5173")
     return [o.strip() for o in raw.split(",") if o.strip()]
 
 
