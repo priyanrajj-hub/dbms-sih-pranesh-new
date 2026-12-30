@@ -155,7 +155,13 @@ def inspect_tls_certificate(url: str, *, validate_url_fn=None, timeout_sec: floa
     port = parsed.port or 443
     findings: list[SecurityFinding] = []
     try:
-        ctx = ssl.create_default_context()
+        ca_file = ssl.get_default_verify_paths().cafile
+        if not ca_file:
+            with contextlib.suppress(Exception):
+                import certifi
+
+                ca_file = certifi.where()
+        ctx = ssl.create_default_context(cafile=ca_file)
         with (
             socket.create_connection((host, port), timeout=timeout_sec) as raw_sock,
             ctx.wrap_socket(raw_sock, server_hostname=host) as tls_sock,
