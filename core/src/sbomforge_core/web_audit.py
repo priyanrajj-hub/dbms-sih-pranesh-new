@@ -45,6 +45,14 @@ from sbomforge_core.web_diagnostics import (
     analyze_html_and_errors,
     check_page_assets_and_links,
 )
+from sbomforge_core.web_lighthouse import (
+    LighthouseScores,
+    NetworkRequestEntry,
+    NetworkSummary,
+    build_network_summary,
+    compute_lighthouse_heuristic,
+    run_official_lighthouse_cli,
+)
 
 _SECRET_CLIENT_RES: list[tuple[str, str, re.Pattern[str]]] = [
     ("WEB-SECRET-AWS", "AWS access key exposed in client HTML/JS", re.compile(r"\b(AKIA[0-9A-Z]{16})\b")),
@@ -114,6 +122,8 @@ class WebAuditReport(BaseModel):
     diagnostics: list[HtmlDiagnostic] = Field(default_factory=list)
     asset_checks: list[AssetCheck] = Field(default_factory=list)
     perf: WebPerfVitals | None = None
+    network: NetworkSummary | None = None
+    lighthouse: LighthouseScores | None = None
     tls: TlsInfo | None = None
     csp_directives: list[CspDirective] = Field(default_factory=list)
     tech_stack: list[TechSignal] = Field(default_factory=list)
@@ -307,7 +317,11 @@ def _run_browser_devtools_audit(
                         reason = str(fail_obj)
                     failed_requests.append(f"FAILED {req.url[:120]} ({reason or 'aborted'})")
 
+            response_status_map: dict[str, int] = {}
+
             def _on_response(resp) -> None:
+                with contextlib.suppress(Exception):
+                    response_status_map[resp.url] = int(resp.status)
                 if resp.status >= 400 and len(failed_requests) < 25:
                     failed_requests.append(f"HTTP {resp.status} {resp.url[:120]}")
 
@@ -369,6 +383,12 @@ def _run_browser_devtools_audit(
                   const fcpEntry = performance.getEntriesByName('first-contentful-paint')[0];
                   const resources = performance.getEntriesByType('resource');
                   const transferBytes = ((nav && nav.transferSize) || 0) + resources.reduce((acc, r) => acc + (r.transferSize || 0), 0);
+                  const netEntries = resources.slice(0, 60).map((r) => ({
+                    url: String(r.name || '').slice(0, 220),
+                    initiatorType: String(r.initiatorType || 'other'),
+                    transferSize: Number(r.transferSize || r.encodedBodySize || 0),
+                    durationMs: Math.round(Number(r.duration || 0) * 10) / 10,
+                  }));
                   const desktopOverflow = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
                   const bodyTextLen = ((document.body && document.body.innerText) || '').trim().length;
                   return {
@@ -387,6 +407,7 @@ def _run_browser_devtools_audit(
                     loadEventMs: nav && nav.loadEventEnd > 0 ? Math.round(nav.loadEventEnd - nav.startTime) : null,
                     fcpMs: fcpEntry ? Math.round(fcpEntry.startTime) : null,
                     transferKb: Math.round((transferBytes / 1024) * 10) / 10,
+                    netEntries,
                   };
                 }"""
             )
@@ -410,6 +431,23 @@ def _run_browser_devtools_audit(
                     )
                 )
 
+            net_entries: list[NetworkRequestEntry] = []
+            for ne in (dom_info.get("netEntries") or []):
+                u = str(ne.get("url") or "")
+                if not u:
+                    continue
+                st = response_status_map.get(u)
+                net_entries.append(
+                    NetworkRequestEntry(
+                        url=u,
+                        resource_type=str(ne.get("initiatorType") or "other").lower(),
+                        status_code=st,
+                        transfer_bytes=int(ne.get("transferSize") or 0),
+                        duration_ms=float(ne.get("durationMs") or 0.0),
+                        failed=bool(st is not None and st >= 400),
+                    )
+                )
+
             return {
                 "engine": engine_label,
                 "final_url": final_url,
@@ -429,6 +467,7 @@ def _run_browser_devtools_audit(
                 "broken_images": list(dom_info.get("brokenImgs") or []),
                 "dup_ids": list(dom_info.get("dupIds") or []),
                 "empty_buttons": int(dom_info.get("emptyBtns") or 0),
+                "network_entries": net_entries,
                 "perf": {
                     "ttfb_ms": dom_info.get("ttfbMs"),
                     "dom_content_loaded_ms": dom_info.get("dclMs"),
@@ -791,6 +830,7 @@ def run_passive_web_audit(
         dom_duplicate_ids: list[str] = []
         empty_buttons_count = 0
         perf_vitals: WebPerfVitals | None = None
+        network_summary: NetworkSummary | None = None
 
         if use_browser and "html" in ctype:
             avail, eng, exe = detect_browser_runtime()
@@ -821,6 +861,8 @@ def run_passive_web_audit(
                     empty_buttons_count = int(dt.get("empty_buttons") or 0)
                     if isinstance(dt.get("perf"), dict):
                         perf_vitals = WebPerfVitals(**dt["perf"])
+                    if dt.get("network_entries"):
+                        network_summary = build_network_summary(dt["network_entries"])
                     blocked_note = (
                         f" Blocked {len(dt['blocked_internal'])} internal/disallowed sub-request host(s)."
                         if dt["blocked_internal"]
@@ -1064,6 +1106,24 @@ def run_passive_web_audit(
                         findings.append(lf)
 
         insights = compute_grade_and_fixes(hdrs, findings, https_used)
+        lighthouse_scores: LighthouseScores | None = None
+        if deep_inspect:
+            if use_browser:
+                lighthouse_scores = run_official_lighthouse_cli(final_url)
+            if lighthouse_scores is None:
+                lighthouse_scores = compute_lighthouse_heuristic(
+                    https_used=https_used,
+                    finding_rules={f.rule_id for f in findings},
+                    diagnostic_codes={d.code for d in diagnostics},
+                    transport=transport.model_dump() if transport else None,
+                    perf=perf_vitals.model_dump() if perf_vitals else None,
+                    console_errors_count=len(console_errors),
+                    page_errors_count=len(page_errors),
+                    broken_assets_count=sum(1 for a in asset_checks if not a.ok),
+                    broken_images_count=len(broken_images),
+                    public_files_present={pf.path for pf in public_files if pf.present},
+                    redirect_hops=len(redirect_chain),
+                )
         passed = sum(1 for c in checks if c.status == "pass")
         return WebAuditReport(
             url=url,
@@ -1097,6 +1157,8 @@ def run_passive_web_audit(
             diagnostics=diagnostics,
             asset_checks=asset_checks,
             perf=perf_vitals,
+            network=network_summary,
+            lighthouse=lighthouse_scores,
             tls=tls_info,
             csp_directives=csp_directives,
             tech_stack=tech_stack,

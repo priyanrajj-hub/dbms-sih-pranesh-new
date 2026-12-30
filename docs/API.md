@@ -29,6 +29,7 @@ Verification uses constant-time `hmac.compare_digest`. If `SBOMFORGE_API_KEY` is
 | `GET` | `/api/v1/ai/models` | Yes | Lists reachable models from server-configured Ollama endpoint (never caller-supplied URLs) |
 | `GET` | `/api/v1/ai/catalog` | Yes | Live local model metadata, verified cybersecurity LLM directory, provider `.env` presets, and built-in/external tool status |
 | `POST` | `/api/v1/web-audit` | Yes | SSRF-guarded passive HTTPS/HTML audit + optional headless Chrome DevTools capture (`use_browser`), deep inspection, optional `ai_triage`, and `report_format: "json" \| "html" \| "sarif"` |
+| `POST` | `/api/v1/full-review` | Yes | Unified URL → GitHub repo (explicit or auto-discovered) → Lighthouse-style + DevTools network/console audit → correlated P0–P3 logic solver → Cisco Foundation-Sec / open-weight AI council review |
 | `POST` | `/api/v1/web-audit/ai-chat` | Yes | Grounded defensive copilot Q&A strictly over a web audit dossier |
 | `POST` | `/api/v1/diff` | Yes | JSON body `{"old_scan_id", "new_scan_id"}` **or** multipart `old_file` + `new_file` |
 

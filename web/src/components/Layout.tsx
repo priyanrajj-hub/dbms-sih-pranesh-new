@@ -22,6 +22,7 @@ function BrandMark() {
 const NAV_ITEMS = [
   { to: '/', label: 'Overview', end: true },
   { to: '/scan', label: 'New Scan', end: false },
+  { to: '/review', label: 'Full Review', end: false },
   { to: '/history', label: 'History', end: false },
   { to: '/compliance', label: 'Compliance', end: false },
   { to: '/ai', label: 'AI Hub', end: false },

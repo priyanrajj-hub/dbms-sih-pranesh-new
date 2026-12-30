@@ -18,12 +18,20 @@ from sbomforge_core.web_audit import detect_browser_runtime
 
 _RECOMMENDED_MODELS: list[dict[str, Any]] = [
     {
-        "name": "Cisco Foundation-Sec-8B",
-        "family": "Llama-3.1-8B (security pre-trained)",
-        "best_for": "CVE-to-CWE triage, threat intel, incident response, reasoning variant",
+        "name": "Cisco Foundation-Sec-8B-Reasoning",
+        "family": "Llama-3.1-8B (Cisco SFT + RLVR)",
+        "best_for": "Multi-step cybersecurity reasoning, root-cause logic chains, threat modeling (<think> traces)",
         "license": "Open weights (Cisco Foundation AI)",
         "pull_cmd": None,
-        "source_url": "https://ollama.com/search?q=foundation-sec",
+        "source_url": "https://huggingface.co/fdtn-ai/Foundation-Sec-8B-Reasoning",
+    },
+    {
+        "name": "Cisco Foundation-Sec-8B",
+        "family": "Llama-3.1-8B (Cisco security pre-trained)",
+        "best_for": "CVE-to-CWE triage, CTI reports, vulnerability disclosures, incident response",
+        "license": "Open weights (Cisco Foundation AI)",
+        "pull_cmd": None,
+        "source_url": "https://huggingface.co/fdtn-ai/Foundation-Sec-8B",
     },
     {
         "name": "Qwen2.5-Coder (7B / 14B)",
@@ -42,20 +50,20 @@ _RECOMMENDED_MODELS: list[dict[str, Any]] = [
         "source_url": "https://ollama.com/library/deepseek-r1",
     },
     {
-        "name": "ZySec-7B",
-        "family": "Domain-adapted 7B",
-        "best_for": "Sovereign/on-prem SOC triage across 30+ cybersecurity domains",
+        "name": "ZySec-7B (SecurityLLM)",
+        "family": "Domain-adapted 7B (DPO)",
+        "best_for": "On-prem SOC triage & compliance (ISO 27001, PCI DSS, CIS) across 30+ domains",
         "license": "Apache-2.0",
-        "pull_cmd": None,
-        "source_url": "https://huggingface.co/ZySec-AI",
+        "pull_cmd": "ollama pull hf.co/ZySec-AI/ZySec-7B-GGUF:Q8_0",
+        "source_url": "https://huggingface.co/ZySec-AI/ZySec-7B-GGUF",
     },
     {
-        "name": "WhiteRabbitNeo / DeepHat",
-        "family": "Security-tuned open weights",
-        "best_for": "Dual-use code auditing and red/blue-team defensive hardening",
+        "name": "DeepHat-V1-7B (formerly WhiteRabbitNeo)",
+        "family": "Qwen2.5-Coder-7B security fine-tune (131k ctx)",
+        "best_for": "DevSecOps code review, blue/red-team defensive hardening, long-context repos",
         "license": "Community open weights",
         "pull_cmd": None,
-        "source_url": "https://ollama.com/search?q=whiterabbitneo",
+        "source_url": "https://huggingface.co/DeepHat/DeepHat-V1-7B",
     },
     {
         "name": "Llama 3.2 (3B)",
@@ -114,6 +122,7 @@ class InstalledModelInfo(BaseModel):
     size_gb: float | None = None
     context_length: int | None = None
     capabilities: list[str] = Field(default_factory=list)
+    is_security_specialist: bool = False
 
 
 class ToolStatusItem(BaseModel):
@@ -128,6 +137,7 @@ class AiCatalogResponse(BaseModel):
     base_url_configured: bool = False
     default_model: str | None = None
     reachable: bool = False
+    cisco_models_detected: bool = False
     installed_models: list[InstalledModelInfo] = Field(default_factory=list)
     recommended_models: list[dict[str, Any]] = Field(default_factory=list)
     provider_presets: list[dict[str, str]] = Field(default_factory=list)
@@ -222,15 +232,19 @@ def fetch_ai_catalog(
                     continue
                 det = m.get("details") or {}
                 sz = m.get("size")
+                mname = str(m["name"])
+                mlow = mname.lower()
+                is_spec = any(tok in mlow for tok in ("foundation-sec", "zysec", "deephat", "whiterabbit", "deepseek-r1", "coder", "sec-"))
                 installed.append(
                     InstalledModelInfo(
-                        name=str(m["name"]),
+                        name=mname,
                         family=det.get("family"),
                         parameter_size=det.get("parameter_size"),
                         quantization=det.get("quantization_level"),
                         size_gb=round(float(sz) / (1024**3), 2) if isinstance(sz, (int, float)) else None,
                         context_length=int(det["context_length"]) if isinstance(det.get("context_length"), int) else None,
                         capabilities=[str(c) for c in (m.get("capabilities") or [])],
+                        is_security_specialist=is_spec,
                     )
                 )
         except Exception:
@@ -249,17 +263,20 @@ def fetch_ai_catalog(
         ToolStatusItem(name="Multi-Language SAST + IaC + CI", kind="builtin", available=True, detail="12+ languages, K8s, Terraform, Nginx, GitHub Actions, MCP"),
         ToolStatusItem(name="Deep Web Analyzer (TLS/CSP/JS/OSV)", kind="builtin", available=True, detail="X.509 cert, CSP parser, JS bundle sinks, frontend CVEs"),
         ToolStatusItem(name="OSV.dev + CISA KEV + FIRST EPSS", kind="threat_intel", available=True, detail="Batch third-party CVE & exploitability enrichment"),
-        ToolStatusItem(name="Playwright Chrome DevTools", kind="browser", available=browser_ok, detail=f"Active ({browser_eng})" if browser_ok else "Available on host CLI (--browser); omitted from lean Docker image"),
+        ToolStatusItem(name="Playwright Chrome DevTools (Network + Vitals)", kind="browser", available=browser_ok, detail=f"Active ({browser_eng})" if browser_ok else "Available on host CLI (--browser); omitted from lean Docker image"),
+        ToolStatusItem(name="Google Lighthouse CLI", kind="external", available=shutil.which("lighthouse") is not None, detail="Official CLI active" if shutil.which("lighthouse") is not None else "Optional — DevTools heuristic scoring active automatically"),
         ToolStatusItem(name="Bandit (Python SAST)", kind="external", available=shutil.which("bandit") is not None, detail="Auto-bridged when installed locally"),
         ToolStatusItem(name="Gitleaks (--redact)", kind="external", available=shutil.which("gitleaks") is not None, detail="Auto-bridged when installed locally"),
         ToolStatusItem(name="Semgrep OSS", kind="external", available=shutil.which("semgrep") is not None, detail="Not installed (optional external CLI)"),
     ]
 
+    cisco_detected = any("foundation-sec" in m.name.lower() for m in installed)
     return AiCatalogResponse(
         provider=prov or None,
         base_url_configured=bool(url),
         default_model=default_model or None,
         reachable=reachable,
+        cisco_models_detected=cisco_detected,
         installed_models=installed,
         recommended_models=_RECOMMENDED_MODELS,
         provider_presets=_PROVIDER_PRESETS,

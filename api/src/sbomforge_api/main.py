@@ -59,6 +59,13 @@ from sbomforge_core.emit.disclosure import emit_disclosure_markdown
 from sbomforge_core.emit.reports import emit_csv, emit_html
 from sbomforge_core.emit.sarif import emit_sarif
 from sbomforge_core.emit.spdx import emit_spdx
+from sbomforge_core.full_review import (
+    FullReviewReport,
+    correlate_web_and_repo,
+    discover_github_repos,
+    run_cybersecurity_ai_review,
+    summarize_repo_for_review,
+)
 from sbomforge_core.models import ScanResult, Severity
 from sbomforge_core.scanner import scan_project
 from sbomforge_core.storage import Storage
@@ -193,6 +200,16 @@ class WebAuditRequest(BaseModel):
     ai_triage: bool = False
     model: str | None = None
     report_format: str = "json"  # json | html | sarif
+
+
+class FullReviewRequest(BaseModel):
+    url: str
+    repo_url: str | None = None
+    auto_discover_repo: bool = True
+    use_browser: bool = True
+    check_vulns: bool = True
+    run_ai: bool = True
+    models: list[str] = []
 
 
 class ProgressBus:
@@ -423,6 +440,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             "ai_model": settings.ai_model or None,
             "browser_available": browser_ok,
             "browser_engine": browser_engine,
+            "lighthouse_available": shutil.which("lighthouse") is not None,
             "auth_required": settings.auth_required,
         }
 
@@ -887,6 +905,126 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Web audit failed: {exc}") from exc
+
+    @app.post("/api/v1/full-review", tags=["security"], dependencies=[Depends(require_auth)])
+    def full_review_endpoint(body: FullReviewRequest) -> dict[str, Any]:
+        target_url = body.url.strip()
+        try:
+            validate_public_https_git_url(target_url, resolve_dns=True)
+            web_report = run_passive_web_audit(
+                target_url,
+                validate_url_fn=lambda u: validate_public_https_git_url(u, resolve_dns=True),
+                use_browser=body.use_browser,
+                deep_inspect=True,
+                check_lib_vulns=True,
+            )
+        except SecurityValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Website audit failed: {exc}") from exc
+
+        discovered_repos: list[str] = []
+        chosen_repo = (body.repo_url or "").strip() or None
+        if body.auto_discover_repo and not chosen_repo:
+            try:
+                import httpx as _httpx
+
+                validate_public_https_git_url(web_report.final_url, resolve_dns=True)
+                with _httpx.Client(timeout=8.0, follow_redirects=True) as hcl:
+                    r_html = hcl.get(web_report.final_url, headers={"User-Agent": "sbomforge-passive-audit/0.1"})
+                    if r_html.status_code < 400:
+                        discovered_repos = discover_github_repos([r_html.content[:512_000].decode("utf-8", errors="ignore")])
+                if discovered_repos:
+                    chosen_repo = discovered_repos[0]
+            except Exception:
+                discovered_repos = []
+
+        scan_obj: ScanResult | None = None
+        repo_summary = None
+        repo_error: str | None = None
+        if chosen_repo:
+            tmp_dir = Path(tempfile.mkdtemp(prefix="sbomforge-review-"))
+            try:
+                safe_repo_url = validate_public_https_git_url(chosen_repo, resolve_dns=True)
+                slug = safe_repo_url.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
+                safe_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", slug).strip(".-") or "repo"
+                target_dir = tmp_dir / safe_slug
+                clone_ms: float | None = None
+                if shutil.which("git"):
+                    clone_ms = clone_public_repo(safe_repo_url, target_dir, timeout_sec=settings.git_timeout_sec)
+                else:
+                    clone_ms, _ = download_github_repo_zip(
+                        safe_repo_url,
+                        target_dir,
+                        max_download_bytes=max(settings.max_upload_bytes, 25 * 1024 * 1024),
+                        max_uncompressed_bytes=settings.max_uncompressed_bytes,
+                        max_files=settings.max_files,
+                        max_compression_ratio=settings.max_compression_ratio,
+                        timeout_sec=settings.git_timeout_sec,
+                    )
+                scan_obj = scan_project(
+                    target_dir,
+                    deep=False,
+                    enable_inhouse=True,
+                    run_sast=True,
+                    check_vulns=body.check_vulns,
+                    offline=False,
+                    storage=storage if body.check_vulns else None,
+                )
+                scan_obj.metadata.root_path = safe_repo_url
+                scan_id = uuid.uuid4().hex
+                vuln_ms = scan_obj.metadata.extra.get("vuln_lookup_ms")
+                storage.save_scan(
+                    scan_id=scan_id,
+                    root_name=scan_obj.metadata.root_name,
+                    root_version=scan_obj.metadata.root_version,
+                    source_type="git",
+                    source_label=safe_repo_url,
+                    duration_ms=scan_obj.metadata.duration_ms,
+                    clone_ms=clone_ms,
+                    vuln_lookup_ms=float(vuln_ms) if isinstance(vuln_ms, (int, float)) else None,
+                    component_count=len(scan_obj.components),
+                    vuln_count=len(scan_obj.vulnerabilities.findings),
+                    incomplete=scan_obj.metadata.incomplete,
+                    policy_passed=scan_obj.policy.passed,
+                    status="completed",
+                    result_json=scan_obj.model_dump_json(),
+                )
+                repo_summary = summarize_repo_for_review(safe_repo_url, scan_obj, scan_id)
+            except Exception as exc:
+                repo_error = f"{type(exc).__name__}: {str(exc)[:180]}"
+            finally:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+
+        action_plan = correlate_web_and_repo(web_report, scan_obj)
+        ai_review = None
+        if body.run_ai:
+            chosen_models = [m for m in body.models if m.strip()]
+            if not chosen_models and settings.ai_model:
+                chosen_models = [settings.ai_model]
+            ai_review = run_cybersecurity_ai_review(
+                web_report,
+                scan_obj,
+                action_plan,
+                models=chosen_models,
+                provider=settings.ai_provider,
+                base_url=settings.ai_url,
+                api_key=settings.ai_api_key,
+            )
+
+        from datetime import UTC, datetime
+
+        report = FullReviewReport(
+            url=web_report.final_url,
+            generated_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            discovered_github_urls=discovered_repos,
+            repo_error=repo_error,
+            web_audit=web_report,
+            repo_summary=repo_summary,
+            action_plan=action_plan,
+            ai_review=ai_review,
+        )
+        return report.model_dump(mode="json")
 
     @app.post("/api/v1/diff", tags=["diff"], dependencies=[Depends(require_auth)])
     async def diff_endpoint(request: Request) -> dict[str, Any]:

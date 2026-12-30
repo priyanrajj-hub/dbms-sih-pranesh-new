@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { AiHubPage } from './pages/AiHubPage';
 import { CompliancePage } from './pages/CompliancePage';
 import { DocsPage } from './pages/DocsPage';
+import { FullReviewPage } from './pages/FullReviewPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { LandingPage } from './pages/LandingPage';
 import { NewScanPage } from './pages/NewScanPage';
@@ -14,6 +15,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/scan" element={<NewScanPage />} />
+        <Route path="/review" element={<FullReviewPage />} />
         <Route path="/scans/:id" element={<ResultsPage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/compliance" element={<CompliancePage />} />

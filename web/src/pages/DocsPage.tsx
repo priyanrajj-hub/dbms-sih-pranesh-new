@@ -54,6 +54,7 @@ const ENDPOINTS = [
   { method: 'GET', path: '/api/v1/ai/models', desc: 'Reachable models on server-configured Ollama endpoint' },
   { method: 'GET', path: '/api/v1/ai/catalog', desc: 'Live local model metadata, recommended security models, presets & tool status' },
   { method: 'POST', path: '/api/v1/web-audit', desc: 'SSRF-guarded passive HTTPS/HTML audit + optional Chrome DevTools capture' },
+  { method: 'POST', path: '/api/v1/full-review', desc: 'Unified URL -> GitHub repo auto-link -> DevTools/Lighthouse/network -> Cisco/open-weight AI logic review' },
   { method: 'POST', path: '/api/v1/web-audit/ai-chat', desc: 'Grounded defensive copilot Q&A over web audit report dossier' },
   { method: 'POST', path: '/api/v1/diff', desc: 'Compare two scan IDs (JSON) or two uploaded SBOM files' },
   { method: 'GET', path: '/health · /api/v1/health', desc: 'Unauthenticated liveness, DB, AI, and browser engine status' },

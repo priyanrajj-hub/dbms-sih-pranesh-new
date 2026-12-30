@@ -258,6 +258,33 @@ export function AiHubPage() {
             Defensive open-weight models compatible with Ollama, LM Studio, or vLLM. Exact pull tags are shown only for verified official library entries.
           </p>
         </div>
+        <div className="panel space-y-2 rounded-[6px] p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-[var(--ink)]">
+              Cisco Foundation-Sec-8B-Reasoning (local Ollama GGUF setup)
+            </span>
+            <span
+              className="rounded-[3px] border px-1.5 py-0.5 font-mono text-[10px] uppercase"
+              style={
+                catalog.cisco_models_detected
+                  ? { color: 'var(--ok)', borderColor: 'var(--ok-border)', backgroundColor: 'var(--ok-soft)' }
+                  : { color: 'var(--ink-muted)', borderColor: 'var(--border)', backgroundColor: 'var(--surface-subtle)' }
+              }
+            >
+              {catalog.cisco_models_detected ? 'installed locally' : 'not installed'}
+            </span>
+          </div>
+          <p className="text-[11px] text-[var(--ink-secondary)]">
+            Download a GGUF from <code className="font-mono">fdtn-ai/Foundation-Sec-8B-Reasoning</code> on Hugging Face, then create the local Ollama model (SBOMForge automatically prioritizes any installed <code className="font-mono">foundation-sec</code> model in Full Review):
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5">
+            <pre className="overflow-x-auto font-mono text-[10px] leading-relaxed text-[var(--ink)]">{`# Modelfile\nFROM ./Foundation-Sec-8B-Reasoning-Q4_K_M.gguf\nPARAMETER stop "<|eot_id|>"\n# then run:\nollama create foundation-sec-reasoning -f Modelfile`}</pre>
+            <CopyButton
+              text={`FROM ./Foundation-Sec-8B-Reasoning-Q4_K_M.gguf\nPARAMETER stop "<|eot_id|>"`}
+              label="Copy Modelfile"
+            />
+          </div>
+        </div>
         <div className="grid gap-3 md:grid-cols-2">
           {catalog.recommended_models.map((rm) => (
             <div key={rm.name} className="panel flex flex-col justify-between gap-3 rounded-[6px] p-4 text-xs">

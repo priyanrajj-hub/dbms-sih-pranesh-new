@@ -290,6 +290,44 @@ export interface WebPerfVitals {
   blank_page: boolean;
 }
 
+export interface NetworkRequestEntry {
+  url: string;
+  resource_type: string;
+  status_code?: number | null;
+  transfer_bytes: number;
+  duration_ms: number;
+  failed: boolean;
+}
+
+export interface NetworkSummary {
+  total_requests: number;
+  total_transfer_kb: number;
+  failed_count: number;
+  by_type: Record<string, { count: number; kb: number }>;
+  slowest: NetworkRequestEntry[];
+  largest: NetworkRequestEntry[];
+  duplicate_urls: string[];
+  requests: NetworkRequestEntry[];
+}
+
+export interface LighthouseAuditItem {
+  category: 'performance' | 'accessibility' | 'best_practices' | 'seo' | string;
+  id: string;
+  title: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface LighthouseScores {
+  engine: 'lighthouse-cli' | 'devtools-heuristic' | string;
+  performance: number;
+  accessibility: number;
+  best_practices: number;
+  seo: number;
+  audits: LighthouseAuditItem[];
+  note: string;
+}
+
 export interface WebAuditReport {
   url: string;
   final_url: string;
@@ -322,6 +360,8 @@ export interface WebAuditReport {
   diagnostics?: HtmlDiagnostic[];
   asset_checks?: AssetCheck[];
   perf?: WebPerfVitals | null;
+  network?: NetworkSummary | null;
+  lighthouse?: LighthouseScores | null;
   tls?: TlsInfo | null;
   csp_directives?: CspDirective[];
   tech_stack?: TechSignal[];
@@ -447,6 +487,7 @@ export interface HealthResponse {
   ai_model?: string | null;
   browser_available?: boolean;
   browser_engine?: string | null;
+  lighthouse_available?: boolean;
   auth_required?: boolean;
 }
 
@@ -464,6 +505,7 @@ export interface InstalledModelInfo {
   size_gb?: number | null;
   context_length?: number | null;
   capabilities: string[];
+  is_security_specialist?: boolean;
 }
 
 export interface RecommendedModelInfo {
@@ -495,6 +537,7 @@ export interface AiCatalogResponse {
   base_url_configured: boolean;
   default_model?: string | null;
   reachable: boolean;
+  cisco_models_detected?: boolean;
   installed_models: InstalledModelInfo[];
   recommended_models: RecommendedModelInfo[];
   provider_presets: ProviderPresetInfo[];
@@ -717,6 +760,79 @@ export function draftFindingPatch(scanId: string, findingId: string, model?: str
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ finding_id: findingId, ...(model ? { model } : {}) }),
+  });
+}
+
+export interface CorrelatedIssue {
+  priority: 'P0' | 'P1' | 'P2' | 'P3' | string;
+  layer: string;
+  title: string;
+  root_cause: string;
+  logic_chain: string;
+  url_evidence?: string | null;
+  repo_evidence?: string | null;
+  fix_steps: string[];
+  verify_check: string;
+}
+
+export interface AiModelReviewVerdict {
+  model: string;
+  is_cisco_model: boolean;
+  executive_verdict: string;
+  reasoning_summary?: string | null;
+  root_causes: Array<{ issue_ref: string; layer: string; reasoning: string; fix_order: string; verification: string }>;
+  quick_wins: string[];
+  blind_spots: string[];
+  error?: string | null;
+}
+
+export interface FullReviewAiReport {
+  models_requested: string[];
+  models_succeeded: string[];
+  cisco_model_used: boolean;
+  generated_at: string;
+  verdicts: AiModelReviewVerdict[];
+  note: string;
+}
+
+export interface RepoReviewSummary {
+  scan_id?: string | null;
+  repo_url: string;
+  root_name: string;
+  component_count: number;
+  vuln_count: number;
+  kev_count: number;
+  security_count: number;
+  deployments: string[];
+  exposed_artifacts: string[];
+  incomplete: boolean;
+  duration_ms: number;
+}
+
+export interface FullReviewReport {
+  url: string;
+  generated_at: string;
+  discovered_github_urls: string[];
+  repo_error?: string | null;
+  web_audit: WebAuditReport;
+  repo_summary?: RepoReviewSummary | null;
+  action_plan: CorrelatedIssue[];
+  ai_review?: FullReviewAiReport | null;
+}
+
+export function runFullReview(payload: {
+  url: string;
+  repo_url?: string;
+  auto_discover_repo?: boolean;
+  use_browser?: boolean;
+  check_vulns?: boolean;
+  run_ai?: boolean;
+  models?: string[];
+}): Promise<FullReviewReport> {
+  return apiFetch<FullReviewReport>('/full-review', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
   });
 }
 
