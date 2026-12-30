@@ -349,20 +349,40 @@ def correlate_web_and_repo(web: WebAuditReport, scan: ScanResult | None) -> list
     # Fallback: add top repo high/critical findings if not already covered
     if scan and len(plan) < 8:
         already = {p.title for p in plan}
-        sorted_sf = sorted(scan.security.findings, key=lambda s: -SEVERITY_RANK.get(s.severity, 0))
+        sorted_sf = sorted(
+            scan.security.findings,
+            key=lambda s: (
+                1 if (s.context in {"test", "fixture"} or "/tests/" in f"/{s.file.lower()}") else 0,
+                -SEVERITY_RANK.get(s.severity, 0),
+            ),
+        )
         for sf in sorted_sf[:4]:
             if sf.title in already or sf.severity.value not in {"critical", "high"}:
                 continue
+            is_test = sf.context in {"test", "fixture"} or "/tests/" in f"/{sf.file.lower()}"
+            rel_file = re.sub(r"^.*?/sbomforge-(?:review|api)-[^/]+/[^/]+/", "", sf.file.replace("\\", "/"))
             plan.append(
                 CorrelatedIssue(
-                    priority="P1" if sf.severity.value == "critical" else "P2",
-                    layer="config/CI" if sf.category in {"iac", "deployment"} else "backend API",
-                    title=sf.title,
+                    priority="P3" if is_test else ("P1" if sf.severity.value == "critical" else "P2"),
+                    layer="test/fixture" if is_test else ("config/CI" if sf.category in {"iac", "deployment"} else "backend API"),
+                    title=f"{sf.title} [test fixture]" if is_test else sf.title,
                     root_cause=sf.description,
-                    logic_chain=f"Static check `{sf.rule_id}` in `{sf.file}:{sf.line or 0}`.",
-                    repo_evidence=f"{sf.file}:{sf.line or 0}",
-                    fix_steps=[sf.remediation],
-                    verify_check=f"Re-scan repo and confirm `{sf.rule_id}` clears.",
+                    logic_chain=(
+                        f"Test/fixture file `{rel_file}:{sf.line or 0}` triggered `{sf.rule_id}` — verify synthetic dummy value, not a live credential."
+                        if is_test
+                        else f"Static check `{sf.rule_id}` in `{rel_file}:{sf.line or 0}`."
+                    ),
+                    repo_evidence=f"{rel_file}:{sf.line or 0}",
+                    fix_steps=[
+                        "Confirm this test uses a synthetic dummy token (or generate it dynamically in code)."
+                        if is_test
+                        else sf.remediation
+                    ],
+                    verify_check=(
+                        f"Add inline fixture marker or ignore test path if dummy; otherwise rotate and remove `{sf.rule_id}`."
+                        if is_test
+                        else f"Re-scan repo and confirm `{sf.rule_id}` clears."
+                    ),
                 )
             )
 

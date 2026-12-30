@@ -333,9 +333,9 @@ export function FullReviewPage() {
                   <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
                     <tr>
                       <th className="w-[58px] px-3 py-2">Prio</th>
-                      <th className="w-[104px] px-3 py-2">Layer</th>
-                      <th className="w-[34%] px-3 py-2">Issue &amp; Logic Chain</th>
-                      <th className="w-[24%] px-3 py-2">URL / Repo Evidence</th>
+                      <th className="w-[108px] px-3 py-2">Layer</th>
+                      <th className="w-[33%] px-3 py-2">Issue &amp; Logic Chain</th>
+                      <th className="w-[26%] px-3 py-2">URL / Repo Evidence</th>
                       <th className="px-3 py-2">Fix &amp; Verify</th>
                     </tr>
                   </thead>
@@ -350,11 +350,11 @@ export function FullReviewPage() {
                             </span>
                           </td>
                           <td className="px-3 py-2.5 font-mono text-[10px] uppercase text-[var(--ink-muted)] break-words">{item.layer}</td>
-                          <td className="px-3 py-2.5 space-y-1 break-words">
+                          <td className="px-3 py-2.5 space-y-1 break-words [overflow-wrap:anywhere]">
                             <div className="font-medium text-[var(--ink)]">{item.title}</div>
                             <div className="text-[11px] text-[var(--ink-secondary)]">{item.logic_chain}</div>
                           </td>
-                          <td className="px-3 py-2.5 font-mono text-[10px] text-[var(--ink-muted)] space-y-1 break-all">
+                          <td className="px-3 py-2.5 font-mono text-[10px] text-[var(--ink-muted)] space-y-1 break-words [overflow-wrap:anywhere]">
                             {item.url_evidence && <div>URL: {item.url_evidence}</div>}
                             {item.repo_evidence && <div className="text-[var(--accent)]">Repo: {item.repo_evidence}</div>}
                           </td>
