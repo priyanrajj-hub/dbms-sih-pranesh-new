@@ -558,6 +558,18 @@ def compute_grade_and_fixes(
         _deduct("Mixed HTTP content on HTTPS page", 10, "medium")
     if "WEB-DEVTOOLS-PAGEERROR" in seen_rules:
         _deduct("Uncaught runtime JavaScript exception(s)", 6, "medium")
+    if "WEB-REDIRECT-DOWNGRADE" in seen_rules:
+        _deduct("Redirect chain downgrades HTTPS to HTTP", 15, "high")
+    if any(r.startswith("WEB-ERROR-") for r in seen_rules):
+        _deduct("Server error/debug stack trace leaked in response", 15, "high")
+    if "WEB-SOURCEMAP-EXPOSED" in seen_rules:
+        _deduct("Publicly accessible JavaScript source map (.map)", 8, "medium")
+    if "WEB-BROKEN-ASSET" in seen_rules or "WEB-ASSET-MIME-MISMATCH" in seen_rules:
+        _deduct("Broken page asset or MIME mismatch (SPA 404 fallback)", 6, "medium")
+    if "WEB-DEVTOOLS-BLANK-PAGE" in seen_rules:
+        _deduct("Rendered page appears blank", 15, "high")
+    if "WEB-DEVTOOLS-BROKEN-IMG" in seen_rules:
+        _deduct("Broken rendered image(s) in DOM", 4, "low")
 
     score = max(0, min(100, score))
     grade = (

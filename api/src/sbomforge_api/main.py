@@ -159,9 +159,18 @@ def _compact_web_dossier(raw_report: dict[str, Any]) -> dict[str, Any]:
             if isinstance(b, dict)
         ][:8],
         "console_errors": len(raw_report.get("console_errors") or []),
+        "console_warnings": len(raw_report.get("console_warnings") or []),
         "page_errors": len(raw_report.get("page_errors") or []),
         "failed_requests": len(raw_report.get("failed_requests") or []),
         "mixed_content": len(raw_report.get("mixed_content_requests") or []),
+        "broken_images": len(raw_report.get("broken_images") or []),
+        "redirect_hops": len(raw_report.get("redirect_chain") or []),
+        "transport": raw_report.get("transport"),
+        "perf": raw_report.get("perf"),
+        "diagnostics": (raw_report.get("diagnostics") or [])[:20],
+        "broken_assets": [
+            a for a in (raw_report.get("asset_checks") or []) if isinstance(a, dict) and not a.get("ok")
+        ][:12],
         "findings": [
             {
                 "rule_id": f.get("rule_id"),
@@ -844,7 +853,12 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                     "js_bundles_scanned": len(report.js_bundles),
                     "api_endpoints_sample": sorted({ep for b in report.js_bundles for ep in b.api_endpoints})[:15],
                     "console_errors": len(report.console_errors),
+                    "console_warnings": len(report.console_warnings),
                     "page_errors": len(report.page_errors),
+                    "diagnostics_count": len(report.diagnostics),
+                    "broken_assets": [a.url for a in report.asset_checks if not a.ok][:10],
+                    "redirect_hops": len(report.redirect_chain),
+                    "ttfb_ms": report.transport.ttfb_ms if report.transport else None,
                 }
                 report.ai_triage = triage_web_findings(
                     report.final_url,

@@ -238,6 +238,58 @@ export interface WebDeepInsights {
   };
 }
 
+export interface RedirectHop {
+  url: string;
+  status_code: number;
+  location?: string | null;
+  elapsed_ms?: number | null;
+}
+
+export interface TransportMetrics {
+  http_version?: string | null;
+  ttfb_ms?: number | null;
+  body_bytes: number;
+  content_type?: string | null;
+  content_encoding?: string | null;
+  cache_control?: string | null;
+  etag_present: boolean;
+  charset_declared: boolean;
+}
+
+export interface HtmlDiagnostic {
+  code: string;
+  category: 'html' | 'a11y' | 'seo' | 'dom' | 'debug' | 'perf' | string;
+  severity: 'high' | 'medium' | 'low' | 'info' | string;
+  message: string;
+  element?: string | null;
+  line?: number | null;
+  fix: string;
+}
+
+export interface AssetCheck {
+  url: string;
+  kind: string;
+  status_code?: number | null;
+  content_type?: string | null;
+  size_bytes?: number | null;
+  elapsed_ms?: number | null;
+  ok: boolean;
+  issue?: string | null;
+}
+
+export interface WebPerfVitals {
+  ttfb_ms?: number | null;
+  dom_content_loaded_ms?: number | null;
+  load_event_ms?: number | null;
+  fcp_ms?: number | null;
+  dom_nodes?: number | null;
+  transfer_kb?: number | null;
+  desktop_overflow_px: number;
+  mobile_overflow_px: number;
+  broken_images_count: number;
+  blank_page: boolean;
+}
+
 export interface WebAuditReport {
   url: string;
   final_url: string;
@@ -255,12 +307,21 @@ export interface WebAuditReport {
   load_ms?: number | null;
   rendered_html_sha256?: string | null;
   console_errors: string[];
+  console_warnings?: string[];
   page_errors?: string[];
   failed_requests: string[];
   mixed_content_requests?: string[];
   third_party_origins?: string[];
   cookies_summary?: WebCookieSummary[];
   storage_keys_flagged?: string[];
+  broken_images?: string[];
+  dom_duplicate_ids?: string[];
+  empty_buttons_count?: number;
+  redirect_chain?: RedirectHop[];
+  transport?: TransportMetrics | null;
+  diagnostics?: HtmlDiagnostic[];
+  asset_checks?: AssetCheck[];
+  perf?: WebPerfVitals | null;
   tls?: TlsInfo | null;
   csp_directives?: CspDirective[];
   tech_stack?: TechSignal[];

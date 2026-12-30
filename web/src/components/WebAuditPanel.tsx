@@ -39,8 +39,9 @@ export function WebAuditPanel({
   onRunAi,
   aiLoading,
 }: Props) {
-  const [subTab, setSubTab] = useState<'overview' | 'findings' | 'js' | 'devtools' | 'insights'>('overview');
+  const [subTab, setSubTab] = useState<'overview' | 'findings' | 'qa' | 'js' | 'devtools' | 'insights'>('overview');
   const [sevFilter, setSevFilter] = useState('all');
+  const [diagCatFilter, setDiagCatFilter] = useState('all');
   const [snipTab, setSnipTab] = useState<'nginx' | 'vercel_json' | 'express_helmet' | 'fastapi'>('nginx');
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
@@ -72,6 +73,17 @@ export function WebAuditPanel({
   const gstyle = GRADE_STYLE[grade] || GRADE_STYLE.C;
   const allApiEndpoints = Array.from(new Set((report.js_bundles || []).flatMap((b) => b.api_endpoints)));
   const filteredFindings = report.findings.filter((f) => sevFilter === 'all' || f.severity === sevFilter);
+  const diagnostics = report.diagnostics || [];
+  const filteredDiagnostics = diagnostics.filter((d) => diagCatFilter === 'all' || d.category === diagCatFilter);
+  const assetChecks = report.asset_checks || [];
+  const brokenAssetsCount = assetChecks.filter((a) => !a.ok).length;
+  const qaCount = diagnostics.length + brokenAssetsCount;
+  const devToolsIssueCount =
+    report.console_errors.length +
+    (report.console_warnings?.length || 0) +
+    (report.page_errors?.length || 0) +
+    report.failed_requests.length +
+    (report.broken_images?.length || 0);
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
@@ -146,6 +158,24 @@ export function WebAuditPanel({
           </div>
         )}
 
+        {report.transport && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--border)] pt-2.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+            {report.transport.http_version && <span>{report.transport.http_version}</span>}
+            {report.transport.ttfb_ms != null && (
+              <span style={{ color: report.transport.ttfb_ms > 1500 ? 'var(--warn)' : 'var(--ink)' }}>
+                TTFB {report.transport.ttfb_ms.toFixed(0)} ms
+              </span>
+            )}
+            <span>{(report.transport.body_bytes / 1024).toFixed(1)} KB HTML</span>
+            <span style={{ color: report.transport.content_encoding ? 'var(--ok)' : 'var(--ink-muted)' }}>
+              {report.transport.content_encoding ? `encoding: ${report.transport.content_encoding}` : 'uncompressed'}
+            </span>
+            <span>{(report.redirect_chain || []).length > 1 ? `${(report.redirect_chain || []).length - 1} redirect(s)` : 'no redirects'}</span>
+            {report.perf?.fcp_ms != null && <span>FCP {report.perf.fcp_ms} ms</span>}
+            {brokenAssetsCount > 0 && <span style={{ color: 'var(--danger)' }}>{brokenAssetsCount} broken asset(s)</span>}
+          </div>
+        )}
+
         {report.browser_note && (
           <p className="border-t border-[var(--border)] pt-2 text-[11px] text-[var(--ink-muted)]">
             {report.browser_note}
@@ -157,8 +187,9 @@ export function WebAuditPanel({
         {[
           { k: 'overview' as const, label: 'Headers & hygiene' },
           { k: 'findings' as const, label: `Findings (${report.findings.length})` },
+          { k: 'qa' as const, label: `Errors & QA (${qaCount})` },
           { k: 'js' as const, label: `JS & libs (${(report.js_bundles || []).length}/${(report.detected_libs || []).length})` },
-          { k: 'devtools' as const, label: `DevTools (${report.console_errors.length + (report.page_errors?.length || 0) + report.failed_requests.length})` },
+          { k: 'devtools' as const, label: `DevTools (${devToolsIssueCount})` },
           { k: 'insights' as const, label: 'AI insights & fixes' },
         ].map((t) => (
           <button
@@ -312,6 +343,144 @@ export function WebAuditPanel({
         </div>
       )}
 
+      {subTab === 'qa' && (
+        <div className="space-y-4 text-xs">
+          {(report.redirect_chain || []).length > 0 && (
+            <div className="panel overflow-x-auto rounded-[6px]">
+              <div className="border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                Transport &amp; redirect chain ({(report.redirect_chain || []).length} hop(s))
+              </div>
+              <table className="min-w-full divide-y divide-[var(--border)] text-left font-mono text-[11px]">
+                <tbody className="divide-y divide-[var(--border)]">
+                  {(report.redirect_chain || []).map((hop, i) => (
+                    <tr key={`${hop.url}-${i}`}>
+                      <td className="w-14 px-4 py-2 text-[var(--ink-muted)]">#{i + 1}</td>
+                      <td className="w-16 px-3 py-2 font-medium" style={{ color: hop.status_code >= 400 ? 'var(--danger)' : hop.status_code >= 300 ? 'var(--warn)' : 'var(--ok)' }}>
+                        {hop.status_code}
+                      </td>
+                      <td className="max-w-md truncate px-3 py-2 text-[var(--ink)]" title={hop.url}>{hop.url}</td>
+                      <td className="tabular whitespace-nowrap px-3 py-2 text-right text-[var(--ink-muted)]">
+                        {hop.elapsed_ms != null ? `${hop.elapsed_ms.toFixed(0)} ms` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {report.transport && (
+                <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[var(--border)] px-4 py-2 font-mono text-[10px] text-[var(--ink-muted)]">
+                  <span>content-type: {report.transport.content_type || 'none'}</span>
+                  <span>charset: {report.transport.charset_declared ? 'declared' : 'missing'}</span>
+                  <span>etag: {report.transport.etag_present ? 'yes' : 'no'}</span>
+                  <span className="truncate max-w-sm" title={report.transport.cache_control || ''}>cache-control: {report.transport.cache_control || 'unset'}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                HTML, DOM, Accessibility &amp; SEO Diagnostics ({filteredDiagnostics.length})
+              </div>
+              <select
+                aria-label="Filter diagnostics by category"
+                value={diagCatFilter}
+                onChange={(e) => setDiagCatFilter(e.target.value)}
+                className="input-field h-7 rounded-[4px] px-2 text-xs"
+              >
+                <option value="all">All categories</option>
+                <option value="debug">Error/debug leaks</option>
+                <option value="dom">DOM &amp; bugs</option>
+                <option value="html">HTML validity</option>
+                <option value="a11y">Accessibility</option>
+                <option value="seo">SEO &amp; meta</option>
+                <option value="perf">Performance</option>
+              </select>
+            </div>
+            <div className="panel overflow-x-auto rounded-[6px]">
+              <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+                <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">Code</th>
+                    <th className="px-3 py-2 font-medium">Category</th>
+                    <th className="px-3 py-2 font-medium">Severity</th>
+                    <th className="px-3 py-2 font-medium">Issue &amp; fix</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {filteredDiagnostics.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-6 text-center text-[var(--ink-muted)]">
+                        No HTML, DOM, accessibility, or SEO issues matched.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredDiagnostics.map((d, i) => (
+                      <tr key={`${d.code}-${i}`} className="align-top">
+                        <td className="whitespace-nowrap px-4 py-2 font-mono text-[11px] font-medium text-[var(--ink)]">
+                          {d.code}{d.line ? `:${d.line}` : ''}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 font-mono text-[10px] uppercase text-[var(--ink-muted)]">{d.category}</td>
+                        <td className="whitespace-nowrap px-3 py-2 font-mono text-[10px] uppercase" style={{ color: d.severity === 'high' ? 'var(--danger)' : d.severity === 'medium' ? 'var(--warn)' : 'var(--ink-secondary)' }}>
+                          {d.severity}
+                        </td>
+                        <td className="px-3 py-2 space-y-0.5">
+                          <div className="text-[var(--ink)]">{d.message}</div>
+                          {d.element && <code className="block max-w-md truncate rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--ink-muted)]">{d.element}</code>}
+                          {d.fix && <div className="text-[11px] text-[var(--ink-secondary)]">Fix: {d.fix}</div>}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="panel overflow-x-auto rounded-[6px]">
+            <div className="border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+              Links, Assets, Manifest &amp; Source-Maps ({assetChecks.length} checked · {brokenAssetsCount} issue(s))
+            </div>
+            <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+              <thead className="bg-[var(--surface-subtle)]/50 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                <tr>
+                  <th className="px-4 py-2 font-medium">Kind</th>
+                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-3 py-2 font-medium">URL</th>
+                  <th className="px-3 py-2 font-medium">Result</th>
+                  <th className="px-3 py-2 font-medium">Time</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {assetChecks.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-6 text-center text-[var(--ink-muted)]">
+                      No referenced assets, links, or source maps were queued for inspection.
+                    </td>
+                  </tr>
+                ) : (
+                  assetChecks.map((ac, idx) => (
+                    <tr key={`${ac.url}-${idx}`}>
+                      <td className="whitespace-nowrap px-4 py-2 font-mono text-[10px] uppercase text-[var(--ink-muted)]">{ac.kind}</td>
+                      <td className="tabular whitespace-nowrap px-3 py-2 font-mono text-[11px] font-medium" style={{ color: ac.ok ? 'var(--ok)' : 'var(--danger)' }}>
+                        {ac.status_code ?? 'ERR'}
+                      </td>
+                      <td className="max-w-xs truncate px-3 py-2 font-mono text-[11px] text-[var(--ink)]" title={ac.url}>{ac.url}</td>
+                      <td className="px-3 py-2 text-[11px]" style={{ color: ac.ok ? 'var(--ink-secondary)' : 'var(--danger)' }}>
+                        {ac.issue || ac.content_type || 'OK'}
+                      </td>
+                      <td className="tabular whitespace-nowrap px-3 py-2 font-mono text-[10px] text-[var(--ink-muted)]">
+                        {ac.elapsed_ms != null ? `${ac.elapsed_ms.toFixed(0)} ms` : '—'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {subTab === 'js' && (
         <div className="space-y-4 text-xs">
           <div className="panel rounded-[6px] p-4 space-y-2">
@@ -393,26 +562,55 @@ export function WebAuditPanel({
       {subTab === 'devtools' && (
         <div className="panel rounded-[6px] p-4 space-y-3 text-xs">
           {report.browser_checked ? (
-            <div className="grid gap-2 border-b border-[var(--border)] pb-3 font-mono text-[11px] text-[var(--ink-secondary)] sm:grid-cols-4">
-              <div>engine: <span className="text-[var(--ink)]">{report.browser_engine}</span></div>
-              <div>load: <span className="tabular text-[var(--ink)]">{report.load_ms?.toFixed(0)} ms</span></div>
-              <div>title: <span className="text-[var(--ink)]">{report.page_title || '—'}</span></div>
-              <div className="truncate" title={report.rendered_html_sha256 || ''}>sha: <span className="text-[var(--ink)]">{report.rendered_html_sha256?.slice(0, 12) || '—'}</span></div>
-            </div>
+            <>
+              <div className="grid gap-2 border-b border-[var(--border)] pb-3 font-mono text-[11px] text-[var(--ink-secondary)] sm:grid-cols-4">
+                <div>engine: <span className="text-[var(--ink)]">{report.browser_engine}</span></div>
+                <div>load: <span className="tabular text-[var(--ink)]">{report.load_ms?.toFixed(0)} ms</span></div>
+                <div>title: <span className="text-[var(--ink)]">{report.page_title || '—'}</span></div>
+                <div className="truncate" title={report.rendered_html_sha256 || ''}>sha: <span className="text-[var(--ink)]">{report.rendered_html_sha256?.slice(0, 12) || '—'}</span></div>
+              </div>
+              {report.perf && (
+                <div className="grid gap-2 border-b border-[var(--border)] pb-3 font-mono text-[11px] text-[var(--ink-secondary)] sm:grid-cols-5">
+                  <div>FCP: <span className="tabular text-[var(--ink)]">{report.perf.fcp_ms != null ? `${report.perf.fcp_ms} ms` : '—'}</span></div>
+                  <div>DCL: <span className="tabular text-[var(--ink)]">{report.perf.dom_content_loaded_ms != null ? `${report.perf.dom_content_loaded_ms} ms` : '—'}</span></div>
+                  <div>DOM: <span className="tabular text-[var(--ink)]">{report.perf.dom_nodes ?? '—'} nodes</span></div>
+                  <div>size: <span className="tabular text-[var(--ink)]">{report.perf.transfer_kb != null ? `${report.perf.transfer_kb} KB` : '—'}</span></div>
+                  <div style={{ color: report.perf.mobile_overflow_px > 4 || report.perf.desktop_overflow_px > 4 ? 'var(--warn)' : 'var(--ok)' }}>
+                    overflow: {report.perf.desktop_overflow_px}px / {report.perf.mobile_overflow_px}px mob
+                  </div>
+                </div>
+              )}
+              {(report.dom_duplicate_ids || []).length > 0 && (
+                <div className="font-mono text-[11px]" style={{ color: 'var(--warn)' }}>[dup-id] {(report.dom_duplicate_ids || []).join(', ')}</div>
+              )}
+              {(report.empty_buttons_count || 0) > 0 && (
+                <div className="font-mono text-[11px]" style={{ color: 'var(--warn)' }}>[a11y] {report.empty_buttons_count} button(s) without text or aria-label</div>
+              )}
+              {report.perf?.blank_page && (
+                <div className="font-mono text-[11px]" style={{ color: 'var(--danger)' }}>[blank-page] Rendered body text &lt; 20 chars — possible SPA crash.</div>
+              )}
+            </>
           ) : (
             <p className="text-[var(--ink-muted)]">
-              Headless Chrome DevTools did not run in this container. Run <code className="font-mono">sbomforge audit-url {report.url} --browser</code> on the host to drive system Chrome directly.
+              Headless Chrome DevTools did not run in this container. Run <code className="font-mono">sbomforge audit-url {report.url} --browser</code> on the host to drive system Chrome directly (adds console warnings, broken images, FCP/DOM timing, and mobile overflow checks).
             </p>
           )}
           {(report.page_errors || []).map((e, i) => <div key={`pe-${i}`} className="font-mono text-[11px]" style={{ color: 'var(--danger)' }}>[pageerror] {e}</div>)}
-          {report.console_errors.map((e, i) => <div key={`ce-${i}`} className="font-mono text-[11px]" style={{ color: 'var(--warn)' }}>[console] {e}</div>)}
+          {report.console_errors.map((e, i) => <div key={`ce-${i}`} className="font-mono text-[11px]" style={{ color: 'var(--warn)' }}>[console-error] {e}</div>)}
+          {(report.console_warnings || []).map((e, i) => <div key={`cw-${i}`} className="font-mono text-[11px] text-[var(--ink-secondary)]">[console-warn] {e}</div>)}
+          {(report.broken_images || []).map((e, i) => <div key={`bi-${i}`} className="font-mono text-[11px]" style={{ color: 'var(--danger)' }}>[broken-img] {e}</div>)}
           {report.failed_requests.map((e, i) => <div key={`fr-${i}`} className="font-mono text-[11px] text-[var(--ink-secondary)]">[network] {e}</div>)}
           {(report.mixed_content_requests || []).map((e, i) => <div key={`mc-${i}`} className="font-mono text-[11px]" style={{ color: 'var(--warn)' }}>[mixed] {e}</div>)}
           {(report.storage_keys_flagged || []).length > 0 && (
             <div className="font-mono text-[11px] text-[var(--ink-muted)]">[storage keys] {(report.storage_keys_flagged || []).join(', ')}</div>
           )}
-          {report.browser_checked && (report.page_errors?.length || 0) === 0 && report.console_errors.length === 0 && report.failed_requests.length === 0 && (
-            <p className="font-mono text-[11px]" style={{ color: 'var(--ok)' }}>Zero console errors, JS exceptions, or failed requests captured.</p>
+          {report.browser_checked &&
+            (report.page_errors?.length || 0) === 0 &&
+            report.console_errors.length === 0 &&
+            (report.console_warnings?.length || 0) === 0 &&
+            (report.broken_images?.length || 0) === 0 &&
+            report.failed_requests.length === 0 && (
+              <p className="font-mono text-[11px]" style={{ color: 'var(--ok)' }}>Zero console errors, warnings, broken images, JS exceptions, or failed requests captured.</p>
           )}
         </div>
       )}
@@ -525,7 +723,7 @@ export function WebAuditPanel({
               {[
                 'Write a strict CSP',
                 'Fix TLS/cookie gaps',
-                'Summarize breach risks',
+                'Fix HTML, SEO & broken asset errors',
                 'Explain JS bundle risks',
               ].map((q) => (
                 <button

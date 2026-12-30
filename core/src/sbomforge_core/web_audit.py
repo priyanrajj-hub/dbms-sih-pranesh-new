@@ -36,6 +36,15 @@ from sbomforge_core.web_deep import (
     inspect_same_origin_js_bundles,
     inspect_tls_certificate,
 )
+from sbomforge_core.web_diagnostics import (
+    AssetCheck,
+    HtmlDiagnostic,
+    RedirectHop,
+    TransportMetrics,
+    WebPerfVitals,
+    analyze_html_and_errors,
+    check_page_assets_and_links,
+)
 
 _SECRET_CLIENT_RES: list[tuple[str, str, re.Pattern[str]]] = [
     ("WEB-SECRET-AWS", "AWS access key exposed in client HTML/JS", re.compile(r"\b(AKIA[0-9A-Z]{16})\b")),
@@ -90,12 +99,21 @@ class WebAuditReport(BaseModel):
     load_ms: float | None = None
     rendered_html_sha256: str | None = None
     console_errors: list[str] = Field(default_factory=list)
+    console_warnings: list[str] = Field(default_factory=list)
     page_errors: list[str] = Field(default_factory=list)
     failed_requests: list[str] = Field(default_factory=list)
     mixed_content_requests: list[str] = Field(default_factory=list)
     third_party_origins: list[str] = Field(default_factory=list)
     cookies_summary: list[WebCookieSummary] = Field(default_factory=list)
     storage_keys_flagged: list[str] = Field(default_factory=list)
+    broken_images: list[str] = Field(default_factory=list)
+    dom_duplicate_ids: list[str] = Field(default_factory=list)
+    empty_buttons_count: int = 0
+    redirect_chain: list[RedirectHop] = Field(default_factory=list)
+    transport: TransportMetrics | None = None
+    diagnostics: list[HtmlDiagnostic] = Field(default_factory=list)
+    asset_checks: list[AssetCheck] = Field(default_factory=list)
+    perf: WebPerfVitals | None = None
     tls: TlsInfo | None = None
     csp_directives: list[CspDirective] = Field(default_factory=list)
     tech_stack: list[TechSignal] = Field(default_factory=list)
@@ -201,6 +219,7 @@ def _run_browser_devtools_audit(
     target_https = target_url.lower().startswith("https://")
     validated_hosts: dict[str, bool] = {}
     console_errors: list[str] = []
+    console_warnings: list[str] = []
     page_errors: list[str] = []
     failed_requests: list[str] = []
     mixed_requests: list[str] = []
@@ -271,6 +290,8 @@ def _run_browser_devtools_audit(
             def _on_console(msg) -> None:
                 if msg.type == "error" and len(console_errors) < 25:
                     console_errors.append(msg.text[:240])
+                elif msg.type == "warning" and len(console_warnings) < 20:
+                    console_warnings.append(msg.text[:240])
 
             def _on_pageerror(exc) -> None:
                 if len(page_errors) < 25:
@@ -295,6 +316,7 @@ def _run_browser_devtools_audit(
             page.on("requestfailed", _on_requestfailed)
             page.on("response", _on_response)
 
+            page.set_viewport_size({"width": 1280, "height": 720})
             page.goto(target_url, wait_until="load", timeout=int(timeout_sec * 1000))
             page.wait_for_timeout(1200)
             load_ms = round((time.perf_counter() - t0) * 1000.0, 1)
@@ -325,9 +347,54 @@ def _run_browser_devtools_audit(
                       }
                     } catch {}
                   }
-                  return { title, tabnabbing: tabnabbing.slice(0, 10), pwdInsecure, storageFlags: storageFlags.slice(0, 15) };
+                  const brokenImgs = [];
+                  for (const img of document.querySelectorAll('img')) {
+                    if (img.complete && img.naturalWidth === 0) {
+                      brokenImgs.push((img.getAttribute('src') || '(no src)').slice(0, 120));
+                    }
+                  }
+                  const idCounts = {};
+                  for (const el of document.querySelectorAll('[id]')) {
+                    const idv = el.id;
+                    if (idv) idCounts[idv] = (idCounts[idv] || 0) + 1;
+                  }
+                  const dupIds = Object.entries(idCounts).filter(([, c]) => c > 1).map(([k, c]) => `#${k} (${c}x)`).slice(0, 10);
+                  let emptyBtns = 0;
+                  for (const btn of document.querySelectorAll('button')) {
+                    const txt = (btn.innerText || btn.textContent || '').trim();
+                    const lbl = (btn.getAttribute('aria-label') || btn.getAttribute('title') || '').trim();
+                    if (!txt && !lbl) emptyBtns++;
+                  }
+                  const nav = performance.getEntriesByType('navigation')[0];
+                  const fcpEntry = performance.getEntriesByName('first-contentful-paint')[0];
+                  const resources = performance.getEntriesByType('resource');
+                  const transferBytes = ((nav && nav.transferSize) || 0) + resources.reduce((acc, r) => acc + (r.transferSize || 0), 0);
+                  const desktopOverflow = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+                  const bodyTextLen = ((document.body && document.body.innerText) || '').trim().length;
+                  return {
+                    title,
+                    tabnabbing: tabnabbing.slice(0, 10),
+                    pwdInsecure,
+                    storageFlags: storageFlags.slice(0, 15),
+                    brokenImgs: brokenImgs.slice(0, 15),
+                    dupIds,
+                    emptyBtns,
+                    desktopOverflow,
+                    bodyTextLen,
+                    domNodes: document.getElementsByTagName('*').length,
+                    ttfbMs: nav ? Math.round(nav.responseStart - nav.startTime) : null,
+                    dclMs: nav ? Math.round(nav.domContentLoadedEventEnd - nav.startTime) : null,
+                    loadEventMs: nav && nav.loadEventEnd > 0 ? Math.round(nav.loadEventEnd - nav.startTime) : null,
+                    fcpMs: fcpEntry ? Math.round(fcpEntry.startTime) : null,
+                    transferKb: Math.round((transferBytes / 1024) * 10) / 10,
+                  };
                 }"""
             )
+            mobile_overflow = 0
+            with contextlib.suppress(Exception):
+                page.set_viewport_size({"width": 375, "height": 812})
+                page.wait_for_timeout(200)
+                mobile_overflow = int(page.evaluate("() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth)"))
             rendered_html = (page.content() or "")[: 1024 * 1024]
             rendered_sha = hashlib.sha256(rendered_html.encode("utf-8", errors="replace")).hexdigest()
 
@@ -351,6 +418,7 @@ def _run_browser_devtools_audit(
                 "rendered_html": rendered_html,
                 "rendered_sha256": rendered_sha,
                 "console_errors": console_errors,
+                "console_warnings": console_warnings,
                 "page_errors": page_errors,
                 "failed_requests": failed_requests,
                 "mixed_requests": sorted(set(mixed_requests))[:20],
@@ -358,6 +426,21 @@ def _run_browser_devtools_audit(
                 "tabnabbing": list(dom_info.get("tabnabbing") or []),
                 "pwd_insecure": list(dom_info.get("pwdInsecure") or []),
                 "storage_keys_flagged": list(dom_info.get("storageFlags") or []),
+                "broken_images": list(dom_info.get("brokenImgs") or []),
+                "dup_ids": list(dom_info.get("dupIds") or []),
+                "empty_buttons": int(dom_info.get("emptyBtns") or 0),
+                "perf": {
+                    "ttfb_ms": dom_info.get("ttfbMs"),
+                    "dom_content_loaded_ms": dom_info.get("dclMs"),
+                    "load_event_ms": dom_info.get("loadEventMs"),
+                    "fcp_ms": dom_info.get("fcpMs"),
+                    "dom_nodes": dom_info.get("domNodes"),
+                    "transfer_kb": dom_info.get("transferKb"),
+                    "desktop_overflow_px": int(dom_info.get("desktopOverflow") or 0),
+                    "mobile_overflow_px": mobile_overflow,
+                    "broken_images_count": len(dom_info.get("brokenImgs") or []),
+                    "blank_page": int(dom_info.get("bodyTextLen") or 0) < 20,
+                },
                 "cookies_summary": cookies_summary,
                 "blocked_internal": blocked_internal,
             }
@@ -391,20 +474,29 @@ def run_passive_web_audit(
     client = http_client or httpx.Client(timeout=timeout_sec, follow_redirects=False)
     try:
         resp: httpx.Response | None = None
-        for _ in range(5):
+        redirect_chain: list[RedirectHop] = []
+        ttfb_ms: float | None = None
+        for _ in range(6):
             if validate_url_fn is not None:
                 validate_url_fn(current)
             parsed = urlparse(current)
             if parsed.scheme.lower() not in {"https", "http"}:
                 raise ValueError("Only https:// or http:// URLs are supported.")
+            t_req = time.perf_counter()
             r = client.get(current, headers={"User-Agent": "sbomforge-passive-audit/0.1"})
+            req_ms = round((time.perf_counter() - t_req) * 1000.0, 1)
             if r.status_code in {301, 302, 303, 307, 308}:
                 loc = r.headers.get("location")
+                redirect_chain.append(RedirectHop(url=current, status_code=r.status_code, location=loc, elapsed_ms=req_ms))
                 if not loc:
+                    resp = r
+                    ttfb_ms = req_ms
                     break
                 current = urljoin(current, loc)
                 continue
+            redirect_chain.append(RedirectHop(url=str(r.url) if r.url else current, status_code=r.status_code, elapsed_ms=req_ms))
             resp = r
+            ttfb_ms = req_ms
             break
         if resp is None:
             raise ValueError("Too many redirects while fetching target URL.")
@@ -688,12 +780,17 @@ def run_passive_web_audit(
         load_ms: float | None = None
         rendered_sha: str | None = None
         console_errors: list[str] = []
+        console_warnings: list[str] = []
         page_errors: list[str] = []
         failed_requests: list[str] = []
         mixed_requests: list[str] = []
         third_party_origins: list[str] = []
         cookies_summary: list[WebCookieSummary] = []
         storage_keys_flagged: list[str] = []
+        broken_images: list[str] = []
+        dom_duplicate_ids: list[str] = []
+        empty_buttons_count = 0
+        perf_vitals: WebPerfVitals | None = None
 
         if use_browser and "html" in ctype:
             avail, eng, exe = detect_browser_runtime()
@@ -712,12 +809,18 @@ def run_passive_web_audit(
                     load_ms = dt["load_ms"]
                     rendered_sha = dt["rendered_sha256"]
                     console_errors = dt["console_errors"]
+                    console_warnings = dt.get("console_warnings") or []
                     page_errors = dt["page_errors"]
                     failed_requests = dt["failed_requests"]
                     mixed_requests = dt["mixed_requests"]
                     third_party_origins = dt["third_party_origins"]
                     cookies_summary = dt["cookies_summary"]
                     storage_keys_flagged = dt["storage_keys_flagged"]
+                    broken_images = dt.get("broken_images") or []
+                    dom_duplicate_ids = dt.get("dup_ids") or []
+                    empty_buttons_count = int(dt.get("empty_buttons") or 0)
+                    if isinstance(dt.get("perf"), dict):
+                        perf_vitals = WebPerfVitals(**dt["perf"])
                     blocked_note = (
                         f" Blocked {len(dt['blocked_internal'])} internal/disallowed sub-request host(s)."
                         if dt["blocked_internal"]
@@ -807,6 +910,38 @@ def run_passive_web_audit(
                             "A04:2021-Insecure Design",
                             snippet=", ".join(storage_keys_flagged[:4]),
                         )
+                    if broken_images:
+                        _add_finding(
+                            "WEB-DEVTOOLS-BROKEN-IMG",
+                            Severity.LOW,
+                            f"Broken rendered image(s) detected ({len(broken_images)})",
+                            "Images completed loading with naturalWidth === 0 (404, bad MIME, or corrupt data).",
+                            "Fix image paths, permissions, or fallback handlers.",
+                            "CWE-755",
+                            "A05:2021-Security Misconfiguration",
+                            snippet=", ".join(broken_images[:3]),
+                        )
+                    if perf_vitals and perf_vitals.blank_page:
+                        _add_finding(
+                            "WEB-DEVTOOLS-BLANK-PAGE",
+                            Severity.HIGH,
+                            "Rendered page appears blank (< 20 chars visible text)",
+                            "SPA hydration may have crashed or redirected to an empty shell.",
+                            "Check console/JS exceptions and server responses.",
+                            "CWE-755",
+                            "A05:2021-Security Misconfiguration",
+                        )
+                    if perf_vitals and perf_vitals.mobile_overflow_px > 4:
+                        _add_finding(
+                            "WEB-DEVTOOLS-MOBILE-OVERFLOW",
+                            Severity.LOW,
+                            f"Mobile horizontal overflow ({perf_vitals.mobile_overflow_px} px at 375px width)",
+                            "Fixed-width elements exceed the mobile viewport width.",
+                            "Apply responsive max-width/overflow rules and test mobile breakpoints.",
+                            "CWE-755",
+                            "A05:2021-Security Misconfiguration",
+                            snippet=f"+{perf_vitals.mobile_overflow_px}px at 375x812",
+                        )
                     rendered_body = dt["rendered_html"]
                     for srule, stitle, spat in _SECRET_CLIENT_RES:
                         m = spat.search(rendered_body)
@@ -829,7 +964,34 @@ def run_passive_web_audit(
                     "(Playwright or Chrome/Chromium binary not installed). Passive HTTP/HTML inspection completed."
                 )
 
-        # Deep passive inspection: TLS/X.509, CSP/HSTS directives, tech stack, public metadata, JS bundles & client libs
+        # Deep passive inspection: transport, HTML/DOM/a11y/SEO diagnostics, TLS/X.509, CSP/HSTS, tech stack, public metadata, JS bundles & assets
+        raw_ct = hdrs.get("content-type", "")
+        transport = TransportMetrics(
+            http_version=getattr(resp, "http_version", None),
+            ttfb_ms=ttfb_ms,
+            body_bytes=len(resp.content),
+            content_type=raw_ct.split(";", 1)[0].strip() or None,
+            content_encoding=hdrs.get("content-encoding") or None,
+            cache_control=hdrs.get("cache-control") or None,
+            etag_present=bool(hdrs.get("etag")),
+            charset_declared="charset=" in raw_ct.lower(),
+        )
+        diagnostics: list[HtmlDiagnostic] = []
+        asset_checks: list[AssetCheck] = []
+        extracted_urls: dict[str, Any] = {}
+        if "html" in ctype and body_text:
+            diagnostics, diag_findings, extracted_urls = analyze_html_and_errors(
+                body_text,
+                final_url,
+                hdrs,
+                transport,
+                redirect_chain,
+            )
+            for df in diag_findings:
+                if df.id not in seen_ids:
+                    seen_ids.add(df.id)
+                    findings.append(df)
+
         csp_directives, csp_findings = analyze_csp_directives(hdrs.get("content-security-policy"), final_url)
         findings.extend(f for f in csp_findings if f.id not in seen_ids and not seen_ids.add(f.id))
         hsts_findings = analyze_hsts(hdrs.get("strict-transport-security"), final_url)
@@ -877,6 +1039,23 @@ def run_passive_web_audit(
                     if jf.id not in seen_ids:
                         seen_ids.add(jf.id)
                         findings.append(jf)
+            sm_urls = [
+                urljoin(b.url, b.source_map_hint)
+                for b in js_bundles
+                if b.source_map_hint and not b.source_map_hint.startswith("data:")
+            ]
+            if extracted_urls or sm_urls:
+                asset_checks, asset_findings = check_page_assets_and_links(
+                    final_url,
+                    extracted_urls,
+                    client,
+                    js_sourcemap_urls=sm_urls,
+                    validate_url_fn=validate_url_fn,
+                )
+                for af in asset_findings:
+                    if af.id not in seen_ids:
+                        seen_ids.add(af.id)
+                        findings.append(af)
             if check_lib_vulns and detected_libs:
                 lib_findings = check_client_libs_osv(detected_libs, client, final_url)
                 for lf in lib_findings:
@@ -903,12 +1082,21 @@ def run_passive_web_audit(
             load_ms=load_ms,
             rendered_html_sha256=rendered_sha,
             console_errors=console_errors,
+            console_warnings=console_warnings,
             page_errors=page_errors,
             failed_requests=failed_requests,
             mixed_content_requests=mixed_requests,
             third_party_origins=third_party_origins,
             cookies_summary=cookies_summary,
             storage_keys_flagged=storage_keys_flagged,
+            broken_images=broken_images,
+            dom_duplicate_ids=dom_duplicate_ids,
+            empty_buttons_count=empty_buttons_count,
+            redirect_chain=redirect_chain,
+            transport=transport,
+            diagnostics=diagnostics,
+            asset_checks=asset_checks,
+            perf=perf_vitals,
             tls=tls_info,
             csp_directives=csp_directives,
             tech_stack=tech_stack,
@@ -936,13 +1124,31 @@ def emit_web_audit_html(report: WebAuditReport) -> str:
         for f in report.findings
     ) or "<tr><td colspan='4'>No findings reported.</td></tr>"
     err_section = ""
-    if report.console_errors or report.page_errors or report.failed_requests:
+    if report.console_errors or report.console_warnings or report.page_errors or report.failed_requests or report.broken_images:
         items = (
             "".join(f"<li><strong>[pageerror]</strong> {esc(e)}</li>" for e in report.page_errors)
-            + "".join(f"<li><strong>[console]</strong> {esc(e)}</li>" for e in report.console_errors)
+            + "".join(f"<li><strong>[console-error]</strong> {esc(e)}</li>" for e in report.console_errors)
+            + "".join(f"<li><strong>[console-warn]</strong> {esc(e)}</li>" for e in report.console_warnings)
             + "".join(f"<li><strong>[network]</strong> {esc(e)}</li>" for e in report.failed_requests)
+            + "".join(f"<li><strong>[broken-img]</strong> {esc(e)}</li>" for e in report.broken_images)
         )
         err_section = f"<h2>Chrome DevTools Runtime Signals</h2><ul>{items}</ul>"
+    diag_html = ""
+    if report.diagnostics:
+        drows = "".join(
+            f"<tr><td><code>{esc(d.code)}</code></td><td>{esc(d.category.upper())}</td><td>{esc(d.severity.upper())}</td>"
+            f"<td>{esc(d.message)}<br/><em>{esc(d.fix)}</em></td></tr>"
+            for d in report.diagnostics
+        )
+        diag_html = f"<h2>HTML, DOM, Accessibility &amp; SEO Diagnostics ({len(report.diagnostics)})</h2><table><thead><tr><th>Code</th><th>Category</th><th>Severity</th><th>Issue &amp; Fix</th></tr></thead><tbody>{drows}</tbody></table>"
+    asset_html = ""
+    if report.asset_checks:
+        arows = "".join(
+            f"<tr><td>{esc(a.kind)}</td><td class='{'pass' if a.ok else 'fail'}'>{esc(str(a.status_code or 'ERR'))}</td>"
+            f"<td><code>{esc(a.url)}</code></td><td>{esc(a.issue or a.content_type or 'OK')}</td></tr>"
+            for a in report.asset_checks
+        )
+        asset_html = f"<h2>Asset, Link &amp; Source-Map Checks ({len(report.asset_checks)})</h2><table><thead><tr><th>Kind</th><th>Status</th><th>URL</th><th>Result</th></tr></thead><tbody>{arows}</tbody></table>"
     grade_html = (
         f" | Grade: <strong>{esc(report.insights.grade)} ({report.insights.score}/100)</strong>"
         if report.insights
@@ -998,6 +1204,8 @@ def emit_web_audit_html(report: WebAuditReport) -> str:
   {libs_html}
   <h2>Findings ({len(report.findings)})</h2>
   <table><thead><tr><th>Rule</th><th>Severity</th><th>Finding &amp; Remediation</th><th>Evidence</th></tr></thead><tbody>{finding_rows}</tbody></table>
+  {diag_html}
+  {asset_html}
   {err_section}
   {snip_html}
 </body>
