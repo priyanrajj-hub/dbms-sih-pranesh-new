@@ -329,13 +329,13 @@ export function FullReviewPage() {
               <p className="text-[var(--ok)] font-mono text-[11px]">No priority gaps correlated.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-[var(--border)] text-left">
+                <table className="w-full table-fixed divide-y divide-[var(--border)] text-left">
                   <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
                     <tr>
-                      <th className="px-3 py-2">Prio</th>
-                      <th className="px-3 py-2">Layer</th>
-                      <th className="px-3 py-2">Issue &amp; Logic Chain</th>
-                      <th className="px-3 py-2">URL / Repo Evidence</th>
+                      <th className="w-[58px] px-3 py-2">Prio</th>
+                      <th className="w-[104px] px-3 py-2">Layer</th>
+                      <th className="w-[34%] px-3 py-2">Issue &amp; Logic Chain</th>
+                      <th className="w-[24%] px-3 py-2">URL / Repo Evidence</th>
                       <th className="px-3 py-2">Fix &amp; Verify</th>
                     </tr>
                   </thead>
@@ -349,16 +349,16 @@ export function FullReviewPage() {
                               {item.priority}
                             </span>
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[10px] uppercase text-[var(--ink-muted)]">{item.layer}</td>
-                          <td className="max-w-sm px-3 py-2.5 space-y-1">
+                          <td className="px-3 py-2.5 font-mono text-[10px] uppercase text-[var(--ink-muted)] break-words">{item.layer}</td>
+                          <td className="px-3 py-2.5 space-y-1 break-words">
                             <div className="font-medium text-[var(--ink)]">{item.title}</div>
                             <div className="text-[11px] text-[var(--ink-secondary)]">{item.logic_chain}</div>
                           </td>
-                          <td className="max-w-xs px-3 py-2.5 font-mono text-[10px] text-[var(--ink-muted)] space-y-1">
-                            {item.url_evidence && <div className="truncate" title={item.url_evidence}>URL: {item.url_evidence}</div>}
-                            {item.repo_evidence && <div className="truncate text-[var(--accent)]" title={item.repo_evidence}>Repo: {item.repo_evidence}</div>}
+                          <td className="px-3 py-2.5 font-mono text-[10px] text-[var(--ink-muted)] space-y-1 break-all">
+                            {item.url_evidence && <div>URL: {item.url_evidence}</div>}
+                            {item.repo_evidence && <div className="text-[var(--accent)]">Repo: {item.repo_evidence}</div>}
                           </td>
-                          <td className="max-w-xs px-3 py-2.5 space-y-1 text-[11px]">
+                          <td className="px-3 py-2.5 space-y-1 text-[11px] break-words">
                             <div className="text-[var(--ink)]">{item.fix_steps[0]}</div>
                             <div className="text-[var(--ink-muted)]">Verify: {item.verify_check}</div>
                           </td>

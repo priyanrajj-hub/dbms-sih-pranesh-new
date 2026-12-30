@@ -982,8 +982,13 @@ def _run_optional_external_scanners(root: Path, out: list[SecurityFinding]) -> N
                 check=False,
             )
             if proc.stdout.strip().startswith("["):
+                resolved_root = root.resolve(strict=False)
                 for r in json.loads(proc.stdout)[:30]:
-                    rel = str(r.get("File") or "").replace("\\", "/")
+                    raw_file = str(r.get("File") or "")
+                    try:
+                        rel = Path(raw_file).resolve(strict=False).relative_to(resolved_root).as_posix()
+                    except ValueError:
+                        rel = raw_file.replace("\\", "/")
                     ln = int(r.get("StartLine") or 0) or None
                     rid = f"GITLEAKS-{r.get('RuleID', 'SECRET')}"
                     if (rel, ln, rid) in seen or len(out) >= _MAX_TAINT_FINDINGS:
