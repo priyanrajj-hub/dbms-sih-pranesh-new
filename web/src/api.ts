@@ -862,10 +862,13 @@ export interface BountyModelVote {
   rationale: string;
 }
 
+export type SeverityLevel = 'most_critical' | 'critical' | 'high' | 'medium' | 'low' | 'info';
+
 export interface BountyTriageItem {
   item_id: string;
   title: string;
   layer: string;
+  severity_level: SeverityLevel | string;
   signal_score: number;
   deterministic_class: string;
   final_class: 'likely_valid' | 'needs_manual_triage' | 'informational_only' | 'out_of_scope_noise' | string;
@@ -884,6 +887,7 @@ export interface BountyTriageReport {
   models_succeeded: string[];
   errors: string[];
   safe_harbor: { security_txt_present: boolean; highlights: string[]; note: string };
+  severity_counts: Record<string, number>;
   likely_valid_count: number;
   manual_triage_count: number;
   informational_count: number;

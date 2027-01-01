@@ -28,6 +28,54 @@ function prioTone(prio: string): { color: string; bg: string; border: string } {
   return { color: 'var(--accent)', bg: 'var(--accent-soft)', border: 'var(--border-strong)' };
 }
 
+const SEVERITY_META: Array<{ key: string; label: string; color: string; bg: string; border: string }> = [
+  { key: 'most_critical', label: 'Most Critical', color: '#ffffff', bg: '#7f1d1d', border: '#991b1b' },
+  { key: 'critical', label: 'Critical', color: '#fecaca', bg: '#991b1b', border: '#b91c1c' },
+  { key: 'high', label: 'High', color: '#fed7aa', bg: '#9a3412', border: '#c2410c' },
+  { key: 'medium', label: 'Medium', color: 'var(--warn)', bg: 'var(--warn-soft)', border: 'var(--warn-border)' },
+  { key: 'low', label: 'Low', color: 'var(--accent)', bg: 'var(--accent-soft)', border: 'var(--border-strong)' },
+  { key: 'info', label: 'Info / Noise', color: 'var(--ink-muted)', bg: 'var(--surface-subtle)', border: 'var(--border)' },
+];
+
+function sevMeta(key: string) {
+  return SEVERITY_META.find((m) => m.key === key) || SEVERITY_META[5];
+}
+
+function preTriageSeverityCounts(report: FullReviewReport): Record<string, number> {
+  const counts: Record<string, number> = {
+    most_critical: 0,
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+    info: 0,
+  };
+  for (const p of report.action_plan) {
+    const low = `${p.title} ${p.layer} ${p.url_evidence || ''}`.toLowerCase();
+    if (p.layer === 'test/fixture' || low.includes('[test fixture]') || low.includes('lighthouse quality gaps')) {
+      counts.info += 1;
+    } else if (p.priority === 'P0' && (low.includes('kev') || low.includes('web-secret-') || p.layer === 'data leak')) {
+      counts.most_critical += 1;
+    } else if (p.priority === 'P0') {
+      counts.critical += 1;
+    } else if (p.priority === 'P1') {
+      counts.high += 1;
+    } else if (p.priority === 'P2') {
+      counts.medium += 1;
+    } else {
+      counts.low += 1;
+    }
+  }
+  for (const it of report.applicability?.items || []) {
+    if (it.status !== 'confirmed_live') continue;
+    if (it.in_kev || it.severity === 'critical') counts.most_critical += 1;
+    else if (it.severity === 'high') counts.critical += 1;
+    else if (it.severity === 'medium') counts.medium += 1;
+    else counts.low += 1;
+  }
+  return counts;
+}
+
 export function FullReviewPage() {
   const [url, setUrl] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
@@ -45,6 +93,7 @@ export function FullReviewPage() {
   const [bountyBusy, setBountyBusy] = useState(false);
   const [bountyErr, setBountyErr] = useState<string | null>(null);
   const [bountyReport, setBountyReport] = useState<BountyTriageReport | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<string>('all');
 
   useEffect(() => {
     let cancelled = false;
@@ -257,8 +306,48 @@ export function FullReviewPage() {
         </div>
       </form>
 
-      {report && (
+      {report && (() => {
+        const preCounts = preTriageSeverityCounts(report);
+        const filteredBountyItems = bountyReport
+          ? severityFilter === 'all'
+            ? bountyReport.items
+            : bountyReport.items.filter((it) => it.severity_level === severityFilter)
+          : [];
+        return (
         <div className="space-y-6">
+          <section className="panel space-y-2.5 rounded-[6px] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                Vulnerabilities Found by Severity Level
+              </div>
+              <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                Action plan &amp; confirmed-live CVEs (Most Critical → Info / Noise)
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {SEVERITY_META.map((m) => (
+                <div
+                  key={m.key}
+                  className="rounded-[5px] border px-3 py-2 text-center"
+                  style={{ borderColor: preCounts[m.key] > 0 ? m.border : 'var(--border)', backgroundColor: preCounts[m.key] > 0 && m.key !== 'info' ? m.bg : 'var(--surface-subtle)' }}
+                >
+                  <div
+                    className="tabular font-mono text-xl font-bold"
+                    style={{ color: preCounts[m.key] > 0 ? m.color : 'var(--ink-muted)' }}
+                  >
+                    {preCounts[m.key] || 0}
+                  </div>
+                  <div
+                    className="mt-0.5 font-mono text-[10px] uppercase tracking-wider"
+                    style={{ color: preCounts[m.key] > 0 && (m.key === 'most_critical' || m.key === 'critical' || m.key === 'high') ? m.color : 'var(--ink-muted)' }}
+                  >
+                    {m.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
           {lh && (
             <section className="panel space-y-3 rounded-[6px] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -602,6 +691,7 @@ export function FullReviewPage() {
                   setBountyBusy(true);
                   setBountyErr(null);
                   try {
+                    setSeverityFilter('all');
                     setBountyReport(await runBountyTriage(report, selectedModels));
                   } catch (err) {
                     setBountyErr(err instanceof Error ? err.message : 'Bug-bounty triage failed');
@@ -653,18 +743,60 @@ export function FullReviewPage() {
                 <div className="rounded-[4px] border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[11px] text-[var(--ink-secondary)]">
                   <strong>Safe-harbor check:</strong> {bountyReport.safe_harbor.note}
                 </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSeverityFilter('all')}
+                    className="rounded-[4px] border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider"
+                    style={{
+                      borderColor: severityFilter === 'all' ? 'var(--accent)' : 'var(--border)',
+                      backgroundColor: severityFilter === 'all' ? 'var(--accent-soft)' : 'var(--surface-subtle)',
+                      color: severityFilter === 'all' ? 'var(--accent)' : 'var(--ink-secondary)',
+                    }}
+                  >
+                    All ({bountyReport.items.length})
+                  </button>
+                  {SEVERITY_META.map((m) => {
+                    const cnt = bountyReport.severity_counts?.[m.key] ?? 0;
+                    const active = severityFilter === m.key;
+                    return (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => setSeverityFilter(active ? 'all' : m.key)}
+                        className="rounded-[4px] border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-opacity"
+                        style={{
+                          borderColor: active || cnt > 0 ? m.border : 'var(--border)',
+                          backgroundColor: active || (cnt > 0 && m.key !== 'info') ? m.bg : 'var(--surface-subtle)',
+                          color: active || cnt > 0 ? m.color : 'var(--ink-muted)',
+                          opacity: cnt === 0 && !active ? 0.65 : 1,
+                        }}
+                      >
+                        {m.label} ({cnt})
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full table-fixed divide-y divide-[var(--border)] text-left">
                     <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
                       <tr>
-                        <th className="w-[62px] px-3 py-2">Signal</th>
-                        <th className="w-[140px] px-3 py-2">Class / Conf</th>
-                        <th className="w-[34%] px-3 py-2">Candidate</th>
+                        <th className="w-[108px] px-3 py-2">Level</th>
+                        <th className="w-[54px] px-3 py-2">Sig</th>
+                        <th className="w-[130px] px-3 py-2">Class / Conf</th>
+                        <th className="w-[30%] px-3 py-2">Candidate</th>
                         <th className="px-3 py-2">Weighted Model Votes &amp; Remediation</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border)] align-top">
-                      {bountyReport.items.map((it) => {
+                      {filteredBountyItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-3 py-4 text-center font-mono text-[11px] text-[var(--ink-muted)]">
+                            No items at level &ldquo;{sevMeta(severityFilter).label}&rdquo;.
+                          </td>
+                        </tr>
+                      ) : filteredBountyItems.map((it) => {
+                        const sm = sevMeta(it.severity_level);
                         const clsColor =
                           it.final_class === 'likely_valid'
                             ? 'var(--danger)'
@@ -675,6 +807,14 @@ export function FullReviewPage() {
                                 : 'var(--ink-muted)';
                         return (
                           <tr key={it.item_id}>
+                            <td className="px-3 py-2">
+                              <span
+                                className="inline-block rounded-[3px] border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider"
+                                style={{ color: sm.color, backgroundColor: sm.bg, borderColor: sm.border }}
+                              >
+                                {sm.label}
+                              </span>
+                            </td>
                             <td className="tabular px-3 py-2 font-mono text-[11px] font-bold">{it.signal_score}</td>
                             <td className="px-3 py-2 font-mono text-[10px]">
                               <div className="uppercase" style={{ color: clsColor }}>{it.final_class.replace(/_/g, ' ')}</div>
@@ -728,7 +868,8 @@ export function FullReviewPage() {
             }}
           />
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

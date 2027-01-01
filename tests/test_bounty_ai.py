@@ -6,7 +6,11 @@ import json
 
 import httpx
 
-from sbomforge_core.bounty_ai import model_weight, run_weighted_bounty_triage
+from sbomforge_core.bounty_ai import (
+    classify_severity_level,
+    model_weight,
+    run_weighted_bounty_triage,
+)
 from sbomforge_core.full_review import CorrelatedIssue, FullReviewReport
 from sbomforge_core.web_audit import WebAuditReport
 from sbomforge_core.web_deep import PublicFileCheck
@@ -162,3 +166,33 @@ def test_guardrail_confidence_matches_final_class() -> None:
     assert it.final_class == "out_of_scope_noise"
     # sentinelaudit-sec (1.2x) / (1.5x + 1.2x) = 44.4% agreed with the guardrail-capped class
     assert it.confidence_pct == 44.4
+    assert it.severity_level == "info"
+    assert rep.severity_counts["info"] == 1
+    assert "| ID | Level | Signal | Class | Confidence | Title |" in rep.markdown_draft
+
+
+def test_severity_levels_mapping_and_counts() -> None:
+    assert classify_severity_level(
+        final_class="likely_valid", priority="P0", layer="data leak", evidence="WEB-SECRET-GH"
+    ) == "most_critical"
+    assert classify_severity_level(
+        final_class="likely_valid", priority="P0", layer="dependency", in_kev=True, cve_severity="high"
+    ) == "most_critical"
+    assert classify_severity_level(
+        final_class="likely_valid", priority="P0", layer="dependency", in_kev=False, cve_severity="high"
+    ) == "critical"
+    assert classify_severity_level(
+        final_class="needs_manual_triage", priority="P1", layer="backend API"
+    ) == "high"
+    assert classify_severity_level(
+        final_class="likely_valid", priority="P2", layer="edge/headers"
+    ) == "medium"
+    assert classify_severity_level(
+        final_class="informational_only", priority="P2", layer="edge/headers"
+    ) == "low"
+    assert classify_severity_level(
+        final_class="out_of_scope_noise", priority="P3", layer="test/fixture"
+    ) == "info"
+    assert classify_severity_level(
+        final_class="likely_valid", priority="P0", layer="test/fixture"
+    ) == "info"

@@ -47,10 +47,22 @@ class BountyModelVote(BaseModel):
     rationale: str
 
 
+SEVERITY_LEVELS: tuple[str, ...] = ("most_critical", "critical", "high", "medium", "low", "info")
+_SEVERITY_LABELS: dict[str, str] = {
+    "most_critical": "Most Critical",
+    "critical": "Critical",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low",
+    "info": "Info / Noise",
+}
+
+
 class BountyTriageItem(BaseModel):
     item_id: str
     title: str
     layer: str
+    severity_level: str = "info"  # most_critical | critical | high | medium | low | info
     signal_score: int  # 0..100
     deterministic_class: str  # likely_valid | needs_manual_triage | informational_only | out_of_scope_noise
     final_class: str  # likely_valid | needs_manual_triage | informational_only | out_of_scope_noise
@@ -75,6 +87,9 @@ class BountyTriageReport(BaseModel):
     models_succeeded: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     safe_harbor: SafeHarborStatus
+    severity_counts: dict[str, int] = Field(
+        default_factory=lambda: {lvl: 0 for lvl in SEVERITY_LEVELS}
+    )
     likely_valid_count: int = 0
     manual_triage_count: int = 0
     informational_count: int = 0
@@ -109,6 +124,40 @@ def _classify_baseline(title: str, priority: str, layer: str, url_ev: str, repo_
     return "informational_only", 25
 
 
+def classify_severity_level(
+    *,
+    final_class: str,
+    priority: str,
+    layer: str,
+    in_kev: bool = False,
+    cve_severity: str = "",
+    evidence: str = "",
+) -> str:
+    """Map triaged defensive finding to explicit 6-tier severity level without inflating hygiene/noise."""
+    layer_low = layer.lower()
+    ev_low = evidence.lower()
+    cve_sev = cve_severity.lower()
+    if final_class == "out_of_scope_noise" or layer_low == "test/fixture":
+        return "info"
+    if final_class == "informational_only":
+        return "low"
+    if in_kev or (
+        final_class == "likely_valid"
+        and (
+            cve_sev == "critical"
+            or (priority == "P0" and ("web-secret-" in ev_low or "data leak" in layer_low))
+        )
+    ):
+        return "most_critical"
+    if priority == "P0" or cve_sev == "critical" or (cve_sev == "high" and final_class == "likely_valid"):
+        return "critical"
+    if priority == "P1" or cve_sev == "high":
+        return "high"
+    if priority == "P2" or cve_sev == "medium":
+        return "medium"
+    return "low"
+
+
 def _build_candidates(review: FullReviewReport) -> list[dict[str, Any]]:
     cands: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -121,6 +170,8 @@ def _build_candidates(review: FullReviewReport) -> list[dict[str, Any]]:
             "title": p.title[:160],
             "layer": p.layer,
             "priority": p.priority,
+            "in_kev": "kev" in p.title.lower(),
+            "cve_severity": "",
             "baseline_class": cls,
             "signal_score": sc,
             "defensive_impact": _redact_text(p.root_cause)[:220],
@@ -138,8 +189,10 @@ def _build_candidates(review: FullReviewReport) -> list[dict[str, Any]]:
                 "title": t,
                 "layer": "dependency",
                 "priority": "P0",
+                "in_kev": bool(app_it.in_kev),
+                "cve_severity": app_it.severity or "high",
                 "baseline_class": "likely_valid",
-                "signal_score": 90,
+                "signal_score": 95 if app_it.in_kev or app_it.severity == "critical" else 90,
                 "defensive_impact": app_it.reason,
                 "remediation": f"Upgrade {app_it.package} to {app_it.fixed_version or 'latest patched release'}.",
                 "verification": "Re-run Full Review and confirm library CVE count drops to 0.",
@@ -175,23 +228,30 @@ _BOUNTY_SYSTEM = (
 
 def _render_markdown_draft(report: BountyTriageReport) -> str:
     models_str = ", ".join(f"{m['name']} ({m['weight']}x)" for m in report.models_used) or "deterministic-baseline"
+    sev_str = " · ".join(
+        f"{_SEVERITY_LABELS[lvl]}: {report.severity_counts.get(lvl, 0)}" for lvl in SEVERITY_LEVELS
+    )
     lines = [
         f"# Responsible Disclosure & Bug-Bounty Triage Draft — {report.target_url}",
         "",
         f"- **Generated:** {report.generated_at}",
         f"- **Models (weighted):** {models_str}",
         f"- **Safe-Harbor / `security.txt`:** {'Present' if report.safe_harbor.security_txt_present else 'Not found'} — {report.safe_harbor.note}",
+        f"- **Severity Levels:** {sev_str}",
         f"- **Summary:** {report.likely_valid_count} likely valid · {report.manual_triage_count} manual triage · {report.informational_count} informational · {report.noise_filtered_count} noise/out-of-scope filtered",
         "",
         "> Scope & safety note: Defensive triage summary generated from passive metadata and source-code inspection. Contains zero exploit payloads or offensive attack commands. Verify program authorization before submitting.",
         "",
         "## Triage Table",
         "",
-        "| ID | Signal | Class | Confidence | Title |",
-        "|---|---|---|---|---|",
+        "| ID | Level | Signal | Class | Confidence | Title |",
+        "|---|---|---|---|---|---|",
     ]
     for it in report.items:
-        lines.append(f"| `{it.item_id}` | {it.signal_score} | `{it.final_class}` | {it.confidence_pct:.0f}% | {it.title} |")
+        lvl_lbl = _SEVERITY_LABELS.get(it.severity_level, it.severity_level)
+        lines.append(
+            f"| `{it.item_id}` | **{lvl_lbl}** | {it.signal_score} | `{it.final_class}` | {it.confidence_pct:.0f}% | {it.title} |"
+        )
     lines.append("")
 
     reportable = [it for it in report.items if it.final_class in {"likely_valid", "needs_manual_triage"}]
@@ -199,8 +259,9 @@ def _render_markdown_draft(report: BountyTriageReport) -> str:
         lines.append("## Reportable Candidates (Verify Scope First)")
         lines.append("")
         for i, it in enumerate(reportable, 1):
-            lines.append(f"### {i}. {it.title} (`{it.final_class}`)")
-            lines.append(f"- **Layer:** `{it.layer}` | **Signal Score:** {it.signal_score}/100 | **Weighted Confidence:** {it.confidence_pct:.0f}%")
+            lvl_lbl = _SEVERITY_LABELS.get(it.severity_level, it.severity_level)
+            lines.append(f"### {i}. [{lvl_lbl}] {it.title} (`{it.final_class}`)")
+            lines.append(f"- **Level:** `{it.severity_level}` | **Layer:** `{it.layer}` | **Signal Score:** {it.signal_score}/100 | **Weighted Confidence:** {it.confidence_pct:.0f}%")
             if it.evidence:
                 lines.append(f"- **Evidence (redacted):** `{it.evidence.replace('`', chr(39))}`")
             lines.append(f"- **Defensive Impact:** {it.defensive_impact}")
@@ -308,11 +369,20 @@ def run_weighted_bounty_triage(
             final_cls = base_cls
             conf_pct = 100.0
 
+        sev_lvl = classify_severity_level(
+            final_class=final_cls,
+            priority=str(c.get("priority") or "P3"),
+            layer=str(c.get("layer") or ""),
+            in_kev=bool(c.get("in_kev")),
+            cve_severity=str(c.get("cve_severity") or ""),
+            evidence=str(c.get("evidence") or ""),
+        )
         items.append(
             BountyTriageItem(
                 item_id=iid,
                 title=c["title"],
                 layer=c["layer"],
+                severity_level=sev_lvl,
                 signal_score=c["signal_score"],
                 deterministic_class=base_cls,
                 final_class=final_cls,
@@ -325,8 +395,10 @@ def run_weighted_bounty_triage(
             )
         )
 
+    sev_order = {lvl: idx for idx, lvl in enumerate(SEVERITY_LEVELS)}
     order = {"likely_valid": 0, "needs_manual_triage": 1, "informational_only": 2, "out_of_scope_noise": 3}
-    items.sort(key=lambda x: (order.get(x.final_class, 9), -x.signal_score, x.title))
+    items.sort(key=lambda x: (sev_order.get(x.severity_level, 9), order.get(x.final_class, 9), -x.signal_score, x.title))
+    sev_counts = {lvl: sum(1 for x in items if x.severity_level == lvl) for lvl in SEVERITY_LEVELS}
 
     rep = BountyTriageReport(
         target_url=review.url,
@@ -335,6 +407,7 @@ def run_weighted_bounty_triage(
         models_succeeded=succeeded,
         errors=errors,
         safe_harbor=safe_harbor,
+        severity_counts=sev_counts,
         likely_valid_count=sum(1 for x in items if x.final_class == "likely_valid"),
         manual_triage_count=sum(1 for x in items if x.final_class == "needs_manual_triage"),
         informational_count=sum(1 for x in items if x.final_class == "informational_only"),
