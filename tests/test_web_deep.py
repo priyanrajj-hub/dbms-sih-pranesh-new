@@ -37,8 +37,15 @@ def test_csp_hsts_tech_and_client_libs() -> None:
     libs = detect_client_libraries([
         "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js",
         "https://cdn.jsdelivr.net/npm/lodash@4.17.20/lodash.min.js",
+        "https://example.org/wp-includes/js/jquery/jquery.min.js?ver=3.7.1",
+        "https://example.org/wp-content/plugins/foo/js.cookie.js?ver=3.0.5",
     ])
-    assert {lib.purl for lib in libs} == {"pkg:npm/jquery@3.5.1", "pkg:npm/lodash@4.17.20"}
+    assert {lib.purl for lib in libs} == {
+        "pkg:npm/jquery@3.5.1",
+        "pkg:npm/lodash@4.17.20",
+        "pkg:npm/jquery@3.7.1",
+        "pkg:npm/js-cookie@3.0.5",
+    }
 
 
 def test_public_metadata_js_bundles_osv_grade_and_sarif() -> None:
@@ -99,3 +106,35 @@ def test_public_metadata_js_bundles_osv_grade_and_sarif() -> None:
 
         html_doc = emit_web_audit_html(rep)
         assert "Grade:" in html_doc
+
+
+def test_sitemap_redirect_and_same_origin_sri_filtering() -> None:
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/sitemap.xml":
+            return httpx.Response(301, headers={"location": "/sitemap_index.xml"})
+        if req.url.path == "/sitemap_index.xml":
+            return httpx.Response(200, text="<sitemapindex><sitemap><loc>https://example.com/post-sitemap.xml</loc></sitemap></sitemapindex>")
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if req.url.path == "/.well-known/security.txt":
+            return httpx.Response(404)
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/html"},
+            text=(
+                "<!doctype html><html lang='en'><head><title>T</title></head><body>"
+                "<script src='https://example.com/static/app.js'></script>"
+                "<script src='https://cdn.thirdparty.net/lib.js'></script>"
+                "</body></html>"
+            ),
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        pf, _ = inspect_public_metadata("https://example.com", client)
+        sm = next(p for p in pf if p.path == "/sitemap.xml")
+        assert sm.present is True
+        rep = run_passive_web_audit("https://example.com", deep_inspect=False, http_client=client)
+        sri = [f for f in rep.findings if f.rule_id == "WEB-NO-SRI"]
+        assert len(sri) == 1
+        assert "(1)" in sri[0].title
+        assert "cdn.thirdparty.net" in sri[0].snippet

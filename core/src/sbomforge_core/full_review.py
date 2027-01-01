@@ -426,7 +426,10 @@ def run_cybersecurity_ai_review(
     # Prioritize Cisco Foundation-Sec models first when listed
     clean_models = sorted(
         [m.strip() for m in models if m and m.strip()][:3],
-        key=lambda n: (0 if "foundation-sec" in n.lower() else (1 if any(k in n.lower() for k in ("zysec", "deephat", "deepseek-r1")) else 2)),
+        key=lambda n: (
+            0 if "foundation-sec" in n.lower()
+            else (1 if any(k in n.lower() for k in ("zysec", "deephat", "deepseek-r1", "-sec", "sec-", "sentinel")) else 2)
+        ),
     )
     if not clean_models or not provider.strip() or not base_url.strip():
         return FullReviewAiReport(

@@ -774,16 +774,21 @@ def run_passive_web_audit(
                     "A02:2021-Cryptographic Failures",
                     snippet=hp.insecure_forms[0],
                 )
-            if hp.external_scripts_no_sri:
+            base_host = urlparse(final_url).netloc.lower()
+            third_party_no_sri = [
+                u for u in hp.external_scripts_no_sri
+                if urlparse(urljoin(final_url, u)).netloc.lower() not in {"", base_host}
+            ]
+            if third_party_no_sri:
                 _add_finding(
                     "WEB-NO-SRI",
                     Severity.LOW,
-                    f"External script(s) without Subresource Integrity ({len(hp.external_scripts_no_sri)})",
-                    "Third-party CDN scripts without integrity hashes cannot detect upstream tampering.",
+                    f"Third-party external script(s) without Subresource Integrity ({len(third_party_no_sri)})",
+                    "Cross-origin CDN/third-party scripts without integrity hashes cannot detect upstream tampering.",
                     'Add integrity="sha384-..." and crossorigin="anonymous" or self-host pinned assets.',
                     "CWE-353",
                     "A08:2021-Software and Data Integrity Failures",
-                    snippet=hp.external_scripts_no_sri[0],
+                    snippet=third_party_no_sri[0],
                 )
             if hp.tabnabbing_links:
                 _add_finding(

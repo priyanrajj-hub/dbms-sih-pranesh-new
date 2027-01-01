@@ -100,7 +100,12 @@ def test_fetch_ai_catalog_parses_ollama_metadata() -> None:
                             "quantization_level": "Q4_K_M",
                             "context_length": 32768,
                         },
-                    }
+                    },
+                    {
+                        "name": "sentinelaudit-sec:latest",
+                        "size": 4_500_000_000,
+                        "details": {"family": "llama", "parameter_size": "8B"},
+                    },
                 ]
             },
         )
@@ -113,8 +118,10 @@ def test_fetch_ai_catalog_parses_ollama_metadata() -> None:
             http_client=client,
         )
     assert cat.reachable is True
-    assert len(cat.installed_models) == 1
+    assert len(cat.installed_models) == 2
     m = cat.installed_models[0]
+    assert m.is_security_specialist is True
+    assert cat.installed_models[1].is_security_specialist is True
     assert m.name == "qwen2.5-coder:7b"
     assert m.parameter_size == "7.6B"
     assert m.quantization == "Q4_K_M"

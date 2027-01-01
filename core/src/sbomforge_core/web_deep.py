@@ -105,6 +105,33 @@ _CDN_LIB_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"/([a-z][a-z0-9_.-]{1,28})-(\d+\.\d+\.\d+)(?:\.min)?\.js(?:$|\?)", re.IGNORECASE),
 ]
 
+_KNOWN_QS_JS_LIBS: dict[str, str] = {
+    "jquery": "jquery",
+    "jquery-migrate": "jquery-migrate",
+    "jquery-ui": "jquery-ui",
+    "bootstrap": "bootstrap",
+    "lodash": "lodash",
+    "moment": "moment",
+    "axios": "axios",
+    "vue": "vue",
+    "react": "react",
+    "react-dom": "react-dom",
+    "angular": "angular",
+    "underscore": "underscore",
+    "handlebars": "handlebars",
+    "dompurify": "dompurify",
+    "chart": "chart.js",
+    "d3": "d3",
+    "popper": "@popperjs/core",
+    "swiper": "swiper",
+    "select2": "select2",
+    "datatables": "datatables.net",
+    "marked": "marked",
+    "prism": "prismjs",
+    "js.cookie": "js-cookie",
+}
+_QS_VER_RE = re.compile(r"/([a-z][a-z0-9._-]{1,28}?)(?:\.min)?\.js\?(?:[^#]*&)?(?:ver|v)=(\d+\.\d+\.\d+[\w.-]*)", re.IGNORECASE)
+
 _JS_SINK_RES: list[tuple[str, str, Severity, str, re.Pattern[str]]] = [
     ("WEB-JS-EVAL", "Dynamic eval()/new Function() in client bundle", Severity.MEDIUM, "CWE-95", re.compile(r"\b(?:eval|new\s+Function)\s*\(")),
     ("WEB-JS-INNERHTML", "innerHTML/outerHTML assignment in client bundle", Severity.LOW, "CWE-79", re.compile(r"\.(?:innerHTML|outerHTML)\s*=")),
@@ -332,9 +359,20 @@ def inspect_public_metadata(
     for path in ("/.well-known/security.txt", "/robots.txt", "/sitemap.xml"):
         full = urljoin(origin, path)
         try:
-            if validate_url_fn is not None:
-                validate_url_fn(full)
-            r = client.get(full, headers={"User-Agent": "sbomforge-passive-audit/0.1"}, timeout=6.0)
+            cur_url = full
+            r: httpx.Response | None = None
+            for _ in range(4):
+                if validate_url_fn is not None:
+                    validate_url_fn(cur_url)
+                hop = client.get(cur_url, headers={"User-Agent": "sbomforge-passive-audit/0.1"}, timeout=6.0)
+                if hop.status_code in {301, 302, 303, 307, 308} and hop.headers.get("location"):
+                    cur_url = urljoin(cur_url, hop.headers["location"])
+                    continue
+                r = hop
+                break
+            if r is None:
+                checks.append(PublicFileCheck(path=path, present=False, detail="Too many redirects."))
+                continue
             ok = r.status_code == 200 and len(r.content) > 0
             txt = r.text[:16_000] if ok else ""
             highlights: list[str] = []
@@ -377,17 +415,27 @@ def detect_client_libraries(script_urls: list[str]) -> list[WebDetectedLib]:
     libs: list[WebDetectedLib] = []
     seen: set[tuple[str, str]] = set()
     for su in script_urls:
+        matched = False
         for pat in _CDN_LIB_PATTERNS:
             m = pat.search(su)
             if m:
                 name = m.group(1).strip("/").lower()
                 ver = m.group(2).strip()
-                if (name, ver) in seen:
-                    break
-                seen.add((name, ver))
-                purl = f"pkg:npm/{name}@{ver}"
-                libs.append(WebDetectedLib(name=name, version=ver, purl=purl, source_url=su[:160]))
+                if (name, ver) not in seen:
+                    seen.add((name, ver))
+                    libs.append(WebDetectedLib(name=name, version=ver, purl=f"pkg:npm/{name}@{ver}", source_url=su[:160]))
+                matched = True
                 break
+        if matched:
+            continue
+        qm = _QS_VER_RE.search(su)
+        if qm:
+            raw_name = qm.group(1).strip().lower()
+            pkg = _KNOWN_QS_JS_LIBS.get(raw_name)
+            ver = qm.group(2).strip()
+            if pkg and (pkg, ver) not in seen:
+                seen.add((pkg, ver))
+                libs.append(WebDetectedLib(name=pkg, version=ver, purl=f"pkg:npm/{pkg}@{ver}", source_url=su[:160]))
     return libs[:25]
 
 
@@ -480,10 +528,11 @@ def inspect_same_origin_js_bundles(
                 m = spat.search(txt)
                 if m:
                     sinks_found.append(srid)
+                    fname = urlparse(js_url).path.rsplit("/", 1)[-1] or js_url
                     findings.append(SecurityFinding(
                         id=_fid(srid, js_url), rule_id=srid, category="web",
                         severity=ssev, confidence=Confidence.MEDIUM,
-                        title=stitle,
+                        title=f"{stitle} ({fname})",
                         description=f"Matched pattern in served JS bundle {js_url}.",
                         remediation="Audit the flagged bundle call site for untrusted data flow and replace with safe APIs.",
                         file=js_url, cwe=scwe, owasp="A03:2021-Injection",

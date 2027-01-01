@@ -234,7 +234,10 @@ def fetch_ai_catalog(
                 sz = m.get("size")
                 mname = str(m["name"])
                 mlow = mname.lower()
-                is_spec = any(tok in mlow for tok in ("foundation-sec", "zysec", "deephat", "whiterabbit", "deepseek-r1", "coder", "sec-"))
+                is_spec = any(
+                    tok in mlow
+                    for tok in ("foundation-sec", "zysec", "deephat", "whiterabbit", "deepseek-r1", "coder", "sec-", "-sec", "sentinel")
+                )
                 installed.append(
                     InstalledModelInfo(
                         name=mname,
