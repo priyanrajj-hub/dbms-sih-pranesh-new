@@ -855,6 +855,52 @@ export interface FullReviewReport {
   ai_review?: FullReviewAiReport | null;
 }
 
+export interface BountyModelVote {
+  model: string;
+  weight: number;
+  verdict: 'likely_valid' | 'needs_manual_triage' | 'informational_only' | 'out_of_scope_noise' | string;
+  rationale: string;
+}
+
+export interface BountyTriageItem {
+  item_id: string;
+  title: string;
+  layer: string;
+  signal_score: number;
+  deterministic_class: string;
+  final_class: 'likely_valid' | 'needs_manual_triage' | 'informational_only' | 'out_of_scope_noise' | string;
+  confidence_pct: number;
+  defensive_impact: string;
+  remediation: string;
+  verification: string;
+  evidence: string;
+  votes: BountyModelVote[];
+}
+
+export interface BountyTriageReport {
+  target_url: string;
+  generated_at: string;
+  models_used: Array<{ name: string; weight: number }>;
+  models_succeeded: string[];
+  errors: string[];
+  safe_harbor: { security_txt_present: boolean; highlights: string[]; note: string };
+  likely_valid_count: number;
+  manual_triage_count: number;
+  informational_count: number;
+  noise_filtered_count: number;
+  items: BountyTriageItem[];
+  markdown_draft: string;
+  note: string;
+}
+
+export function runBountyTriage(review: FullReviewReport, models: string[]): Promise<BountyTriageReport> {
+  return apiFetch<BountyTriageReport>('/full-review/bounty-triage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ review, models }),
+  });
+}
+
 export function runFullReview(payload: {
   url: string;
   repo_url?: string;

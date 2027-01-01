@@ -1,15 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowUpRight, Cpu, Gauge, GitBranch, Globe, Loader2, Network, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Cpu, Download, Gauge, GitBranch, Globe, Loader2, Network, ShieldCheck } from 'lucide-react';
 import {
   fetchAiCatalog,
   fetchHealth,
+  runBountyTriage,
   runFullReview,
   runWebAudit,
   type AiCatalogResponse,
+  type BountyTriageReport,
   type FullReviewReport,
   type HealthResponse,
 } from '../api';
+import { CopyButton } from '../components/CopyButton';
 import { WebAuditPanel } from '../components/WebAuditPanel';
 
 function scoreTone(score: number): string {
@@ -39,6 +42,9 @@ export function FullReviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<FullReviewReport | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
+  const [bountyBusy, setBountyBusy] = useState(false);
+  const [bountyErr, setBountyErr] = useState<string | null>(null);
+  const [bountyReport, setBountyReport] = useState<BountyTriageReport | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,6 +89,8 @@ export function FullReviewPage() {
       return;
     }
     setSubmitting(true);
+    setBountyReport(null);
+    setBountyErr(null);
     try {
       const res = await runFullReview({
         url: url.trim(),
@@ -576,6 +584,126 @@ export function FullReviewPage() {
               )}
             </section>
           )}
+
+          <section className="panel space-y-3 rounded-[6px] p-4 text-xs">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-sm font-semibold text-[var(--ink)]">
+                  Weighted Bug-Bounty AI Triage &amp; Disclosure Draft
+                </div>
+                <p className="text-[11px] text-[var(--ink-secondary)]">
+                  Weights specialist open-weight models (Cisco Foundation-Sec 1.5×, security/coder 1.2×, general 1.0×), filters hygiene/fixture noise deterministically, checks RFC 9116 <code className="font-mono">security.txt</code> safe-harbor status, and generates a defensive HackerOne/Bugcrowd-ready Markdown draft.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={bountyBusy}
+                onClick={async () => {
+                  setBountyBusy(true);
+                  setBountyErr(null);
+                  try {
+                    setBountyReport(await runBountyTriage(report, selectedModels));
+                  } catch (err) {
+                    setBountyErr(err instanceof Error ? err.message : 'Bug-bounty triage failed');
+                  } finally {
+                    setBountyBusy(false);
+                  }
+                }}
+                className="btn-primary inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium disabled:opacity-60"
+              >
+                {bountyBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {bountyReport ? 'Re-run weighted triage' : 'Run weighted bounty triage'}
+              </button>
+            </div>
+            {bountyErr && (
+              <div role="alert" className="rounded-[4px] border px-3 py-2 text-xs" style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                {bountyErr}
+              </div>
+            )}
+            {bountyReport && (
+              <div className="space-y-3 border-t border-[var(--border)] pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-mono text-[11px] text-[var(--ink-secondary)]">
+                    <span style={{ color: 'var(--danger)' }}>{bountyReport.likely_valid_count} likely valid</span> ·{' '}
+                    <span style={{ color: 'var(--warn)' }}>{bountyReport.manual_triage_count} manual triage</span> ·{' '}
+                    <span>{bountyReport.informational_count} informational</span> ·{' '}
+                    <span style={{ color: 'var(--ok)' }}>{bountyReport.noise_filtered_count} noise filtered</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CopyButton text={bountyReport.markdown_draft} label="Copy Markdown" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const blob = new Blob([bountyReport.markdown_draft], { type: 'text/markdown;charset=utf-8' });
+                        const u = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = u;
+                        a.download = 'bounty-triage-report.md';
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        URL.revokeObjectURL(u);
+                      }}
+                      className="btn-secondary inline-flex h-7 items-center gap-1 rounded-[4px] px-2.5 font-mono text-[11px]"
+                    >
+                      <Download className="h-3 w-3" /> Download .md
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-[4px] border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[11px] text-[var(--ink-secondary)]">
+                  <strong>Safe-harbor check:</strong> {bountyReport.safe_harbor.note}
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full table-fixed divide-y divide-[var(--border)] text-left">
+                    <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                      <tr>
+                        <th className="w-[62px] px-3 py-2">Signal</th>
+                        <th className="w-[140px] px-3 py-2">Class / Conf</th>
+                        <th className="w-[34%] px-3 py-2">Candidate</th>
+                        <th className="px-3 py-2">Weighted Model Votes &amp; Remediation</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)] align-top">
+                      {bountyReport.items.map((it) => {
+                        const clsColor =
+                          it.final_class === 'likely_valid'
+                            ? 'var(--danger)'
+                            : it.final_class === 'needs_manual_triage'
+                              ? 'var(--warn)'
+                              : it.final_class === 'out_of_scope_noise'
+                                ? 'var(--ok)'
+                                : 'var(--ink-muted)';
+                        return (
+                          <tr key={it.item_id}>
+                            <td className="tabular px-3 py-2 font-mono text-[11px] font-bold">{it.signal_score}</td>
+                            <td className="px-3 py-2 font-mono text-[10px]">
+                              <div className="uppercase" style={{ color: clsColor }}>{it.final_class.replace(/_/g, ' ')}</div>
+                              <div className="text-[var(--ink-muted)]">{it.confidence_pct.toFixed(0)}% conf</div>
+                            </td>
+                            <td className="px-3 py-2 break-words [overflow-wrap:anywhere]">
+                              <div className="font-medium text-[var(--ink)]">{it.title}</div>
+                              <div className="mt-0.5 text-[10px] text-[var(--ink-muted)]">{it.item_id} · {it.layer}</div>
+                            </td>
+                            <td className="px-3 py-2 space-y-1 text-[11px] break-words [overflow-wrap:anywhere]">
+                              {it.votes.map((vt) => (
+                                <div key={vt.model} className="text-[10px]">
+                                  <span className="font-mono text-[var(--ink)]">{vt.model}</span>{' '}
+                                  <span className="font-mono text-[var(--accent)]">({vt.weight}×)</span>{' '}
+                                  <span className="font-mono uppercase text-[var(--ink-muted)]">[{vt.verdict}]</span>{' '}
+                                  <span className="text-[var(--ink-secondary)]">{vt.rationale}</span>
+                                </div>
+                              ))}
+                              <div className="text-[10px] text-[var(--ink-secondary)]">Fix: {it.remediation}</div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
 
           <WebAuditPanel
             report={report.web_audit}

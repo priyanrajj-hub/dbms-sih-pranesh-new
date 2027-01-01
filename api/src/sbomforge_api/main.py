@@ -53,6 +53,7 @@ from sbomforge_core.ai_hub import (
     run_grounded_ai_chat,
 )
 from sbomforge_core.ai_triage import list_ollama_models, run_ai_triage, triage_web_findings
+from sbomforge_core.bounty_ai import run_weighted_bounty_triage
 from sbomforge_core.diff import diff_sbom_contents, diff_scan_results
 from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
 from sbomforge_core.emit.disclosure import emit_disclosure_markdown
@@ -210,6 +211,11 @@ class FullReviewRequest(BaseModel):
     use_browser: bool = True
     check_vulns: bool = True
     run_ai: bool = True
+    models: list[str] = []
+
+
+class BountyTriageRequest(BaseModel):
+    review: dict[str, Any]
     models: list[str] = []
 
 
@@ -1027,6 +1033,23 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         )
         enrich_full_review_coverage(report, scan_obj)
         return report.model_dump(mode="json")
+
+    @app.post("/api/v1/full-review/bounty-triage", tags=["security"], dependencies=[Depends(require_auth)])
+    def full_review_bounty_triage_endpoint(body: BountyTriageRequest) -> dict[str, Any]:
+        try:
+            review = FullReviewReport.model_validate(body.review)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid FullReviewReport payload: {exc}") from exc
+        chosen_models = [m.strip() for m in body.models if m.strip()]
+        if not chosen_models and settings.ai_model:
+            chosen_models = [settings.ai_model]
+        return run_weighted_bounty_triage(
+            review,
+            models=chosen_models,
+            provider=settings.ai_provider,
+            base_url=settings.ai_url,
+            api_key=settings.ai_api_key,
+        ).model_dump(mode="json")
 
     @app.post("/api/v1/diff", tags=["diff"], dependencies=[Depends(require_auth)])
     async def diff_endpoint(request: Request) -> dict[str, Any]:
