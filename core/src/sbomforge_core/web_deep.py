@@ -105,6 +105,13 @@ _CDN_LIB_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"/([a-z][a-z0-9_.-]{1,28})-(\d+\.\d+\.\d+)(?:\.min)?\.js(?:$|\?)", re.IGNORECASE),
 ]
 
+_CDN_LIB_ALIASES: dict[str, str] = {
+    "jqueryui": "jquery-ui",
+    "jquery-ui": "jquery-ui",
+    "angularjs": "angular",
+    "twitter-bootstrap": "bootstrap",
+}
+
 _KNOWN_QS_JS_LIBS: dict[str, str] = {
     "jquery": "jquery",
     "jquery-migrate": "jquery-migrate",
@@ -419,7 +426,8 @@ def detect_client_libraries(script_urls: list[str]) -> list[WebDetectedLib]:
         for pat in _CDN_LIB_PATTERNS:
             m = pat.search(su)
             if m:
-                name = m.group(1).strip("/").lower()
+                raw_pkg = m.group(1).strip("/").lower()
+                name = _CDN_LIB_ALIASES.get(raw_pkg, raw_pkg)
                 ver = m.group(2).strip()
                 if (name, ver) not in seen:
                     seen.add((name, ver))

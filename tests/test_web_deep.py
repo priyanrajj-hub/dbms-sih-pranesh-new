@@ -39,12 +39,14 @@ def test_csp_hsts_tech_and_client_libs() -> None:
         "https://cdn.jsdelivr.net/npm/lodash@4.17.20/lodash.min.js",
         "https://example.org/wp-includes/js/jquery/jquery.min.js?ver=3.7.1",
         "https://example.org/wp-content/plugins/foo/js.cookie.js?ver=3.0.5",
+        "https://ajax.googleapis.com/ajax/libs/jqueryui/1.11.4/jquery-ui.min.js",
     ])
     assert {lib.purl for lib in libs} == {
         "pkg:npm/jquery@3.5.1",
         "pkg:npm/lodash@4.17.20",
         "pkg:npm/jquery@3.7.1",
         "pkg:npm/js-cookie@3.0.5",
+        "pkg:npm/jquery-ui@1.11.4",
     }
 
 

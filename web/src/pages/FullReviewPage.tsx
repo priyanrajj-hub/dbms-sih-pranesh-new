@@ -50,7 +50,13 @@ function preTriageSeverityCounts(report: FullReviewReport): Record<string, numbe
     low: 0,
     info: 0,
   };
+  const confirmedLive = (report.applicability?.items || []).filter((it) => it.status === 'confirmed_live');
+  const livePkgKeys = confirmedLive.map((it) => `${it.package}@${it.version || ''}`.toLowerCase()).filter((k) => k !== '@');
   for (const p of report.action_plan) {
+    const tLow = p.title.toLowerCase();
+    if (tLow.startsWith('live vulnerable script library:') && livePkgKeys.some((pk) => tLow.includes(pk))) {
+      continue;
+    }
     const low = `${p.title} ${p.layer} ${p.url_evidence || ''}`.toLowerCase();
     if (p.layer === 'test/fixture' || low.includes('[test fixture]') || low.includes('lighthouse quality gaps')) {
       counts.info += 1;
@@ -321,7 +327,7 @@ export function FullReviewPage() {
                 Vulnerabilities Found by Severity Level
               </div>
               <span className="font-mono text-[10px] text-[var(--ink-muted)]">
-                Action plan &amp; confirmed-live CVEs (Most Critical → Info / Noise)
+                Action plan &amp; confirmed-live CVEs ({report.web_audit.findings.length} raw web finding(s) below · passive URL only)
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">

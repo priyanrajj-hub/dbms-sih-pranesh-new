@@ -196,3 +196,62 @@ def test_severity_levels_mapping_and_counts() -> None:
     assert classify_severity_level(
         final_class="likely_valid", priority="P0", layer="test/fixture"
     ) == "info"
+
+
+def test_deduplicates_live_lib_wrapper_against_cve_items() -> None:
+    from sbomforge_core.applicability import ApplicabilityItem, ApplicabilitySummary
+
+    review = FullReviewReport(
+        url="https://app.example.com",
+        generated_at="2027-01-01T00:00:00Z",
+        web_audit=WebAuditReport(
+            url="https://app.example.com",
+            final_url="https://app.example.com",
+            status_code=200,
+            checked_at="2027-01-01T00:00:00Z",
+            https_used=True,
+            checks_passed=8,
+            checks_total=8,
+        ),
+        action_plan=[
+            CorrelatedIssue(
+                priority="P1",
+                layer="dependency",
+                title="Live vulnerable script library: js-cookie@3.0.5 (1 CVE)",
+                root_cause="Matched OSV advisory.",
+                logic_chain="Loaded live.",
+                url_evidence="https://app.example.com/js.cookie.js?ver=3.0.5",
+                fix_steps=["Upgrade js-cookie."],
+                verify_check="Re-scan.",
+            )
+        ],
+        applicability=ApplicabilitySummary(
+            total_evaluated=1,
+            confirmed_live=1,
+            items=[
+                ApplicabilityItem(
+                    vuln_id="GHSA-qjx8-664m-686j",
+                    package="js-cookie",
+                    version="3.0.5",
+                    severity="high",
+                    status="confirmed_live",
+                    surface="client_browser_js",
+                    priority_adjustment="escalate",
+                    reason="Served on live URL.",
+                    evidence="https://app.example.com/js.cookie.js?ver=3.0.5",
+                )
+            ],
+        ),
+    )
+
+    rep = run_weighted_bounty_triage(
+        review,
+        models=[],
+        provider="",
+        base_url="",
+    )
+    assert len(rep.items) == 1
+    assert rep.items[0].item_id == "CVE-GHSA-qjx8-664m-686j"
+    assert rep.items[0].severity_level == "critical"
+    assert rep.severity_counts["critical"] == 1
+    assert rep.severity_counts["high"] == 0

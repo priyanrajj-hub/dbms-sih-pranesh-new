@@ -1043,8 +1043,16 @@ def run_passive_web_audit(
         findings.extend(f for f in csp_findings if f.id not in seen_ids and not seen_ids.add(f.id))
         hsts_findings = analyze_hsts(hdrs.get("strict-transport-security"), final_url)
         findings.extend(f for f in hsts_findings if f.id not in seen_ids and not seen_ids.add(f.id))
+        runtime_script_urls = [
+            req.url
+            for req in (network_summary.requests if network_summary else [])
+            if req.resource_type == "script" and req.url
+        ]
+        all_script_urls = list(
+            dict.fromkeys([urljoin(final_url, u) for u in script_urls] + runtime_script_urls)
+        )
         tech_stack = fingerprint_tech_stack(hdrs, body_text)
-        detected_libs = detect_client_libraries([urljoin(final_url, u) for u in script_urls])
+        detected_libs = detect_client_libraries(all_script_urls)
         tls_info: TlsInfo | None = None
         public_files: list[PublicFileCheck] = []
         js_bundles: list[JsBundleReport] = []
@@ -1074,10 +1082,10 @@ def run_passive_web_audit(
                 if pf.id not in seen_ids:
                     seen_ids.add(pf.id)
                     findings.append(pf)
-            if script_urls:
+            if all_script_urls:
                 js_bundles, js_findings = inspect_same_origin_js_bundles(
                     final_url,
-                    script_urls,
+                    all_script_urls,
                     client,
                     _SECRET_CLIENT_RES,
                     validate_url_fn=validate_url_fn,

@@ -161,16 +161,24 @@ def classify_severity_level(
 def _build_candidates(review: FullReviewReport) -> list[dict[str, Any]]:
     cands: list[dict[str, Any]] = []
     seen: set[str] = set()
+    confirmed_live = [it for it in review.applicability.items if it.status == "confirmed_live"]
+    live_pkg_keys = {f"{it.package}@{it.version or ''}".lower() for it in confirmed_live}
     for idx, p in enumerate(review.action_plan[:12], 1):
+        t_low = p.title.lower()
+        # Avoid double-counting rolled-up live library wrappers when individual CVE items are included below.
+        if t_low.startswith("live vulnerable script library:") and any(
+            pk in t_low for pk in live_pkg_keys if pk.rstrip("@")
+        ):
+            continue
         cid = f"AP-{idx}"
         cls, sc = _classify_baseline(p.title, p.priority, p.layer, p.url_evidence or "", p.repo_evidence or "")
-        seen.add(p.title.lower())
+        seen.add(t_low)
         cands.append({
             "item_id": cid,
             "title": p.title[:160],
             "layer": p.layer,
             "priority": p.priority,
-            "in_kev": "kev" in p.title.lower(),
+            "in_kev": "kev" in t_low,
             "cve_severity": "",
             "baseline_class": cls,
             "signal_score": sc,
@@ -179,25 +187,27 @@ def _build_candidates(review: FullReviewReport) -> list[dict[str, Any]]:
             "verification": p.verify_check[:180],
             "evidence": _redact_text(" | ".join(x for x in (p.url_evidence, p.repo_evidence) if x))[:200],
         })
-    for app_it in review.applicability.items[:6]:
-        if app_it.status == "confirmed_live" and len(cands) < 15:
-            t = f"Live vulnerable library: {app_it.vuln_id} ({app_it.package}@{app_it.version or '?'})"
-            if t.lower() in seen:
-                continue
-            cands.append({
-                "item_id": f"CVE-{app_it.vuln_id}",
-                "title": t,
-                "layer": "dependency",
-                "priority": "P0",
-                "in_kev": bool(app_it.in_kev),
-                "cve_severity": app_it.severity or "high",
-                "baseline_class": "likely_valid",
-                "signal_score": 95 if app_it.in_kev or app_it.severity == "critical" else 90,
-                "defensive_impact": app_it.reason,
-                "remediation": f"Upgrade {app_it.package} to {app_it.fixed_version or 'latest patched release'}.",
-                "verification": "Re-run Full Review and confirm library CVE count drops to 0.",
-                "evidence": app_it.evidence[:180],
-            })
+    for app_it in confirmed_live[:10]:
+        if len(cands) >= 18:
+            break
+        t = f"Live vulnerable library: {app_it.vuln_id} ({app_it.package}@{app_it.version or '?'})"
+        if t.lower() in seen:
+            continue
+        seen.add(t.lower())
+        cands.append({
+            "item_id": f"CVE-{app_it.vuln_id}",
+            "title": t,
+            "layer": "dependency",
+            "priority": "P0",
+            "in_kev": bool(app_it.in_kev),
+            "cve_severity": app_it.severity or "high",
+            "baseline_class": "likely_valid",
+            "signal_score": 95 if app_it.in_kev or app_it.severity == "critical" else 90,
+            "defensive_impact": app_it.reason,
+            "remediation": f"Upgrade {app_it.package} to {app_it.fixed_version or 'latest patched release'}.",
+            "verification": "Re-run Full Review and confirm library CVE count drops to 0.",
+            "evidence": app_it.evidence[:180],
+        })
     return cands
 
 
