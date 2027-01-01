@@ -63,25 +63,53 @@ def evaluate_applicability(web: WebAuditReport, scan: ScanResult | None) -> Appl
 
     # 1. Live client-side JS library advisories (directly executed in every visitor's browser)
     for lib in web.detected_libs:
-        for vid in lib.vuln_ids[:5]:
-            key = (vid, lib.name.lower())
-            if key in seen:
-                continue
-            seen.add(key)
-            items.append(
-                ApplicabilityItem(
-                    vuln_id=vid,
-                    package=lib.name,
-                    version=lib.version,
-                    severity="high",
-                    in_kev=False,
-                    status="confirmed_live",
-                    surface="client_browser_js",
-                    priority_adjustment="escalate",
-                    reason="Library and version matched a script actively served on the live URL.",
-                    evidence=lib.source_url,
+        if lib.advisories:
+            for adv in lib.advisories[:8]:
+                key = (adv.id, lib.name.lower())
+                if key in seen:
+                    continue
+                seen.add(key)
+                label = f"{adv.id} ({adv.cve_id})" if adv.cve_id else adv.id
+                reason = (
+                    f"{adv.summary} (loaded on live URL)."
+                    if adv.summary
+                    else "Library and version matched a script actively served on the live URL."
                 )
-            )
+                items.append(
+                    ApplicabilityItem(
+                        vuln_id=adv.id,
+                        package=lib.name,
+                        version=lib.version,
+                        severity=adv.severity if adv.severity != "unknown" else "medium",
+                        in_kev=adv.in_kev,
+                        status="confirmed_live",
+                        surface="client_browser_js",
+                        priority_adjustment="escalate",
+                        reason=f"{label}: {reason}" if adv.cve_id else reason,
+                        evidence=lib.source_url,
+                        fixed_version=adv.fixed_version,
+                    )
+                )
+        else:
+            for vid in lib.vuln_ids[:5]:
+                key = (vid, lib.name.lower())
+                if key in seen:
+                    continue
+                seen.add(key)
+                items.append(
+                    ApplicabilityItem(
+                        vuln_id=vid,
+                        package=lib.name,
+                        version=lib.version,
+                        severity="medium",
+                        in_kev=False,
+                        status="confirmed_live",
+                        surface="client_browser_js",
+                        priority_adjustment="escalate",
+                        reason="Library and version matched a script actively served on the live URL (severity pending OSV detail fetch).",
+                        evidence=lib.source_url,
+                    )
+                )
 
     # 2. Repository dependency CVEs cross-checked against live libs, scope, and directness
     if scan:

@@ -54,8 +54,19 @@ def test_public_metadata_js_bundles_osv_grade_and_sarif() -> None:
     fake_tok = "ghp_" + "B" * 36
 
     def handler(req: httpx.Request) -> httpx.Response:
-        if req.url.host == "api.osv.dev":
+        if req.url.host == "api.osv.dev" and req.url.path == "/v1/querybatch":
             return httpx.Response(200, json={"results": [{"vulns": [{"id": "GHSA-jquery-test"}]}]})
+        if req.url.host == "api.osv.dev" and req.url.path == "/v1/vulns/GHSA-jquery-test":
+            return httpx.Response(
+                200,
+                json={
+                    "id": "GHSA-jquery-test",
+                    "aliases": ["CVE-2020-11023"],
+                    "summary": "Potential XSS vulnerability in jQuery",
+                    "database_specific": {"severity": "MODERATE"},
+                    "affected": [{"ranges": [{"events": [{"introduced": "0"}, {"fixed": "3.5.0"}]}]}],
+                },
+            )
         if req.url.path == "/.well-known/security.txt":
             return httpx.Response(200, text="Contact: mailto:sec@example.com\nExpires: 2027-01-01\n")
         if req.url.path == "/robots.txt":
@@ -93,6 +104,10 @@ def test_public_metadata_js_bundles_osv_grade_and_sarif() -> None:
         libs = detect_client_libraries(["https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js"])
         lib_f = check_client_libs_osv(libs, client, "https://example.com")
         assert lib_f and libs[0].vuln_count == 1
+        assert libs[0].advisories and libs[0].advisories[0].severity == "medium"
+        assert libs[0].advisories[0].cve_id == "CVE-2020-11023"
+        assert libs[0].advisories[0].fixed_version == "3.5.0"
+        assert lib_f[0].severity.value == "medium"
 
         rep = run_passive_web_audit("https://example.com", deep_inspect=False, http_client=client)
         assert rep.insights is not None

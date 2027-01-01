@@ -17,6 +17,13 @@ from cryptography import x509
 from pydantic import BaseModel, Field
 
 from sbomforge_core.models import Confidence, SecurityFinding, Severity
+from sbomforge_core.vuln.kev_epss import _load_kev_map
+from sbomforge_core.vuln.osv import (
+    OSV_VULN_URL,
+    _extract_advisory_url,
+    _extract_fixed_versions,
+    _map_severity,
+)
 
 
 class TlsInfo(BaseModel):
@@ -44,6 +51,17 @@ class TechSignal(BaseModel):
     evidence: str
 
 
+class WebLibAdvisory(BaseModel):
+    id: str
+    cve_id: str | None = None
+    severity: str = "unknown"  # critical | high | medium | low | unknown
+    cvss_score: float | None = None
+    in_kev: bool = False
+    summary: str = ""
+    fixed_version: str | None = None
+    advisory_url: str | None = None
+
+
 class WebDetectedLib(BaseModel):
     name: str
     version: str
@@ -51,6 +69,7 @@ class WebDetectedLib(BaseModel):
     source_url: str
     vuln_count: int = 0
     vuln_ids: list[str] = Field(default_factory=list)
+    advisories: list[WebLibAdvisory] = Field(default_factory=list)
 
 
 class PublicFileCheck(BaseModel):
@@ -447,15 +466,41 @@ def detect_client_libraries(script_urls: list[str]) -> list[WebDetectedLib]:
     return libs[:25]
 
 
+_WEB_KEV_CACHE: dict[str, Any] = {"ts": 0.0, "map": {}}
+_SEV_ORDER = {
+    Severity.CRITICAL: 4,
+    Severity.HIGH: 3,
+    Severity.MEDIUM: 2,
+    Severity.LOW: 1,
+    Severity.UNKNOWN: 0,
+}
+
+
+def _get_web_kev_map(client: httpx.Client) -> dict[str, str]:
+    now = datetime.now(UTC).timestamp()
+    if _WEB_KEV_CACHE["map"] and (now - float(_WEB_KEV_CACHE["ts"])) < 3600.0:
+        return _WEB_KEV_CACHE["map"]
+    kmap = _load_kev_map(client, storage=None, offline=False)
+    if kmap:
+        _WEB_KEV_CACHE["ts"] = now
+        _WEB_KEV_CACHE["map"] = kmap
+    return kmap
+
+
 def check_client_libs_osv(
     libs: list[WebDetectedLib],
     client: httpx.Client,
     site_url: str,
+    *,
+    hydrate_details: bool = True,
+    check_kev: bool = False,
+    max_detail_fetches: int = 15,
 ) -> list[SecurityFinding]:
-    """Query public OSV.dev batch API for detected third-party frontend CDN/npm library PURLs."""
+    """Query OSV.dev batch API for detected frontend libraries and hydrate real severity/CVEs/fixed versions."""
     if not libs:
         return []
     findings: list[SecurityFinding] = []
+    detail_cache: dict[str, dict[str, Any]] = {}
     try:
         resp = client.post(
             "https://api.osv.dev/v1/querybatch",
@@ -465,6 +510,11 @@ def check_client_libs_osv(
         if resp.status_code >= 400:
             return []
         results = (resp.json() or {}).get("results") or []
+        kev_map: dict[str, str] = {}
+        if check_kev:
+            with contextlib.suppress(Exception):
+                kev_map = _get_web_kev_map(client)
+        fetches = 0
         for lib, res in zip(libs, results, strict=False):
             vulns = res.get("vulns") or []
             if not vulns:
@@ -472,14 +522,61 @@ def check_client_libs_osv(
             vids = [str(v.get("id")) for v in vulns if v.get("id")]
             lib.vuln_count = len(vids)
             lib.vuln_ids = vids[:8]
+            advisories: list[WebLibAdvisory] = []
+            max_sev = Severity.UNKNOWN
+            for vid in vids[:8]:
+                vobj: dict[str, Any] = {}
+                if hydrate_details:
+                    if vid in detail_cache:
+                        vobj = detail_cache[vid]
+                    elif fetches < max_detail_fetches:
+                        fetches += 1
+                        try:
+                            vr = client.get(OSV_VULN_URL.format(vuln_id=vid), timeout=4.0)
+                            if vr.status_code == 200:
+                                vobj = vr.json() or {}
+                        except Exception:
+                            vobj = {}
+                        detail_cache[vid] = vobj
+                sev_enum, cvss = _map_severity(vobj) if vobj else (Severity.UNKNOWN, None)
+                aliases = [str(a) for a in (vobj.get("aliases") or []) if isinstance(a, str)]
+                cve_id = next((a.upper() for a in aliases if a.upper().startswith("CVE-")), None)
+                in_kev = bool(cve_id and cve_id in kev_map) or (vid.upper() in kev_map)
+                fixed_list = _extract_fixed_versions(vobj) if vobj else []
+                summary = str(vobj.get("summary") or vobj.get("details") or "")[:240]
+                adv_url = _extract_advisory_url(vid, vobj) if vobj else f"https://osv.dev/vulnerability/{vid}"
+                if in_kev and _SEV_ORDER[sev_enum] < _SEV_ORDER[Severity.HIGH]:
+                    sev_enum = Severity.CRITICAL
+                if _SEV_ORDER[sev_enum] > _SEV_ORDER[max_sev]:
+                    max_sev = sev_enum
+                advisories.append(
+                    WebLibAdvisory(
+                        id=vid,
+                        cve_id=cve_id,
+                        severity=sev_enum.value,
+                        cvss_score=cvss,
+                        in_kev=in_kev,
+                        summary=summary,
+                        fixed_version=fixed_list[0] if fixed_list else None,
+                        advisory_url=adv_url,
+                    )
+                )
+            lib.advisories = advisories
+            finding_sev = max_sev if max_sev != Severity.UNKNOWN else Severity.MEDIUM
+            fix_hint = next((a.fixed_version for a in advisories if a.fixed_version), None)
+            rem = (
+                f"Upgrade {lib.name} to >= {fix_hint} and pin Subresource Integrity (SRI) hashes."
+                if fix_hint
+                else f"Upgrade {lib.name} to the latest patched release and pin Subresource Integrity (SRI) hashes."
+            )
             findings.append(SecurityFinding(
                 id=_fid("WEB-OUTDATED-LIB", f"{lib.name}@{lib.version}"), rule_id="WEB-OUTDATED-LIB", category="web",
-                severity=Severity.HIGH, confidence=Confidence.HIGH,
+                severity=finding_sev, confidence=Confidence.HIGH,
                 title=f"Vulnerable frontend library: {lib.name}@{lib.version} ({len(vids)} advisory/advisories)",
                 description=f"OSV.dev matched known vulnerabilities ({', '.join(vids[:5])}) for publicly loaded script.",
-                remediation=f"Upgrade {lib.name} to the latest patched release and pin Subresource Integrity (SRI) hashes.",
+                remediation=rem,
                 file=lib.source_url or site_url, cwe="CWE-1104", owasp="A06:2021-Vulnerable and Outdated Components",
-                snippet=", ".join(vids[:4]), context="web",
+                snippet=", ".join(f"{a.cve_id or a.id} ({a.severity})" for a in advisories[:4])[:160], context="web",
             ))
     except Exception:
         return []

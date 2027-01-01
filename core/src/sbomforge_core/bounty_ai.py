@@ -143,17 +143,15 @@ def classify_severity_level(
         return "low"
     if in_kev or (
         final_class == "likely_valid"
-        and (
-            cve_sev == "critical"
-            or (priority == "P0" and ("web-secret-" in ev_low or "data leak" in layer_low))
-        )
+        and priority == "P0"
+        and ("web-secret-" in ev_low or "data leak" in layer_low)
     ):
         return "most_critical"
-    if priority == "P0" or cve_sev == "critical" or (cve_sev == "high" and final_class == "likely_valid"):
+    if cve_sev == "critical" or (priority == "P0" and not cve_sev):
         return "critical"
-    if priority == "P1" or cve_sev == "high":
+    if cve_sev == "high" or priority == "P1":
         return "high"
-    if priority == "P2" or cve_sev == "medium":
+    if cve_sev == "medium" or priority == "P2":
         return "medium"
     return "low"
 
@@ -202,7 +200,12 @@ def _build_candidates(review: FullReviewReport) -> list[dict[str, Any]]:
             "in_kev": bool(app_it.in_kev),
             "cve_severity": app_it.severity or "high",
             "baseline_class": "likely_valid",
-            "signal_score": 95 if app_it.in_kev or app_it.severity == "critical" else 90,
+            "signal_score": (
+                95 if app_it.in_kev or app_it.severity == "critical"
+                else 82 if app_it.severity == "high"
+                else 62 if app_it.severity == "medium"
+                else 35
+            ),
             "defensive_impact": app_it.reason,
             "remediation": f"Upgrade {app_it.package} to {app_it.fixed_version or 'latest patched release'}.",
             "verification": "Re-run Full Review and confirm library CVE count drops to 0.",

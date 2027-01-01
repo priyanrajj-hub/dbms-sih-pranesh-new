@@ -72,10 +72,10 @@ function preTriageSeverityCounts(report: FullReviewReport): Record<string, numbe
       counts.low += 1;
     }
   }
-  for (const it of report.applicability?.items || []) {
-    if (it.status !== 'confirmed_live') continue;
-    if (it.in_kev || it.severity === 'critical') counts.most_critical += 1;
-    else if (it.severity === 'high') counts.critical += 1;
+  for (const it of confirmedLive) {
+    if (it.in_kev) counts.most_critical += 1;
+    else if (it.severity === 'critical') counts.critical += 1;
+    else if (it.severity === 'high') counts.high += 1;
     else if (it.severity === 'medium') counts.medium += 1;
     else counts.low += 1;
   }

@@ -196,6 +196,17 @@ export interface TechSignal {
   evidence: string;
 }
 
+export interface WebLibAdvisory {
+  id: string;
+  cve_id?: string | null;
+  severity: string;
+  cvss_score?: number | null;
+  in_kev: boolean;
+  summary: string;
+  fixed_version?: string | null;
+  advisory_url?: string | null;
+}
+
 export interface WebDetectedLib {
   name: string;
   version: string;
@@ -203,6 +214,7 @@ export interface WebDetectedLib {
   source_url: string;
   vuln_count: number;
   vuln_ids: string[];
+  advisories?: WebLibAdvisory[];
 }
 
 export interface PublicFileCheck {

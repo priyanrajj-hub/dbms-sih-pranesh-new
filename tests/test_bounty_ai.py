@@ -179,8 +179,14 @@ def test_severity_levels_mapping_and_counts() -> None:
         final_class="likely_valid", priority="P0", layer="dependency", in_kev=True, cve_severity="high"
     ) == "most_critical"
     assert classify_severity_level(
-        final_class="likely_valid", priority="P0", layer="dependency", in_kev=False, cve_severity="high"
+        final_class="likely_valid", priority="P0", layer="dependency", in_kev=False, cve_severity="critical"
     ) == "critical"
+    assert classify_severity_level(
+        final_class="likely_valid", priority="P0", layer="dependency", in_kev=False, cve_severity="high"
+    ) == "high"
+    assert classify_severity_level(
+        final_class="likely_valid", priority="P0", layer="dependency", in_kev=False, cve_severity="medium"
+    ) == "medium"
     assert classify_severity_level(
         final_class="needs_manual_triage", priority="P1", layer="backend API"
     ) == "high"
@@ -252,6 +258,6 @@ def test_deduplicates_live_lib_wrapper_against_cve_items() -> None:
     )
     assert len(rep.items) == 1
     assert rep.items[0].item_id == "CVE-GHSA-qjx8-664m-686j"
-    assert rep.items[0].severity_level == "critical"
-    assert rep.severity_counts["critical"] == 1
-    assert rep.severity_counts["high"] == 0
+    assert rep.items[0].severity_level == "high"
+    assert rep.severity_counts["high"] == 1
+    assert rep.severity_counts["critical"] == 0

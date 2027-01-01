@@ -1112,7 +1112,13 @@ def run_passive_web_audit(
                         seen_ids.add(af.id)
                         findings.append(af)
             if check_lib_vulns and detected_libs:
-                lib_findings = check_client_libs_osv(detected_libs, client, final_url)
+                lib_findings = check_client_libs_osv(
+                    detected_libs,
+                    client,
+                    final_url,
+                    hydrate_details=True,
+                    check_kev=True,
+                )
                 for lf in lib_findings:
                     if lf.id not in seen_ids:
                         seen_ids.add(lf.id)

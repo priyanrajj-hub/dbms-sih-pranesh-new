@@ -289,9 +289,18 @@ def correlate_web_and_repo(web: WebAuditReport, scan: ScanResult | None) -> list
     for lib in web.detected_libs:
         if lib.vuln_count > 0:
             repo_comp = next((c for c in (scan.components if scan else []) if c.name.lower() == lib.name.lower()), None)
+            adv_sevs = {a.severity for a in lib.advisories}
+            any_kev = any(a.in_kev for a in lib.advisories)
+            lib_prio = (
+                "P0" if (any_kev or "critical" in adv_sevs)
+                else "P1" if "high" in adv_sevs
+                else "P2" if ("medium" in adv_sevs or not lib.advisories)
+                else "P3"
+            )
+            fix_ver = next((a.fixed_version for a in lib.advisories if a.fixed_version), None)
             plan.append(
                 CorrelatedIssue(
-                    priority="P1",
+                    priority=lib_prio,
                     layer="dependency",
                     title=f"Live vulnerable script library: {lib.name}@{lib.version} ({lib.vuln_count} CVE)",
                     root_cause="Publicly loaded frontend script matches known OSV.dev advisories.",
@@ -301,7 +310,10 @@ def correlate_web_and_repo(web: WebAuditReport, scan: ScanResult | None) -> list
                     ),
                     url_evidence=lib.source_url,
                     repo_evidence=f"{repo_comp.evidence[0].file}" if (repo_comp and repo_comp.evidence) else None,
-                    fix_steps=[f"Upgrade `{lib.name}` to a patched version.", "Pin Subresource Integrity (`integrity=`) or self-host via lockfile."],
+                    fix_steps=[
+                        f"Upgrade `{lib.name}` to >= `{fix_ver}`." if fix_ver else f"Upgrade `{lib.name}` to a patched version.",
+                        "Pin Subresource Integrity (`integrity=`) or self-host via lockfile.",
+                    ],
                     verify_check="Re-run Full Review and verify 0 CVEs on detected client libraries.",
                 )
             )
