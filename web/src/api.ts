@@ -854,6 +854,23 @@ export interface OwaspCategoryStatus {
   note: string;
 }
 
+export interface CodeFindingSummary {
+  id: string;
+  rule_id: string;
+  category: string;
+  severity: string;
+  title: string;
+  description: string;
+  file: string;
+  line?: number | null;
+  cwe?: string | null;
+  snippet: string;
+  data_flow?: string | null;
+  remediation: string;
+  patch_suggestion: string;
+  context?: string | null;
+}
+
 export interface FullReviewReport {
   url: string;
   generated_at: string;
@@ -862,9 +879,56 @@ export interface FullReviewReport {
   web_audit: WebAuditReport;
   repo_summary?: RepoReviewSummary | null;
   action_plan: CorrelatedIssue[];
+  code_findings?: CodeFindingSummary[];
   applicability?: ApplicabilitySummary;
   owasp_matrix?: OwaspCategoryStatus[];
   ai_review?: FullReviewAiReport | null;
+}
+
+export interface CodeFindingItem {
+  id: string;
+  rule_id: string;
+  category: string;
+  severity: string;
+  title: string;
+  description: string;
+  file: string;
+  line?: number | null;
+  column?: number | null;
+  cwe?: string | null;
+  code_excerpt: string;
+  data_flow?: string | null;
+  remediation: string;
+  patch_code: string;
+  verification?: string | null;
+  source: string;
+}
+
+export interface CodeAuditReport {
+  filename: string;
+  language: string;
+  line_count: number;
+  checked_at: string;
+  models_used: string[];
+  errors: string[];
+  severity_counts: Record<string, number>;
+  findings: CodeFindingItem[];
+  fixed_full_code: string;
+  note: string;
+}
+
+export function runCodeAudit(payload: {
+  code: string;
+  filename?: string;
+  language?: string;
+  run_ai?: boolean;
+  model?: string;
+}): Promise<CodeAuditReport> {
+  return apiFetch<CodeAuditReport>('/code-audit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
 }
 
 export interface BountyModelVote {

@@ -31,6 +31,7 @@ Verification uses constant-time `hmac.compare_digest`. If `SBOMFORGE_API_KEY` is
 | `POST` | `/api/v1/web-audit` | Yes | SSRF-guarded passive HTTPS/HTML audit + optional headless Chrome DevTools capture (`use_browser`), deep inspection, optional `ai_triage`, and `report_format: "json" \| "html" \| "sarif"` |
 | `POST` | `/api/v1/full-review` | Yes | Unified URL → GitHub repo (explicit or auto-discovered) → Lighthouse-style + DevTools network/console audit → correlated P0–P3 logic solver → Cisco Foundation-Sec / open-weight AI council review |
 | `POST` | `/api/v1/full-review/bounty-triage` | Yes | Weighted multi-model defensive bug-bounty triage (Foundation-Sec `1.5×`, specialist `1.2×`, general `1.0×`), deterministic noise/fixture filtering, RFC 9116 safe-harbor check & Markdown disclosure draft |
+| `POST` | `/api/v1/code-audit` | Yes | Zero-execution pasted-code analyzer: syntax/parse checks (`Python`, `JSON`, `YAML`), multi-language SAST/secret scan, redacted line-numbered code excerpts & optional AI fix code |
 | `POST` | `/api/v1/web-audit/ai-chat` | Yes | Grounded defensive copilot Q&A strictly over a web audit dossier |
 | `POST` | `/api/v1/diff` | Yes | JSON body `{"old_scan_id", "new_scan_id"}` **or** multipart `old_file` + `new_file` |
 

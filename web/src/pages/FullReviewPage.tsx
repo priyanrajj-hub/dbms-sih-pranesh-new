@@ -12,6 +12,7 @@ import {
   type FullReviewReport,
   type HealthResponse,
 } from '../api';
+import { CodeInspectorPanel, RepoCodeFindingsSection } from '../components/CodeAuditPanel';
 import { CopyButton } from '../components/CopyButton';
 import { WebAuditPanel } from '../components/WebAuditPanel';
 
@@ -312,6 +313,11 @@ export function FullReviewPage() {
         </div>
       </form>
 
+      <CodeInspectorPanel
+        selectedModel={selectedModels[0] || undefined}
+        availableModels={installed.map((m) => m.name)}
+      />
+
       {report && (() => {
         const preCounts = preTriageSeverityCounts(report);
         const filteredBountyItems = bountyReport
@@ -473,6 +479,12 @@ export function FullReviewPage() {
               </div>
             )}
           </section>
+
+          <RepoCodeFindingsSection
+            findings={report.code_findings || []}
+            scanId={report.repo_summary?.scan_id}
+            selectedModel={selectedModels[0] || undefined}
+          />
 
           {report.applicability && report.applicability.total_evaluated > 0 && (
             <section className="panel space-y-3 rounded-[6px] p-4 text-xs">

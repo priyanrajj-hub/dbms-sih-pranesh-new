@@ -54,6 +54,7 @@ from sbomforge_core.ai_hub import (
 )
 from sbomforge_core.ai_triage import list_ollama_models, run_ai_triage, triage_web_findings
 from sbomforge_core.bounty_ai import run_weighted_bounty_triage
+from sbomforge_core.code_audit import run_code_audit
 from sbomforge_core.diff import diff_sbom_contents, diff_scan_results
 from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
 from sbomforge_core.emit.disclosure import emit_disclosure_markdown
@@ -217,6 +218,14 @@ class FullReviewRequest(BaseModel):
 class BountyTriageRequest(BaseModel):
     review: dict[str, Any]
     models: list[str] = []
+
+
+class CodeAuditRequest(BaseModel):
+    code: str
+    filename: str = ""
+    language: str = "auto"
+    run_ai: bool = False
+    model: str | None = None
 
 
 class ProgressBus:
@@ -1021,6 +1030,30 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
 
         from datetime import UTC, datetime
 
+        from sbomforge_core.full_review import CodeFindingSummary
+
+        code_findings: list[CodeFindingSummary] = []
+        if scan_obj is not None:
+            for sf in scan_obj.security.findings[:40]:
+                code_findings.append(
+                    CodeFindingSummary(
+                        id=sf.id,
+                        rule_id=sf.rule_id,
+                        category=sf.category,
+                        severity=sf.severity.value,
+                        title=sf.title,
+                        description=sf.description[:320],
+                        file=sf.file,
+                        line=sf.line,
+                        cwe=sf.cwe,
+                        snippet=sf.snippet[:300],
+                        data_flow=sf.data_flow,
+                        remediation=sf.remediation[:320],
+                        patch_suggestion=sf.patch_suggestion or "",
+                        context=sf.context,
+                    )
+                )
+
         report = FullReviewReport(
             url=web_report.final_url,
             generated_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
@@ -1029,6 +1062,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             web_audit=web_report,
             repo_summary=repo_summary,
             action_plan=action_plan,
+            code_findings=code_findings,
             ai_review=ai_review,
         )
         enrich_full_review_coverage(report, scan_obj)
@@ -1050,6 +1084,23 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             base_url=settings.ai_url,
             api_key=settings.ai_api_key,
         ).model_dump(mode="json")
+
+    @app.post("/api/v1/code-audit", tags=["security"], dependencies=[Depends(require_auth)])
+    def code_audit_endpoint(body: CodeAuditRequest) -> dict[str, Any]:
+        chosen_model = (body.model or settings.ai_model).strip()
+        try:
+            return run_code_audit(
+                body.code,
+                filename=body.filename,
+                language=body.language,
+                run_ai=body.run_ai,
+                model=chosen_model,
+                provider=settings.ai_provider,
+                base_url=settings.ai_url,
+                api_key=settings.ai_api_key,
+            ).model_dump(mode="json")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/v1/diff", tags=["diff"], dependencies=[Depends(require_auth)])
     async def diff_endpoint(request: Request) -> dict[str, Any]:

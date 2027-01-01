@@ -83,6 +83,23 @@ class RepoReviewSummary(BaseModel):
     duration_ms: float = 0.0
 
 
+class CodeFindingSummary(BaseModel):
+    id: str
+    rule_id: str
+    category: str
+    severity: str
+    title: str
+    description: str
+    file: str
+    line: int | None = None
+    cwe: str | None = None
+    snippet: str = ""
+    data_flow: str | None = None
+    remediation: str = ""
+    patch_suggestion: str = ""
+    context: str | None = None
+
+
 class FullReviewReport(BaseModel):
     url: str
     generated_at: str
@@ -91,6 +108,7 @@ class FullReviewReport(BaseModel):
     web_audit: WebAuditReport
     repo_summary: RepoReviewSummary | None = None
     action_plan: list[CorrelatedIssue] = Field(default_factory=list)
+    code_findings: list[CodeFindingSummary] = Field(default_factory=list)
     applicability: ApplicabilitySummary = Field(default_factory=ApplicabilitySummary)
     owasp_matrix: list[OwaspCategoryStatus] = Field(default_factory=list)
     ai_review: FullReviewAiReport | None = None
