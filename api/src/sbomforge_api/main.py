@@ -63,6 +63,7 @@ from sbomforge_core.full_review import (
     FullReviewReport,
     correlate_web_and_repo,
     discover_github_repos,
+    enrich_full_review_coverage,
     run_cybersecurity_ai_review,
     summarize_repo_for_review,
 )
@@ -1024,6 +1025,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             action_plan=action_plan,
             ai_review=ai_review,
         )
+        enrich_full_review_coverage(report, scan_obj)
         return report.model_dump(mode="json")
 
     @app.post("/api/v1/diff", tags=["diff"], dependencies=[Depends(require_auth)])

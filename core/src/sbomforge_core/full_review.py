@@ -13,6 +13,12 @@ from pydantic import BaseModel, Field
 
 from sbomforge_core.ai_hub import _call_chat_raw, _redact_text
 from sbomforge_core.ai_triage import _extract_json_block
+from sbomforge_core.applicability import (
+    ApplicabilitySummary,
+    OwaspCategoryStatus,
+    build_owasp_coverage_matrix,
+    evaluate_applicability,
+)
 from sbomforge_core.models import SEVERITY_RANK, ScanResult
 from sbomforge_core.web_audit import WebAuditReport
 
@@ -85,6 +91,8 @@ class FullReviewReport(BaseModel):
     web_audit: WebAuditReport
     repo_summary: RepoReviewSummary | None = None
     action_plan: list[CorrelatedIssue] = Field(default_factory=list)
+    applicability: ApplicabilitySummary = Field(default_factory=ApplicabilitySummary)
+    owasp_matrix: list[OwaspCategoryStatus] = Field(default_factory=list)
     ai_review: FullReviewAiReport | None = None
 
 
@@ -577,3 +585,10 @@ def summarize_repo_for_review(repo_url: str, scan: ScanResult, scan_id: str | No
 
 def extract_domain(url: str) -> str:
     return urlparse(url).netloc or url
+
+
+def enrich_full_review_coverage(report: FullReviewReport, scan: ScanResult | None) -> FullReviewReport:
+    """Attach deterministic CVE applicability and OWASP Top 10 coverage matrix to a FullReviewReport."""
+    report.applicability = evaluate_applicability(report.web_audit, scan)
+    report.owasp_matrix = build_owasp_coverage_matrix(report.web_audit, scan)
+    return report

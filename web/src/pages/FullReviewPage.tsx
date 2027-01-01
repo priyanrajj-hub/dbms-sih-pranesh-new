@@ -371,6 +371,104 @@ export function FullReviewPage() {
             )}
           </section>
 
+          {report.applicability && report.applicability.total_evaluated > 0 && (
+            <section className="panel space-y-3 rounded-[6px] p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                  CVE Applicability &amp; Impact (&ldquo;Can it affect the live site?&rdquo;)
+                </div>
+                <div className="font-mono text-[10px] text-[var(--ink-secondary)]">
+                  <span style={{ color: 'var(--danger)' }}>{report.applicability.confirmed_live} live</span> ·{' '}
+                  <span style={{ color: 'var(--warn)' }}>{report.applicability.reachable_runtime} direct runtime</span> ·{' '}
+                  <span>{report.applicability.transitive_runtime} transitive</span> ·{' '}
+                  <span style={{ color: 'var(--ok)' }}>{report.applicability.dev_or_build_only} dev/build only</span>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full table-fixed divide-y divide-[var(--border)] text-left">
+                  <thead className="bg-[var(--surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                    <tr>
+                      <th className="w-[140px] px-3 py-2">CVE / Package</th>
+                      <th className="w-[130px] px-3 py-2">Status</th>
+                      <th className="w-[115px] px-3 py-2">Surface</th>
+                      <th className="px-3 py-2">Why &amp; Evidence</th>
+                      <th className="w-[95px] px-3 py-2">Fix</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)] align-top">
+                    {report.applicability.items.slice(0, 20).map((it, idx) => {
+                      const stColor =
+                        it.status === 'confirmed_live'
+                          ? 'var(--danger)'
+                          : it.status === 'reachable_runtime'
+                            ? 'var(--warn)'
+                            : it.status === 'dev_or_build_only'
+                              ? 'var(--ok)'
+                              : 'var(--ink-secondary)';
+                      return (
+                        <tr key={`${it.vuln_id}-${it.package}-${idx}`}>
+                          <td className="px-3 py-2 font-mono text-[10px] break-words [overflow-wrap:anywhere]">
+                            <div className="font-semibold text-[var(--ink)]">{it.vuln_id}</div>
+                            <div className="text-[var(--ink-muted)]">{it.package}@{it.version || '?'}</div>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-[10px] uppercase" style={{ color: stColor }}>
+                            {it.status.replace(/_/g, ' ')}
+                            {it.in_kev && <span className="ml-1 rounded bg-[#7f1d1d] px-1 text-[9px] text-white">KEV</span>}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-[10px] text-[var(--ink-muted)]">{it.surface.replace(/_/g, ' ')}</td>
+                          <td className="px-3 py-2 text-[11px] break-words [overflow-wrap:anywhere]">
+                            <div className="text-[var(--ink-secondary)]">{it.reason}</div>
+                            {it.evidence && <div className="font-mono text-[10px] text-[var(--ink-muted)]">{it.evidence}</div>}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-[10px] text-[var(--ok)] break-words">
+                            {it.fixed_version || '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {report.owasp_matrix && report.owasp_matrix.length > 0 && (
+            <section className="panel space-y-3 rounded-[6px] p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                  OWASP Top 10 (2021) Coverage Matrix
+                </div>
+                <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                  Explicitly shows what passive URL inspection covers vs what requires source repo access.
+                </span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                {report.owasp_matrix.map((cat) => {
+                  const col =
+                    cat.status === 'gaps_found'
+                      ? 'var(--warn)'
+                      : cat.status === 'pass'
+                        ? 'var(--ok)'
+                        : cat.status === 'repo_required'
+                          ? 'var(--accent)'
+                          : 'var(--ink-muted)';
+                  return (
+                    <div key={cat.code} className="rounded-[4px] border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 space-y-1">
+                      <div className="flex items-center justify-between font-mono text-[10px]">
+                        <span className="font-bold text-[var(--ink)]">{cat.code}</span>
+                        <span className="uppercase" style={{ color: col }}>
+                          {cat.status.replace(/_/g, ' ')}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-medium text-[var(--ink)]">{cat.title}</div>
+                      <div className="text-[10px] text-[var(--ink-muted)]">{cat.note}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {net && (
             <section className="panel space-y-3 rounded-[6px] p-4 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">

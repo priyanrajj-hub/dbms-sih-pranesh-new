@@ -809,6 +809,39 @@ export interface RepoReviewSummary {
   duration_ms: number;
 }
 
+export interface ApplicabilityItem {
+  vuln_id: string;
+  package: string;
+  version?: string | null;
+  severity: string;
+  in_kev: boolean;
+  status: 'confirmed_live' | 'reachable_runtime' | 'transitive_runtime' | 'dev_or_build_only' | 'unverified' | string;
+  surface: string;
+  priority_adjustment: 'escalate' | 'normal' | 'deprioritize' | string;
+  reason: string;
+  evidence: string;
+  fixed_version?: string | null;
+}
+
+export interface ApplicabilitySummary {
+  total_evaluated: number;
+  confirmed_live: number;
+  reachable_runtime: number;
+  transitive_runtime: number;
+  dev_or_build_only: number;
+  unverified: number;
+  items: ApplicabilityItem[];
+}
+
+export interface OwaspCategoryStatus {
+  code: string;
+  title: string;
+  status: 'pass' | 'gaps_found' | 'repo_required' | 'passive_limit' | string;
+  findings_count: number;
+  evidence_sources: string[];
+  note: string;
+}
+
 export interface FullReviewReport {
   url: string;
   generated_at: string;
@@ -817,6 +850,8 @@ export interface FullReviewReport {
   web_audit: WebAuditReport;
   repo_summary?: RepoReviewSummary | null;
   action_plan: CorrelatedIssue[];
+  applicability?: ApplicabilitySummary;
+  owasp_matrix?: OwaspCategoryStatus[];
   ai_review?: FullReviewAiReport | null;
 }
 
