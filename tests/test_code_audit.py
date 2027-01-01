@@ -69,3 +69,18 @@ def test_ai_code_review_with_verified_fix_code() -> None:
     assert rep.models_used == ["qwen2.5-coder:7b"]
     assert any("cursor.execute('SELECT * FROM users WHERE id = ?', (uid,))" in f.patch_code for f in rep.findings)
     assert "SELECT * FROM users WHERE id = ?" in rep.fixed_full_code
+
+
+def test_format_code_excerpt_redacts_secret_lines() -> None:
+    from sbomforge_core.code_audit import format_code_excerpt
+
+    lines = [
+        'def load():',
+        '    fake_secret = "vR9k2mPq7xZ4nW8jL1cT6bY3fH5gD0sA"',
+        '    fake_db_pwd = "Sup3rSecr3tDbPass!"',
+        '    return True',
+    ]
+    out = format_code_excerpt(lines, 2, redact_line=True)
+    assert "vR9k2mPq7xZ4nW8jL1cT6bY3fH5gD0sA" not in out
+    assert "Sup3rSecr3tDbPass!" not in out
+    assert "<REDACTED>" in out

@@ -864,7 +864,9 @@ export interface CodeFindingSummary {
   file: string;
   line?: number | null;
   cwe?: string | null;
+  owasp?: string | null;
   snippet: string;
+  code_excerpt?: string;
   data_flow?: string | null;
   remediation: string;
   patch_suggestion: string;

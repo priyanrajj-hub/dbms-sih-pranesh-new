@@ -40,9 +40,11 @@ function sevBadgeStyle(sev: string): { color: string; bg: string; border: string
 export function CodeInspectorPanel({
   selectedModel,
   availableModels,
+  onReport,
 }: {
   selectedModel?: string;
   availableModels: string[];
+  onReport?: (report: CodeAuditReport) => void;
 }) {
   const [open, setOpen] = useState(true);
   const [language, setLanguage] = useState('auto');
@@ -73,6 +75,7 @@ export function CodeInspectorPanel({
         model: runAi && activeModel ? activeModel : undefined,
       });
       setReport(res);
+      onReport?.(res);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'Code audit failed');
     } finally {
@@ -109,7 +112,7 @@ export function CodeInspectorPanel({
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="input h-8 w-full rounded-[4px] px-2.5 font-mono text-[11px]"
+                className="input h-8 w-full rounded-[4px] px-2.5 py-0 font-mono text-[11px] leading-8"
               >
                 {LANGUAGES.map((l) => (
                   <option key={l.value} value={l.value}>{l.label}</option>
@@ -132,7 +135,7 @@ export function CodeInspectorPanel({
                 value={activeModel}
                 onChange={(e) => setModel(e.target.value)}
                 disabled={availableModels.length === 0}
-                className="input h-8 w-full rounded-[4px] px-2.5 font-mono text-[11px] disabled:opacity-60"
+                className="input h-8 w-full rounded-[4px] px-2.5 py-0 font-mono text-[11px] leading-8 disabled:opacity-60"
               >
                 {availableModels.length === 0 ? (
                   <option value="">No local model</option>
@@ -405,9 +408,9 @@ export function RepoCodeFindingsSection({
                   )}
                 </div>
 
-                {f.snippet && (
+                {(f.code_excerpt || f.snippet) && (
                   <pre className="overflow-x-auto rounded-[4px] border border-[var(--border)] bg-[var(--surface)] p-2 font-mono text-[10px] leading-relaxed text-[var(--ink)]">
-                    <code>{f.snippet}</code>
+                    <code>{f.code_excerpt || f.snippet}</code>
                   </pre>
                 )}
                 {f.data_flow && (

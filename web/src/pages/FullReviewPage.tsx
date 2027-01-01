@@ -9,11 +9,13 @@ import {
   runWebAudit,
   type AiCatalogResponse,
   type BountyTriageReport,
+  type CodeAuditReport,
   type FullReviewReport,
   type HealthResponse,
 } from '../api';
 import { CodeInspectorPanel, RepoCodeFindingsSection } from '../components/CodeAuditPanel';
 import { CopyButton } from '../components/CopyButton';
+import { UnifiedReportPanel } from '../components/UnifiedReportPanel';
 import { WebAuditPanel } from '../components/WebAuditPanel';
 
 function scoreTone(score: number): string {
@@ -100,6 +102,7 @@ export function FullReviewPage() {
   const [bountyBusy, setBountyBusy] = useState(false);
   const [bountyErr, setBountyErr] = useState<string | null>(null);
   const [bountyReport, setBountyReport] = useState<BountyTriageReport | null>(null);
+  const [codeAuditReport, setCodeAuditReport] = useState<CodeAuditReport | null>(null);
   const [severityFilter, setSeverityFilter] = useState<string>('all');
 
   useEffect(() => {
@@ -316,6 +319,13 @@ export function FullReviewPage() {
       <CodeInspectorPanel
         selectedModel={selectedModels[0] || undefined}
         availableModels={installed.map((m) => m.name)}
+        onReport={setCodeAuditReport}
+      />
+
+      <UnifiedReportPanel
+        review={report}
+        bounty={bountyReport}
+        codeAudit={codeAuditReport}
       />
 
       {report && (() => {

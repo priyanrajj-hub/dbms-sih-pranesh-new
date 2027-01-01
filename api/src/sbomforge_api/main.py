@@ -54,7 +54,7 @@ from sbomforge_core.ai_hub import (
 )
 from sbomforge_core.ai_triage import list_ollama_models, run_ai_triage, triage_web_findings
 from sbomforge_core.bounty_ai import run_weighted_bounty_triage
-from sbomforge_core.code_audit import run_code_audit
+from sbomforge_core.code_audit import format_code_excerpt, run_code_audit
 from sbomforge_core.diff import diff_sbom_contents, diff_scan_results
 from sbomforge_core.emit.cyclonedx import emit_cyclonedx, emit_cyclonedx_vex
 from sbomforge_core.emit.disclosure import emit_disclosure_markdown
@@ -955,9 +955,12 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             except Exception:
                 discovered_repos = []
 
+        from sbomforge_core.full_review import CodeFindingSummary
+
         scan_obj: ScanResult | None = None
         repo_summary = None
         repo_error: str | None = None
+        code_findings: list[CodeFindingSummary] = []
         if chosen_repo:
             tmp_dir = Path(tempfile.mkdtemp(prefix="sbomforge-review-"))
             try:
@@ -1007,6 +1010,47 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                     result_json=scan_obj.model_dump_json(),
                 )
                 repo_summary = summarize_repo_for_review(safe_repo_url, scan_obj, scan_id)
+                root_res = target_dir.resolve(strict=False)
+                lines_cache: dict[str, list[str]] = {}
+                for sf in scan_obj.security.findings[:40]:
+                    excerpt = ""
+                    rel_f = (sf.file or "").lstrip("/\\")
+                    if rel_f and ".." not in Path(rel_f).parts:
+                        if rel_f not in lines_cache:
+                            cand_p = (root_res / rel_f).resolve(strict=False)
+                            try:
+                                if cand_p.is_file() and cand_p.is_relative_to(root_res) and cand_p.stat().st_size <= 512 * 1024:
+                                    lines_cache[rel_f] = cand_p.read_text(encoding="utf-8", errors="replace").splitlines()
+                                else:
+                                    lines_cache[rel_f] = []
+                            except OSError:
+                                lines_cache[rel_f] = []
+                        if lines_cache[rel_f]:
+                            excerpt = format_code_excerpt(
+                                lines_cache[rel_f],
+                                sf.line,
+                                redact_line=sf.category in {"secret", "leak"},
+                            )
+                    code_findings.append(
+                        CodeFindingSummary(
+                            id=sf.id,
+                            rule_id=sf.rule_id,
+                            category=sf.category,
+                            severity=sf.severity.value,
+                            title=sf.title,
+                            description=sf.description[:320],
+                            file=sf.file,
+                            line=sf.line,
+                            cwe=sf.cwe,
+                            owasp=sf.owasp,
+                            snippet=sf.snippet[:300],
+                            code_excerpt=excerpt,
+                            data_flow=sf.data_flow,
+                            remediation=sf.remediation[:320],
+                            patch_suggestion=sf.patch_suggestion or "",
+                            context=sf.context,
+                        )
+                    )
             except Exception as exc:
                 repo_error = f"{type(exc).__name__}: {str(exc)[:180]}"
             finally:
@@ -1029,30 +1073,6 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             )
 
         from datetime import UTC, datetime
-
-        from sbomforge_core.full_review import CodeFindingSummary
-
-        code_findings: list[CodeFindingSummary] = []
-        if scan_obj is not None:
-            for sf in scan_obj.security.findings[:40]:
-                code_findings.append(
-                    CodeFindingSummary(
-                        id=sf.id,
-                        rule_id=sf.rule_id,
-                        category=sf.category,
-                        severity=sf.severity.value,
-                        title=sf.title,
-                        description=sf.description[:320],
-                        file=sf.file,
-                        line=sf.line,
-                        cwe=sf.cwe,
-                        snippet=sf.snippet[:300],
-                        data_flow=sf.data_flow,
-                        remediation=sf.remediation[:320],
-                        patch_suggestion=sf.patch_suggestion or "",
-                        context=sf.context,
-                    )
-                )
 
         report = FullReviewReport(
             url=web_report.final_url,

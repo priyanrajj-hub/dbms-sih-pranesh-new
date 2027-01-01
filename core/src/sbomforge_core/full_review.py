@@ -93,7 +93,9 @@ class CodeFindingSummary(BaseModel):
     file: str
     line: int | None = None
     cwe: str | None = None
+    owasp: str | None = None
     snippet: str = ""
+    code_excerpt: str = ""
     data_flow: str | None = None
     remediation: str = ""
     patch_suggestion: str = ""

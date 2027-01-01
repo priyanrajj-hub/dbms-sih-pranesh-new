@@ -153,20 +153,41 @@ def _detect_language(code: str, filename: str, language: str) -> tuple[str, str]
     return "javascript", "snippet.js"
 
 
-def format_code_excerpt(lines: list[str], line_no: int | None, *, radius: int = 2) -> str:
+_SECRET_KEY_HINT_RE = re.compile(
+    r"(?i)(?:api_?key|secret|token|pass(?:word|wd)?|pwd|auth|cred(?:ential)?|dsn|private_?key|client_?secret)"
+)
+_QUOTED_VAL_RE = re.compile(r"""(["'])(?:(?=(\\?))\2.){6,}?\1""")
+
+
+def _redact_excerpt_line(line: str, *, force_redact: bool = False) -> str:
+    red = _redact_text(line)
+    if force_redact or _SECRET_KEY_HINT_RE.search(red):
+        red = _QUOTED_VAL_RE.sub(lambda m: f"{m.group(1)}<REDACTED>{m.group(1)}", red)
+    return red[:180]
+
+
+def format_code_excerpt(
+    lines: list[str],
+    line_no: int | None,
+    *,
+    radius: int = 2,
+    redact_line: bool = False,
+) -> str:
     """Build a redacted line-numbered excerpt around a flagged line."""
     if not lines:
         return ""
     if line_no is None or line_no < 1:
         end = min(len(lines), 5)
-        return "\n".join(f"{i:4d} | {_redact_text(lines[i - 1])[:180]}" for i in range(1, end + 1))
+        return "\n".join(f"{i:4d} | {_redact_excerpt_line(lines[i - 1], force_redact=redact_line)}" for i in range(1, end + 1))
     clamped = min(len(lines), max(1, line_no))
     lo = max(1, clamped - radius)
     hi = min(len(lines), clamped + radius)
     out: list[str] = []
     for i in range(lo, hi + 1):
-        marker = ">" if i == clamped else " "
-        out.append(f"{marker}{i:4d} | {_redact_text(lines[i - 1])[:180]}")
+        is_hit = i == clamped
+        marker = ">" if is_hit else " "
+        txt = _redact_excerpt_line(lines[i - 1], force_redact=redact_line and is_hit)
+        out.append(f"{marker}{i:4d} | {txt}")
     return "\n".join(out)
 
 
