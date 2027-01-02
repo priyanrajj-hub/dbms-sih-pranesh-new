@@ -275,7 +275,7 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-API-Key"],
     )
 
@@ -442,13 +442,17 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
 
     @app.get("/health", tags=["health"])
     @app.get("/api/v1/health", tags=["health"])
-    def health() -> dict[str, Any]:
+    def health() -> JSONResponse:
         browser_ok, browser_engine, _ = detect_browser_runtime()
-        return {
-            "status": "ok",
+        db_ok, db_latency_ms, db_err = storage.ping()
+        payload = {
+            "status": "ok" if db_ok else "degraded",
             "version": __version__,
             "uptime_sec": round(time.monotonic() - _STARTED_AT, 1),
-            "database": "ok",
+            "database": "ok" if db_ok else "error",
+            "database_dialect": storage.dialect_name,
+            "database_latency_ms": db_latency_ms,
+            "database_error": db_err,
             "serverless": bool(os.environ.get("VERCEL")),
             "git_available": shutil.which("git") is not None,
             "git_archive_fallback": True,
@@ -460,6 +464,22 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             "lighthouse_available": shutil.which("lighthouse") is not None,
             "auth_required": settings.auth_required,
         }
+        return JSONResponse(
+            content=payload,
+            status_code=status.HTTP_200_OK if db_ok else status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    @app.get("/api/v1/db/stats", tags=["health"], dependencies=[Depends(require_auth)])
+    def db_stats() -> dict[str, Any]:
+        return storage.stats(mask_sqlite_path=True)
+
+    @app.post("/api/v1/db/osv-cache/clear", tags=["health"], dependencies=[Depends(require_auth)])
+    def db_clear_osv_cache(expired_only: bool = Query(default=False)) -> dict[str, Any]:
+        deleted = storage.clear_osv_cache(
+            expired_only=expired_only,
+            max_age_sec=settings.osv_cache_ttl_sec,
+        )
+        return {"deleted": deleted, "expired_only": expired_only}
 
     @app.get("/api/v1/ai/models", tags=["security"], dependencies=[Depends(require_auth)])
     def ai_models() -> dict[str, Any]:
@@ -617,6 +637,12 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         data["source_label"] = rec.source_label
         data["created_at"] = rec.created_at.isoformat()
         return data
+
+    @app.delete("/api/v1/scans/{scan_id}", tags=["scans"], dependencies=[Depends(require_auth)])
+    def delete_scan(scan_id: str) -> dict[str, Any]:
+        if not storage.delete_scan(scan_id):
+            raise HTTPException(status_code=404, detail="Scan not found.")
+        return {"deleted": True, "id": scan_id}
 
     @app.get("/api/v1/scans/{scan_id}/events", tags=["scans"], dependencies=[Depends(require_auth)])
     async def scan_events(scan_id: str) -> StreamingResponse:

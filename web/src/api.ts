@@ -492,6 +492,9 @@ export interface HealthResponse {
   version: string;
   uptime_sec: number;
   database: string;
+  database_dialect?: string | null;
+  database_latency_ms?: number | null;
+  database_error?: string | null;
   serverless?: boolean;
   git_available?: boolean;
   git_archive_fallback?: boolean;
@@ -502,6 +505,19 @@ export interface HealthResponse {
   browser_engine?: string | null;
   lighthouse_available?: boolean;
   auth_required?: boolean;
+}
+
+export interface DbStatsResponse {
+  ok: boolean;
+  dialect: string;
+  target: string;
+  latency_ms: number;
+  error?: string | null;
+  scans_count: number;
+  scans_completed: number;
+  scans_failed: number;
+  osv_cache_count: number;
+  pool_size?: number | null;
 }
 
 export interface AiModelsResponse {
@@ -692,6 +708,23 @@ export function ensureAuthRequired(): Promise<boolean> {
 
 export function listScans(limit = 100): Promise<ScanSummary[]> {
   return apiFetch<ScanSummary[]>(`/scans?limit=${limit}`);
+}
+
+export function deleteScan(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch<{ deleted: boolean; id: string }>(`/scans/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function fetchDbStats(): Promise<DbStatsResponse> {
+  return apiFetch<DbStatsResponse>('/db/stats');
+}
+
+export function clearOsvCache(expiredOnly = false): Promise<{ deleted: number; expired_only: boolean }> {
+  return apiFetch<{ deleted: number; expired_only: boolean }>(
+    `/db/osv-cache/clear?expired_only=${expiredOnly ? 'true' : 'false'}`,
+    { method: 'POST' },
+  );
 }
 
 export function getScan(id: string): Promise<ScanResult> {

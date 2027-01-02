@@ -13,10 +13,13 @@ Verification uses constant-time `hmac.compare_digest`. If `SBOMFORGE_API_KEY` is
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/health` & `/api/v1/health` | No | Service health, version, uptime, database status, AI/browser availability |
+| `GET` | `/health` & `/api/v1/health` | No | Service health, version, uptime, live SQL `SELECT 1` ping, DB dialect/latency (`503` if degraded), AI/browser availability |
+| `GET` | `/api/v1/db/stats` | Yes | SQL dialect, masked target, ping latency, scan counts, OSV cache row count, and pool size (for PostgreSQL) |
+| `POST` | `/api/v1/db/osv-cache/clear?expired_only=false` | Yes | Purge all or expired cached OSV.dev advisory rows |
 | `POST` | `/api/v1/scans` | Yes | Multipart `file` (`.zip`) **or** `git_url` (public `https://`). Form options: `run_sast`, `check_vulns`, `offline`, `fail_on`, `async_scan` (`202` + SSE). |
 | `GET` | `/api/v1/scans?limit=100` | Yes | List persisted scans from SQLite/PostgreSQL |
 | `GET` | `/api/v1/scans/{id}` | Yes | Full canonical `ScanResult` JSON (components, graph edges, evidence, NTIA, policy, security, ai_triage, undeclared imports) |
+| `DELETE` | `/api/v1/scans/{id}` | Yes | Delete a persisted scan record from SQLite/PostgreSQL |
 | `GET` | `/api/v1/scans/{id}/events` | Yes | Server-Sent Events (SSE) stream of scan lifecycle stages |
 | `GET` | `/api/v1/scans/{id}/sbom?format=` | Yes | Download SBOM/report: `cyclonedx-json`, `cyclonedx-1.6-json`, `cyclonedx-xml`, `cyclonedx-1.6-xml`, `spdx-json`, `spdx-tv`, `vex-json`, `vex-xml`, `sarif`, `disclosure-md`, `csv`, `html` |
 | `GET` | `/api/v1/scans/{id}/vulnerabilities` | Yes | Vulnerability summary (`checked`, `offline`, `skipped_first_party`, `component_status` tri-state map, `findings` incl. CISA KEV & EPSS) |

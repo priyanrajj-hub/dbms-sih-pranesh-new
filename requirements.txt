@@ -83,6 +83,10 @@ packaging==26.4
     # via sbomforge-core
 ply==3.11
     # via spdx-tools
+psycopg==3.3.11
+    # via sbomforge-api
+psycopg-binary==3.3.11 ; implementation_name != 'pypy'
+    # via psycopg
 py-serializable==2.2.0
     # via cyclonedx-python-lib
 pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
@@ -147,6 +151,7 @@ typing-extensions==4.16.0
     #   cyclonedx-python-lib
     #   fastapi
     #   opentelemetry-api
+    #   psycopg
     #   pydantic
     #   pydantic-core
     #   referencing
@@ -160,6 +165,7 @@ typing-inspection==0.4.5
 tzdata==2026.6
     # via
     #   arrow
+    #   psycopg
     #   python-dateutil
 uri-template==1.3.0
     # via jsonschema

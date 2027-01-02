@@ -120,7 +120,11 @@ export function Layout({ children }: LayoutProps) {
           <div className="flex items-center gap-2 shrink-0">
             <span
               className="hidden items-center gap-1.5 pr-2 font-mono text-[11px] text-[var(--ink-muted)] sm:inline-flex"
-              title={health ? `API v${health.version} (${health.database})` : 'API unreachable'}
+              title={
+                health
+                  ? `API v${health.version} · db: ${health.database_dialect || 'unknown'} ${health.database}${health.database_latency_ms != null ? ` (${health.database_latency_ms} ms)` : ''}`
+                  : 'API unreachable'
+              }
             >
               <span
                 className="h-1.5 w-1.5 rounded-full"

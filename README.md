@@ -49,12 +49,17 @@ Additional captures: [new-scan-light.png](docs/screenshots/new-scan-light.png), 
 ### 1. Docker Compose (API + Website)
 ```bash
 cp .env.example .env
-# Replace SBOMFORGE_API_KEY in .env with a strong random value:
-#   python -c "import secrets; print(secrets.token_urlsafe(32))"
+# Optional: set SBOMFORGE_API_KEY and SBOMFORGE_AUTH_REQUIRED=true for locked-down hosts.
 docker compose up --build
 ```
 - Web UI: `http://localhost:8088` (override via `WEB_PORT` in `.env`)
-- REST API & OpenAPI docs: `http://localhost:8000/api/docs`
+- REST API & OpenAPI docs: `http://localhost:8000/api/docs` (set `API_PORT=8001` if port `8000` is occupied)
+
+With **PostgreSQL 17** persistence (uses `psycopg` 3 driver):
+```bash
+# Set POSTGRES_PASSWORD in .env (URL-safe: python -c "import secrets; print(secrets.token_urlsafe(24))")
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+```
 
 ### 2. Local Development (`uv` + `pnpm`)
 ```bash
@@ -78,6 +83,9 @@ sbomforge scan . --format spdx --tag-value --output sbom.spdx
 sbomforge validate sbom.cdx.json
 sbomforge diff old.cdx.json new.spdx.json
 sbomforge report . --format html --output report.html
+sbomforge db status
+sbomforge db init
+sbomforge db clear-cache --expired-only
 ```
 
 ---

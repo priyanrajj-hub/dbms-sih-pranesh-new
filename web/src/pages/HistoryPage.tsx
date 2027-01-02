@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeftRight, Loader2, Plus } from 'lucide-react';
+import { ArrowLeftRight, Database, Loader2, Plus, Trash2 } from 'lucide-react';
 import {
   AUTH_CHANGE_EVENT,
   ApiError,
+  clearOsvCache,
+  deleteScan,
   diffSbomFiles,
   diffScansById,
   ensureAuthRequired,
+  fetchDbStats,
   getApiKey,
   listScans,
+  type DbStatsResponse,
   type DiffResult,
   type ScanSummary,
 } from '../api';
@@ -16,6 +20,10 @@ import { AuthPrompt } from '../components/AuthPrompt';
 
 export function HistoryPage() {
   const [scans, setScans] = useState<ScanSummary[]>([]);
+  const [dbStats, setDbStats] = useState<DbStatsResponse | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [cacheMsg, setCacheMsg] = useState<string | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [authState, setAuthState] = useState<'ok' | 'missing' | 'invalid'>('ok');
@@ -50,11 +58,13 @@ export function HistoryPage() {
           return null;
         }
         setAuthState('ok');
-        return listScans(100);
+        return Promise.all([listScans(100), fetchDbStats().catch(() => null)]);
       })
-      .then((list) => {
-        if (!cancelled && list) {
+      .then((res) => {
+        if (!cancelled && res) {
+          const [list, stats] = res;
           setScans(list);
+          setDbStats(stats);
           const done = list.filter((s) => s.status === 'completed');
           if (done.length >= 2) {
             setOldId(done[1].id);
@@ -78,6 +88,43 @@ export function HistoryPage() {
       cancelled = true;
     };
   }, [authTick]);
+
+  const refreshStats = () => {
+    fetchDbStats()
+      .then((st) => setDbStats(st))
+      .catch(() => {});
+  };
+
+  const handleDelete = async (id: string) => {
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
+    try {
+      await deleteScan(id);
+      setScans((prev) => prev.filter((s) => s.id !== id));
+      if (oldId === id) setOldId('');
+      if (newId === id) setNewId('');
+      setConfirmDeleteId(null);
+      refreshStats();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete scan');
+    }
+  };
+
+  const handleClearCache = async (expiredOnly: boolean) => {
+    setClearingCache(true);
+    setCacheMsg(null);
+    try {
+      const res = await clearOsvCache(expiredOnly);
+      setCacheMsg(`Cleared ${res.deleted} ${expiredOnly ? 'expired' : 'cached'} OSV row(s).`);
+      refreshStats();
+    } catch (err) {
+      setCacheMsg(err instanceof Error ? err.message : 'Cache clear failed');
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   const runDiff = async () => {
     setDiffErr(null);
@@ -113,6 +160,41 @@ export function HistoryPage() {
           <Plus className="h-3.5 w-3.5" /> New scan
         </Link>
       </div>
+
+      {dbStats && authState === 'ok' && (
+        <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-[6px] px-4 py-2.5 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--ink-secondary)]">
+            <span className="inline-flex items-center gap-1.5 text-[var(--ink)]">
+              <Database className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+              {dbStats.dialect}
+            </span>
+            <span className="text-[var(--ink-muted)]">{dbStats.target}</span>
+            <span className="tabular">{dbStats.latency_ms} ms</span>
+            <span className="tabular">scans: {dbStats.scans_count}</span>
+            <span className="tabular">osv cache: {dbStats.osv_cache_count}</span>
+            {dbStats.pool_size != null && <span className="tabular">pool: {dbStats.pool_size}</span>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {cacheMsg && <span className="text-[var(--ok)]">{cacheMsg}</span>}
+            <button
+              type="button"
+              onClick={() => handleClearCache(true)}
+              disabled={clearingCache}
+              className="btn-secondary h-7 rounded-[4px] px-2.5 text-[11px] disabled:opacity-50"
+            >
+              Prune expired
+            </button>
+            <button
+              type="button"
+              onClick={() => handleClearCache(false)}
+              disabled={clearingCache || dbStats.osv_cache_count === 0}
+              className="btn-secondary h-7 rounded-[4px] px-2.5 text-[11px] disabled:opacity-50"
+            >
+              Clear cache
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center gap-2 py-12 font-mono text-xs text-[var(--ink-muted)]">
@@ -153,6 +235,7 @@ export function HistoryPage() {
                 <th className="px-3 py-2.5 text-right font-medium">Vulns</th>
                 <th className="px-3 py-2.5 text-right font-medium">Duration</th>
                 <th className="px-4 py-2.5 text-right font-medium">Timestamp</th>
+                <th className="px-3 py-2.5 text-right font-medium">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
@@ -201,6 +284,25 @@ export function HistoryPage() {
                   </td>
                   <td className="tabular px-4 py-2.5 text-right font-mono text-[11px] text-[var(--ink-muted)]">
                     {new Date(s.created_at).toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(s.id)}
+                      onBlur={() => {
+                        if (confirmDeleteId === s.id) setConfirmDeleteId(null);
+                      }}
+                      title={confirmDeleteId === s.id ? 'Click again to delete scan' : 'Delete scan'}
+                      className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-transparent px-1.5 font-mono text-[10px] text-[var(--ink-muted)] hover:border-[var(--danger-border)] hover:text-[var(--danger)]"
+                      style={
+                        confirmDeleteId === s.id
+                          ? { borderColor: 'var(--danger-border)', color: 'var(--danger)' }
+                          : undefined
+                      }
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      {confirmDeleteId === s.id ? 'Confirm' : ''}
+                    </button>
                   </td>
                 </tr>
               ))}

@@ -109,6 +109,9 @@ def scan(
     except Exception as exc:
         console.print(f"[red]Scan failed:[/red] {exc}")
         raise typer.Exit(EXIT_ERROR) from exc
+    finally:
+        if storage is not None:
+            storage.close()
 
     try:
         if format == OutputFmt.CYCLONEDX:
@@ -307,6 +310,67 @@ def audit_url(
         console.print(f"  {rep.browser_note}")
     for f in rep.findings:
         console.print(f"  [{f.severity.value.upper()}] {f.rule_id}: {f.title}")
+
+
+db_app = typer.Typer(help="Inspect and maintain the SQLite or PostgreSQL database.")
+app.add_typer(db_app, name="db")
+
+
+@db_app.command("status")
+def db_status(
+    db_url: Annotated[str | None, typer.Option("--db-url", help="SQLAlchemy DB URL (defaults to SBOMFORGE_DATABASE_URL / DATABASE_URL / SQLite).")] = None,
+) -> None:
+    """Check database connectivity, dialect, latency, and row counts."""
+    storage = Storage(db_url)
+    try:
+        st = storage.stats()
+    finally:
+        storage.close()
+    if not st["ok"]:
+        console.print(f"[red]DB ERROR[/red] {st['dialect']} ({st['target']}): {st['error']}")
+        raise typer.Exit(EXIT_ERROR)
+    console.print(
+        f"[green]OK[/green] dialect={st['dialect']} | target={st['target']} | "
+        f"latency={st['latency_ms']} ms | "
+        f"scans={st['scans_count']} (completed={st['scans_completed']}, failed={st['scans_failed']}) | "
+        f"osv_cache={st['osv_cache_count']}"
+    )
+
+
+@db_app.command("init")
+def db_init(
+    db_url: Annotated[str | None, typer.Option("--db-url", help="SQLAlchemy DB URL to initialize schema on.")] = None,
+) -> None:
+    """Create database tables and indexes if missing."""
+    storage = Storage(db_url)
+    try:
+        storage.ensure_schema()
+        ok, latency_ms, err = storage.ping()
+        target = storage.redacted_url
+        dialect = storage.dialect_name
+    finally:
+        storage.close()
+    if not ok:
+        console.print(f"[red]DB INIT FAILED[/red] {dialect} ({target}): {err}")
+        raise typer.Exit(EXIT_ERROR)
+    console.print(f"[green]READY[/green] schema ensured on {dialect} ({target}, {latency_ms} ms)")
+
+
+@db_app.command("clear-cache")
+def db_clear_cache(
+    db_url: Annotated[str | None, typer.Option("--db-url", help="SQLAlchemy DB URL.")] = None,
+    expired_only: Annotated[bool, typer.Option("--expired-only", help="Delete only entries older than --max-age-sec.")] = False,
+    max_age_sec: Annotated[int, typer.Option("--max-age-sec", help="TTL cutoff when using --expired-only.")] = 86_400,
+) -> None:
+    """Clear cached OSV.dev advisory rows from SQLite/PostgreSQL."""
+    storage = Storage(db_url)
+    try:
+        deleted = storage.clear_osv_cache(expired_only=expired_only, max_age_sec=max_age_sec)
+        dialect = storage.dialect_name
+    finally:
+        storage.close()
+    scope = f"expired (>{max_age_sec}s)" if expired_only else "all"
+    console.print(f"[green]OK[/green] cleared {deleted} {scope} OSV cache row(s) on {dialect}")
 
 
 @app.command()

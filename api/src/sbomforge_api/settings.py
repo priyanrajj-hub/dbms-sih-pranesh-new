@@ -19,7 +19,7 @@ def _env_origins() -> list[str]:
 
 
 def _default_db_url() -> str:
-    env_url = os.environ.get("SBOMFORGE_DATABASE_URL")
+    env_url = os.environ.get("SBOMFORGE_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if env_url:
         return env_url
     if os.environ.get("VERCEL"):

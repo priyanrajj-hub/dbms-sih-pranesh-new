@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
-<bom xmlns="http://cyclonedx.org/schema/bom/1.7" serialNumber="urn:uuid:daa658bd-bf78-4846-acd0-471c53b79094" version="1">
+<bom xmlns="http://cyclonedx.org/schema/bom/1.7" serialNumber="urn:uuid:14e5bc5c-792b-4562-bedc-aa1cb27ea6d0" version="1">
   <metadata>
-    <timestamp>2027-01-02T15:27:40.622350+00:00</timestamp>
+    <timestamp>2027-01-02T15:36:39.659672+00:00</timestamp>
     <tools>
       <components>
         <component type="application">
@@ -32,7 +32,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">generic</property>
         <property name="sbomforge:evidence:0">git_module:.</property>
-        <property name="sbomforge:git_commit">691f7ecf3187af7e87418645e552e50778d4a61b</property>
+        <property name="sbomforge:git_commit">eeefe3a08a33aab6f729d4cfcdef79ee4931cffa</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">first_party</property>
@@ -45,7 +45,7 @@
       <property name="sbomforge:deep_mode">false</property>
       <property name="sbomforge:ecosystems">npm,pypi</property>
       <property name="sbomforge:git_branch">main</property>
-      <property name="sbomforge:git_commit">691f7ecf3187af7e87418645e552e50778d4a61b</property>
+      <property name="sbomforge:git_commit">eeefe3a08a33aab6f729d4cfcdef79ee4931cffa</property>
       <property name="sbomforge:incomplete">true</property>
       <property name="sbomforge:manifests_only">api/pyproject.toml,cli/pyproject.toml,core/pyproject.toml</property>
     </properties>
@@ -1483,6 +1483,102 @@
         <property name="sbomforge:origin">third_party</property>
       </properties>
     </component>
+    <component type="library" bom-ref="pypi:psycopg@3.3.11" isExternal="true">
+      <name>psycopg</name>
+      <version>3.3.11</version>
+      <scope>required</scope>
+      <hashes>
+        <hash alg="SHA-256">4def5804265c295cf4ceb25687864f9e1dcb10960d2aa3696f00976e8c4583c4</hash>
+        <hash alg="SHA-256">df7bcaeacddfe33dd05bf8d83b1ea575af3a1f79346f6a675f5f78d32eccc94e</hash>
+      </hashes>
+      <purl>pkg:pypi/psycopg@3.3.11</purl>
+      <properties>
+        <property name="sbomforge:confidence">high</property>
+        <property name="sbomforge:direct">true</property>
+        <property name="sbomforge:ecosystem">pypi</property>
+        <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:86</property>
+        <property name="sbomforge:incomplete">false</property>
+        <property name="sbomforge:origin">third_party</property>
+      </properties>
+    </component>
+    <component type="library" bom-ref="pypi:psycopg@UNKNOWN" isExternal="true">
+      <name>psycopg</name>
+      <scope>required</scope>
+      <purl>pkg:pypi/psycopg</purl>
+      <properties>
+        <property name="sbomforge:confidence">low</property>
+        <property name="sbomforge:direct">true</property>
+        <property name="sbomforge:ecosystem">pypi</property>
+        <property name="sbomforge:evidence:0">manifest:api/pyproject.toml</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:86</property>
+        <property name="sbomforge:incomplete">true</property>
+        <property name="sbomforge:origin">third_party</property>
+        <property name="sbomforge:version_constraint">&lt;4,&gt;=3.2</property>
+      </properties>
+    </component>
+    <component type="library" bom-ref="pypi:psycopg-binary@3.3.11" isExternal="true">
+      <name>psycopg-binary</name>
+      <version>3.3.11</version>
+      <scope>required</scope>
+      <hashes>
+        <hash alg="SHA-256">011b6388694bc9ce869f086eeebe40a961a5f3c76d8aba04f8c9aabda19ae79a</hash>
+        <hash alg="SHA-256">01c7243a370fcfe2b09548a455c5267c1fa8bbabf9cb329c251ac3a6a8639a5e</hash>
+        <hash alg="SHA-256">027c837f050a45b76c939588d543632175a0b4fe02b46e6943ab90589d8a004f</hash>
+        <hash alg="SHA-256">05d20016ed10bfc397f489e89cba74245ae42cc6000254dee8b5d1ac9a4b8a07</hash>
+        <hash alg="SHA-256">0b7a424d3c6f3b9b541168e0b30363ce1191d496b4742fb11420bbaef5bc2c96</hash>
+        <hash alg="SHA-256">111e0a32827242604116a2ce1773af139d64e4be45410df9104ee23441115404</hash>
+        <hash alg="SHA-256">192a9264114d70729aa28989a60ec625bdf64281bd1b33d21b78c0a3e1ef884a</hash>
+        <hash alg="SHA-256">240912e7a2f105fbfa50c5b69de6a715e99f27f4f82441887d242b874ab5fdcb</hash>
+        <hash alg="SHA-256">25386ac74165bc8908ddf749f864eca6467015f46be7b8fc554bae69c462c420</hash>
+        <hash alg="SHA-256">25a63bef133deb03d1d5d9ead3511727ff9d998dd13f3d84118a79a9b67f2f64</hash>
+        <hash alg="SHA-256">272dd8729cfc096147f344c781099dc16f68ac2a3eba2effbbb76eef7549d5f7</hash>
+        <hash alg="SHA-256">2efadda4efe2c878cb45c1985279e36f4f499339fc6c23b774281f658e46a3c0</hash>
+        <hash alg="SHA-256">341d08433e2d1eed084bb68f286f170ef0231aef6193ab7844e63e0f6db3830b</hash>
+        <hash alg="SHA-256">34a744ca343ebbbf8037230d2b4d1297dbb2480395c9d5ba2e96e42afc628834</hash>
+        <hash alg="SHA-256">411c42bc94fbc1290207afa146d1fac9da8b9464e2f0618b242af5f2b740b93f</hash>
+        <hash alg="SHA-256">44565e98b772bce98f90d5980657cef796166813da163e161460a060f6f0ac69</hash>
+        <hash alg="SHA-256">4649d906b8781a9776f41d96f20474026d65e7dc038798deaea2622c407fa98f</hash>
+        <hash alg="SHA-256">519d3590309a09939005c7e606b3149a5d2785916ddb311b230af58edaa2d399</hash>
+        <hash alg="SHA-256">55c1b7bcdc2e7f095cf7d50ba43675497adcb7e75a53de655de813e628a6de33</hash>
+        <hash alg="SHA-256">5bdf244a0d35ab4cf7b2223e5acacd787092bd6648faf90f2c0f256eb70e4abe</hash>
+        <hash alg="SHA-256">5edf69fe6deb42e421dd67a4c683d857632cd22d29d92b7c0208c23c54e3cb91</hash>
+        <hash alg="SHA-256">68771f6f76cd0dfa3f81b2f95e591446e796e5711eda8ef7ed9029dc732ae8d1</hash>
+        <hash alg="SHA-256">6f0923274f48104f37be97bdd178f44a0a83a4e83ab26cc5669bc0ebf2b3e7aa</hash>
+        <hash alg="SHA-256">7026329b46e44d10f5a011a00f3464f6a785e1187332ebb8409c8efefa3d48c0</hash>
+        <hash alg="SHA-256">7507143d7f843ce471ef3bdda018e37e89299afeae4c1f3e382edf68e8b6ee8c</hash>
+        <hash alg="SHA-256">77763020630c44edb46e44e78570601411644a442e85c6085d979c939f603049</hash>
+        <hash alg="SHA-256">886f9f417243368c1d71e5f0df554ff6173d90308b6b02669212542dde4fa6a0</hash>
+        <hash alg="SHA-256">9b1aa5cb1a25202f84b0aa6cd398cc3578bc62b19141ea7165b470de5152fca2</hash>
+        <hash alg="SHA-256">aae94ca527797e278dd7668824eb3493050d077dde217cad4c1ac2929f0c9c3a</hash>
+        <hash alg="SHA-256">b0c38fbff6f4509cedf915ea9e9fa22627916463c8a0679e1ad929438c2baaa7</hash>
+        <hash alg="SHA-256">b0e91166c8d5a4eae2a217b6c3187cf65bc10142373d16f7c281def12b352d2d</hash>
+        <hash alg="SHA-256">b7ebe361ab11e0fcdca112ff91cb8171fb38da7453f83c930e3605d6bab1936a</hash>
+        <hash alg="SHA-256">bfabd8fbd53ce0a40f12b6cc31208f19d44e8fb1dd89ef2531fa9d14ca8bf6c8</hash>
+        <hash alg="SHA-256">c6e35fbb1e1ebd59ba1f996048cee7eb091960388b01a7aca3d30d11cc4b9eb3</hash>
+        <hash alg="SHA-256">c90031a8381eab3f9229cf1a2e1926a009c646b8af234789542e994e8473b6e4</hash>
+        <hash alg="SHA-256">cee6d495e137010a0cb278be92d258c7ef89b7fb3bb3d41301f48de638530515</hash>
+        <hash alg="SHA-256">d2044dea47b9ae99c6260a746554ad793325a31ebe466c16b7a1146cd7acaa01</hash>
+        <hash alg="SHA-256">d641d30966b584e9569cb9b05caa15d00d5555e976adef2235e6cbd3f4b573ee</hash>
+        <hash alg="SHA-256">e50e6c559109f939582b0cf9cf39e35a1a5c364d4be92f84f1dea4f4d8048d4a</hash>
+        <hash alg="SHA-256">ef10a7babaaa6ceb4d191132123ffd2bdb0c6d98625d2e05d773f4c75303084f</hash>
+        <hash alg="SHA-256">f58aa77db3392bc417ea4154a3f37749fb017f70e8aca2c5fb3f6a4a6d7fc876</hash>
+        <hash alg="SHA-256">f6a753185cc0246cc7485c080175fe8dc303db641988a80582041048ed0749ed</hash>
+        <hash alg="SHA-256">f6fb8271ff8a2f7ca6d9e063d5507a8a34409c6f79086e670b63e34c0bebeaf5</hash>
+        <hash alg="SHA-256">fd266877d014bc444d111008ad60ae7156cbec70538bd008bc28accf589dd4a3</hash>
+      </hashes>
+      <purl>pkg:pypi/psycopg-binary@3.3.11</purl>
+      <properties>
+        <property name="sbomforge:confidence">high</property>
+        <property name="sbomforge:direct">true</property>
+        <property name="sbomforge:ecosystem">pypi</property>
+        <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:88</property>
+        <property name="sbomforge:incomplete">false</property>
+        <property name="sbomforge:origin">third_party</property>
+      </properties>
+    </component>
     <component type="library" bom-ref="pypi:py-serializable@2.2.0" isExternal="true">
       <name>py-serializable</name>
       <version>2.2.0</version>
@@ -1497,7 +1593,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:86</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:90</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1516,7 +1612,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:88</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:92</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1535,7 +1631,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:90</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:94</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1549,7 +1645,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:90</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:94</property>
         <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">third_party</property>
         <property name="sbomforge:version_constraint">&lt;3,&gt;=2.10</property>
@@ -1666,7 +1762,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:94</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:98</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1703,7 +1799,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:96</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:100</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1760,7 +1856,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:98</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:102</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1779,7 +1875,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:100</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:104</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1798,7 +1894,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:102</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:106</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1812,7 +1908,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">manifest:api/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:102</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:106</property>
         <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">third_party</property>
         <property name="sbomforge:version_constraint">&lt;1,&gt;=0.0.20</property>
@@ -1887,7 +1983,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:104</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:108</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1901,7 +1997,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:104</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:108</property>
         <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">third_party</property>
         <property name="sbomforge:version_constraint">&lt;7,&gt;=6.0.2</property>
@@ -1921,7 +2017,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:109</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:113</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -1982,7 +2078,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:111</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:115</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2001,7 +2097,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:116</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:120</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2020,7 +2116,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:118</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:122</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2039,7 +2135,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:120</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:124</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2192,7 +2288,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:122</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:126</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2240,7 +2336,7 @@
       <version>0.1.0</version>
       <scope>required</scope>
       <hashes>
-        <hash alg="SHA-256">48741653841da4921d355b3d1fb09939c56c994a6c21ecfb61b96cf5f4b91ff8</hash>
+        <hash alg="SHA-256">50eb9ced11d8bce90e4a034087720bc04bfae0ae95adc4b78e977e94430924d5</hash>
       </hashes>
       <purl>pkg:generic/sbomforge-api@0.1.0</purl>
       <properties>
@@ -2249,7 +2345,7 @@
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">git_module:api/pyproject.toml</property>
         <property name="sbomforge:git_branch">main</property>
-        <property name="sbomforge:git_commit">691f7ecf3187af7e87418645e552e50778d4a61b</property>
+        <property name="sbomforge:git_commit">eeefe3a08a33aab6f729d4cfcdef79ee4931cffa</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:module_path">api</property>
@@ -2291,7 +2387,7 @@
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">git_module:cli/pyproject.toml</property>
         <property name="sbomforge:git_branch">main</property>
-        <property name="sbomforge:git_commit">691f7ecf3187af7e87418645e552e50778d4a61b</property>
+        <property name="sbomforge:git_commit">eeefe3a08a33aab6f729d4cfcdef79ee4931cffa</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:module_path">cli</property>
@@ -2323,7 +2419,7 @@
       <version>0.1.0</version>
       <scope>required</scope>
       <hashes>
-        <hash alg="SHA-256">77048d815732b1cbd94a125f6956638d3ddd495cc66ae99db33a57ddc2724daa</hash>
+        <hash alg="SHA-256">a8489fb444099cd7b743aceb9986ad32c459bac5e712a7f88d5bc43a0c6a158a</hash>
       </hashes>
       <purl>pkg:generic/sbomforge-core@0.1.0</purl>
       <properties>
@@ -2332,7 +2428,7 @@
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">git_module:core/pyproject.toml</property>
         <property name="sbomforge:git_branch">main</property>
-        <property name="sbomforge:git_commit">691f7ecf3187af7e87418645e552e50778d4a61b</property>
+        <property name="sbomforge:git_commit">eeefe3a08a33aab6f729d4cfcdef79ee4931cffa</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:module_path">core</property>
@@ -2392,7 +2488,7 @@
         <property name="sbomforge:ecosystem">npm</property>
         <property name="sbomforge:evidence:0">git_module:web/package.json</property>
         <property name="sbomforge:git_branch">main</property>
-        <property name="sbomforge:git_commit">691f7ecf3187af7e87418645e552e50778d4a61b</property>
+        <property name="sbomforge:git_commit">eeefe3a08a33aab6f729d4cfcdef79ee4931cffa</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:module_path">web</property>
@@ -2430,7 +2526,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:126</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:130</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2467,7 +2563,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:128</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:132</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2486,7 +2582,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:130</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:134</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2505,7 +2601,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:132</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:136</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2519,7 +2615,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:132</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:136</property>
         <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">third_party</property>
         <property name="sbomforge:version_constraint">&lt;0.9,&gt;=0.8.5</property>
@@ -2599,7 +2695,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:134</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:138</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2613,7 +2709,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:134</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:138</property>
         <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">third_party</property>
         <property name="sbomforge:version_constraint">&lt;3,&gt;=2.0.36</property>
@@ -2633,7 +2729,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:136</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:140</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2697,7 +2793,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:138</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:142</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2711,7 +2807,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:138</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:142</property>
         <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">third_party</property>
         <property name="sbomforge:version_constraint">&lt;1,&gt;=0.23</property>
@@ -2738,7 +2834,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:140</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:144</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2752,7 +2848,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:140</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:144</property>
         <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">third_party</property>
         <property name="sbomforge:version_constraint">&lt;1,&gt;=0.23</property>
@@ -2778,7 +2874,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:142</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:146</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2792,7 +2888,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:142</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:146</property>
         <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">third_party</property>
         <property name="sbomforge:version_constraint">&lt;1,&gt;=0.23</property>
@@ -2858,7 +2954,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:144</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:148</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2877,7 +2973,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:156</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:161</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2896,7 +2992,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:160</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:165</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2915,7 +3011,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:164</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:170</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2934,7 +3030,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:166</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:172</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2953,7 +3049,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:168</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:174</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -2967,7 +3063,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">manifest:api/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:168</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:174</property>
         <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">third_party</property>
         <property name="sbomforge:version_constraint">&lt;1,&gt;=0.34</property>
@@ -3022,7 +3118,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:170</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:176</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -3082,7 +3178,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:172</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:178</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -3101,7 +3197,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:174</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:180</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -3246,7 +3342,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:176</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:182</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -3265,7 +3361,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:178</property>
+        <property name="sbomforge:evidence:1">manifest:requirements.txt:184</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
       </properties>
@@ -3395,6 +3491,13 @@
     <dependency ref="pypi:playwright@UNKNOWN"/>
     <dependency ref="pypi:pluggy@1.7.0"/>
     <dependency ref="pypi:ply@3.11"/>
+    <dependency ref="pypi:psycopg-binary@3.3.11"/>
+    <dependency ref="pypi:psycopg@3.3.11">
+      <dependency ref="pypi:psycopg-binary@3.3.11"/>
+      <dependency ref="pypi:typing-extensions@4.16.0"/>
+      <dependency ref="pypi:tzdata@2026.6"/>
+    </dependency>
+    <dependency ref="pypi:psycopg@UNKNOWN"/>
     <dependency ref="pypi:py-serializable@2.2.0">
       <dependency ref="pypi:defusedxml@0.7.1"/>
     </dependency>
@@ -3455,6 +3558,7 @@
     <dependency ref="pypi:ruff@0.17.8"/>
     <dependency ref="pypi:sbomforge-api@0.1.0">
       <dependency ref="pypi:fastapi@0.169.1"/>
+      <dependency ref="pypi:psycopg@3.3.11"/>
       <dependency ref="pypi:python-multipart@0.0.37"/>
       <dependency ref="pypi:sbomforge-core@0.1.0"/>
       <dependency ref="pypi:uvicorn@0.58.0"/>
@@ -3472,6 +3576,7 @@
       <dependency ref="pypi:packageurl-python@0.17.6"/>
       <dependency ref="pypi:packaging@26.4"/>
       <dependency ref="pypi:playwright@1.66.1"/>
+      <dependency ref="pypi:psycopg@3.3.11"/>
       <dependency ref="pypi:pydantic@2.14.4"/>
       <dependency ref="pypi:pyyaml@6.0.5"/>
       <dependency ref="pypi:spdx-tools@0.8.5"/>
@@ -3607,6 +3712,9 @@
       <dependency ref="pypi:playwright@1.66.1"/>
       <dependency ref="pypi:playwright@UNKNOWN"/>
       <dependency ref="pypi:ply@3.11"/>
+      <dependency ref="pypi:psycopg-binary@3.3.11"/>
+      <dependency ref="pypi:psycopg@3.3.11"/>
+      <dependency ref="pypi:psycopg@UNKNOWN"/>
       <dependency ref="pypi:py-serializable@2.2.0"/>
       <dependency ref="pypi:pycparser@3.12"/>
       <dependency ref="pypi:pydantic-core@2.50.5"/>
