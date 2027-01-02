@@ -169,6 +169,8 @@ export function FullReviewPage() {
     setSubmitting(true);
     setBountyReport(null);
     setBountyErr(null);
+    setImportedLh(null);
+    setLhErr(null);
     try {
       const res = await runFullReview({
         url: url.trim(),
@@ -347,9 +349,21 @@ export function FullReviewPage() {
         </div>
         <div className="flex items-center gap-2">
           {importedLh && (
-            <span className="font-mono text-[10px]" style={{ color: 'var(--ok)' }}>
-              Loaded v{importedLh.version} ({importedLh.lighthouse.performance}/{importedLh.lighthouse.accessibility}/{importedLh.lighthouse.best_practices}/{importedLh.lighthouse.seo})
-            </span>
+            <>
+              <span className="font-mono text-[10px]" style={{ color: 'var(--ok)' }}>
+                Loaded v{importedLh.version} ({importedLh.url || 'unknown URL'} · {importedLh.lighthouse.performance}/{importedLh.lighthouse.accessibility}/{importedLh.lighthouse.best_practices}/{importedLh.lighthouse.seo})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportedLh(null);
+                  setLhErr(null);
+                }}
+                className="btn-secondary h-8 rounded-[4px] px-2.5 font-mono text-[11px]"
+              >
+                Clear
+              </button>
+            </>
           )}
           <label className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[4px] px-3 font-mono text-[11px]">
             {lhBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
@@ -458,7 +472,7 @@ export function FullReviewPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
                   <Gauge className="h-4 w-4 text-[var(--accent)]" />
-                  Lighthouse-style scores ({lh.engine})
+                  {importedLh ? `Real Chrome Lighthouse (${lh.engine}) — ${importedLh.url}` : `Lighthouse-style scores (${lh.engine})`}
                 </div>
                 <span className="font-mono text-[10px] text-[var(--ink-muted)]">{lh.note}</span>
               </div>
