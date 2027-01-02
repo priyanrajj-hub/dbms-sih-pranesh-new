@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Download, FileText, Search } from 'lucide-react';
-import type { BountyTriageReport, CodeAuditReport, FullReviewReport } from '../api';
+import type { BountyTriageReport, CodeAuditReport, FullReviewReport, LighthouseSecurityFinding } from '../api';
 import { CopyButton } from './CopyButton';
 
 type SevKey = 'most_critical' | 'critical' | 'high' | 'medium' | 'low' | 'info';
-type SrcKey = 'live_cve' | 'repo_code' | 'web_finding' | 'html_diag' | 'pasted_code';
+type SrcKey = 'live_cve' | 'repo_code' | 'web_finding' | 'html_diag' | 'pasted_code' | 'lighthouse';
 
 export interface UnifiedRow {
   id: string;
@@ -48,6 +48,7 @@ const SRC_LABELS: Record<SrcKey, string> = {
   web_finding: 'Web Finding',
   html_diag: 'HTML / DOM',
   pasted_code: 'Pasted Code',
+  lighthouse: 'Lighthouse JSON',
 };
 
 function sevMeta(key: SevKey) {
@@ -95,6 +96,7 @@ function buildUnifiedRows(
   review: FullReviewReport | null,
   bounty: BountyTriageReport | null,
   codeAudit: CodeAuditReport | null,
+  lhFindings: LighthouseSecurityFinding[] | null,
 ): UnifiedRow[] {
   const rows: UnifiedRow[] = [];
   const bountyById = new Map<string, { finalClass: string; sev: string; conf: number }>();
@@ -233,6 +235,28 @@ function buildUnifiedRows(
     }
   }
 
+  if (lhFindings && lhFindings.length > 0) {
+    for (const lf of lhFindings) {
+      rows.push({
+        id: `LH-${lf.id}`,
+        severityLevel: mapRawSev(lf.severity),
+        errorType: lf.error_type,
+        source: 'lighthouse',
+        ruleOrId: lf.rule_id,
+        cwe: lf.rule_id === 'LH-VULNERABLE-LIB' ? 'CWE-1104' : '',
+        owasp: lf.rule_id === 'LH-VULNERABLE-LIB' ? 'A06:2021' : '',
+        location: lf.location,
+        line: null,
+        title: lf.title,
+        codeSnap: lf.code_snap,
+        verdict: 'lighthouse_verified',
+        confidencePct: null,
+        remediation: lf.remediation,
+        patchCode: '',
+      });
+    }
+  }
+
   rows.sort((a, b) => SEV_RANK[a.severityLevel] - SEV_RANK[b.severityLevel] || a.source.localeCompare(b.source) || a.location.localeCompare(b.location));
   return rows;
 }
@@ -318,16 +342,18 @@ export function UnifiedReportPanel({
   review,
   bounty,
   codeAudit,
+  lhFindings,
 }: {
   review: FullReviewReport | null;
   bounty: BountyTriageReport | null;
   codeAudit: CodeAuditReport | null;
+  lhFindings?: LighthouseSecurityFinding[] | null;
 }) {
   const [sevFilter, setSevFilter] = useState<'all' | SevKey>('all');
   const [srcFilter, setSrcFilter] = useState<'all' | SrcKey>('all');
   const [query, setQuery] = useState('');
 
-  const allRows = useMemo(() => buildUnifiedRows(review, bounty, codeAudit), [review, bounty, codeAudit]);
+  const allRows = useMemo(() => buildUnifiedRows(review, bounty, codeAudit, lhFindings || null), [review, bounty, codeAudit, lhFindings]);
 
   const counts = useMemo(() => {
     const c: Record<SevKey, number> = {
@@ -436,7 +462,7 @@ export function UnifiedReportPanel({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          {(['all', 'live_cve', 'repo_code', 'web_finding', 'html_diag', 'pasted_code'] as const).map((sk) => {
+          {(['all', 'live_cve', 'lighthouse', 'repo_code', 'web_finding', 'html_diag', 'pasted_code'] as const).map((sk) => {
             const cnt = sk === 'all' ? allRows.length : allRows.filter((r) => r.source === sk).length;
             if (sk !== 'all' && cnt === 0) return null;
             return (

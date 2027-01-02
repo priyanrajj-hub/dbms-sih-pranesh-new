@@ -78,6 +78,7 @@ from sbomforge_core.web_audit import (
     run_passive_web_audit,
 )
 from sbomforge_core.web_deep import emit_web_audit_sarif
+from sbomforge_core.web_lighthouse import parse_lighthouse_json
 
 _STARTED_AT = time.monotonic()
 
@@ -1123,6 +1124,31 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
                 base_url=settings.ai_url,
                 api_key=settings.ai_api_key,
             ).model_dump(mode="json")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/v1/lighthouse/import", tags=["security"], dependencies=[Depends(require_auth)])
+    async def lighthouse_import_endpoint(request: Request) -> dict[str, Any]:
+        max_bytes = 10 * 1024 * 1024
+        ctype = (request.headers.get("content-type") or "").lower()
+        raw_bytes: bytes
+        if "multipart/form-data" in ctype:
+            form = await request.form()
+            upload = form.get("file")
+            if upload is None or not hasattr(upload, "read"):
+                raise HTTPException(status_code=400, detail="Missing 'file' field in multipart upload.")
+            raw_bytes = await upload.read()
+        else:
+            raw_bytes = await request.body()
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded Lighthouse JSON is empty.")
+        if len(raw_bytes) > max_bytes:
+            raise HTTPException(status_code=413, detail="Lighthouse JSON exceeds 10 MB limit.")
+        try:
+            data = json.loads(raw_bytes.decode("utf-8"))
+            return parse_lighthouse_json(data)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid JSON: {exc.msg}") from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

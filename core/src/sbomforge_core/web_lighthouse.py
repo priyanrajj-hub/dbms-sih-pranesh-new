@@ -154,6 +154,129 @@ def run_official_lighthouse_cli(url: str, *, timeout_sec: float = 45.0) -> Light
     )
 
 
+def parse_lighthouse_json(data: dict[str, Any]) -> dict[str, Any]:
+    """Parse an exported Chrome DevTools Lighthouse JSON report (including authenticated pages) without executing anything."""
+    if not isinstance(data, dict) or not isinstance(data.get("categories"), dict) or not isinstance(data.get("audits"), dict):
+        raise ValueError("Not a valid Chrome Lighthouse JSON report (missing categories/audits).")
+
+    cats = data["categories"]
+    raw_audits = data["audits"]
+    ver = str(data.get("lighthouseVersion") or "unknown")[:20]
+    url = str(data.get("finalDisplayedUrl") or data.get("finalUrl") or data.get("requestedUrl") or "")[:300]
+
+    def _sc(k: str) -> int:
+        val = (cats.get(k) or {}).get("score")
+        return int(round(float(val) * 100)) if isinstance(val, (int, float)) else 0
+
+    vitals: dict[str, str] = {}
+    for vid, vlabel in (
+        ("first-contentful-paint", "FCP"),
+        ("largest-contentful-paint", "LCP"),
+        ("total-blocking-time", "TBT"),
+        ("cumulative-layout-shift", "CLS"),
+        ("speed-index", "SI"),
+        ("interactive", "TTI"),
+    ):
+        dv = (raw_audits.get(vid) or {}).get("displayValue")
+        if dv:
+            vitals[vlabel] = str(dv)[:40]
+
+    audits: list[LighthouseAuditItem] = []
+    seen_aid: set[str] = set()
+    for cat_key, cat_norm in (
+        ("performance", "performance"),
+        ("accessibility", "accessibility"),
+        ("best-practices", "best_practices"),
+        ("seo", "seo"),
+    ):
+        for ref in (cats.get(cat_key) or {}).get("auditRefs") or []:
+            aid = str(ref.get("id") or "")
+            if not aid or aid in seen_aid:
+                continue
+            a = raw_audits.get(aid) or {}
+            sc = a.get("score")
+            if sc is None or not a.get("title"):
+                continue
+            if float(sc) < 0.9 and len(audits) < 40:
+                seen_aid.add(aid)
+                audits.append(
+                    LighthouseAuditItem(
+                        category=cat_norm,
+                        id=aid,
+                        title=str(a["title"])[:140],
+                        passed=False,
+                        detail=str(a.get("displayValue") or "")[:100],
+                    )
+                )
+
+    security_findings: list[dict[str, Any]] = []
+    vuln_audit = raw_audits.get("no-vulnerable-libraries") or {}
+    for item in ((vuln_audit.get("details") or {}).get("items") or [])[:25]:
+        if not isinstance(item, dict):
+            continue
+        lib = item.get("detectedLib") or {}
+        lib_txt = str(lib.get("text") or "unknown-lib")
+        lib_url = str(lib.get("url") or url)
+        sev = str(item.get("highestSeverity") or "medium").lower()
+        if sev not in {"critical", "high", "medium", "low"}:
+            sev = "medium"
+        cnt = int(item.get("vulnCount") or 1)
+        security_findings.append({
+            "id": f"LH-LIB-{lib_txt}",
+            "rule_id": "LH-VULNERABLE-LIB",
+            "severity": sev,
+            "error_type": "Vulnerable Library (Auth/Live)",
+            "title": f"Lighthouse detected vulnerable library: {lib_txt} ({cnt} advisory/advisories)",
+            "location": lib_url,
+            "code_snap": f"detectedLib: {lib_txt} | vulnCount={cnt} | highestSeverity={sev}",
+            "remediation": f"Upgrade {lib_txt.split('@')[0]} to a patched release and remove unused legacy bundles.",
+        })
+
+    for aid, rule, sev, err_type, rem in (
+        ("csp-xss", "LH-CSP-XSS", "medium", "HTTP Security Header / CSP", "Deploy a strict nonce/hash-based Content-Security-Policy."),
+        ("is-on-https", "LH-NO-HTTPS", "high", "TLS / Transport", "Serve the page strictly over HTTPS and enable HSTS."),
+        ("errors-in-console", "LH-CONSOLE-ERRORS", "low", "Runtime JS / Console Error", "Resolve runtime exceptions/errors logged in Chrome DevTools console."),
+        ("deprecations", "LH-DEPRECATIONS", "low", "Deprecated Browser API", "Replace deprecated Web APIs reported in Chrome Lighthouse."),
+        ("inspector-issues", "LH-INSPECTOR-ISSUES", "low", "Browser Inspector Issue", "Inspect the Chrome DevTools Issues panel and remediate flagged items."),
+    ):
+        a = raw_audits.get(aid) or {}
+        sc = a.get("score")
+        if sc is not None and float(sc) < 0.9:
+            dv = str(a.get("displayValue") or "")
+            items_list = (a.get("details") or {}).get("items") or []
+            sample = ""
+            if items_list and isinstance(items_list[0], dict):
+                sample = str(items_list[0].get("description") or items_list[0].get("value") or items_list[0].get("issueType") or "")[:180]
+            security_findings.append({
+                "id": f"LH-{aid}",
+                "rule_id": rule,
+                "severity": sev,
+                "error_type": err_type,
+                "title": f"{a.get('title') or aid}" + (f" ({dv})" if dv else ""),
+                "location": url or "imported-lighthouse.json",
+                "code_snap": sample or f"{aid}: score={sc}",
+                "remediation": rem,
+            })
+
+    vitals_note = " · ".join(f"{k}: {v}" for k, v in vitals.items())
+    lh = LighthouseScores(
+        engine=f"lighthouse-json (v{ver})",
+        performance=_sc("performance"),
+        accessibility=_sc("accessibility"),
+        best_practices=_sc("best-practices"),
+        seo=_sc("seo"),
+        audits=audits,
+        note=(f"Imported real Chrome Lighthouse v{ver} report" + (f" ({vitals_note})" if vitals_note else ".")),
+    )
+    return {
+        "url": url,
+        "version": ver,
+        "vitals": vitals,
+        "lighthouse": lh.model_dump(mode="json"),
+        "security_findings": security_findings,
+    }
+
+
 def compute_lighthouse_heuristic(
     *,
     https_used: bool,

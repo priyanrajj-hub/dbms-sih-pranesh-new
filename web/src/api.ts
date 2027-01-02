@@ -920,6 +920,34 @@ export interface CodeAuditReport {
   note: string;
 }
 
+export interface LighthouseSecurityFinding {
+  id: string;
+  rule_id: string;
+  severity: string;
+  error_type: string;
+  title: string;
+  location: string;
+  code_snap: string;
+  remediation: string;
+}
+
+export interface LighthouseImportResult {
+  url: string;
+  version: string;
+  vitals: Record<string, string>;
+  lighthouse: LighthouseScores;
+  security_findings: LighthouseSecurityFinding[];
+}
+
+export function importLighthouseJson(file: File): Promise<LighthouseImportResult> {
+  const form = new FormData();
+  form.append('file', file);
+  return apiFetch<LighthouseImportResult>('/lighthouse/import', {
+    method: 'POST',
+    body: form,
+  });
+}
+
 export function runCodeAudit(payload: {
   code: string;
   filename?: string;

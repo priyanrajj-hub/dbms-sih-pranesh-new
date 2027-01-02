@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowUpRight, Cpu, Download, Gauge, GitBranch, Globe, Loader2, Network, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Cpu, Download, Gauge, GitBranch, Globe, Loader2, Network, ShieldCheck, Upload } from 'lucide-react';
 import {
   fetchAiCatalog,
   fetchHealth,
+  importLighthouseJson,
   runBountyTriage,
   runFullReview,
   runWebAudit,
@@ -12,6 +13,7 @@ import {
   type CodeAuditReport,
   type FullReviewReport,
   type HealthResponse,
+  type LighthouseImportResult,
 } from '../api';
 import { CodeInspectorPanel, RepoCodeFindingsSection } from '../components/CodeAuditPanel';
 import { CopyButton } from '../components/CopyButton';
@@ -103,7 +105,24 @@ export function FullReviewPage() {
   const [bountyErr, setBountyErr] = useState<string | null>(null);
   const [bountyReport, setBountyReport] = useState<BountyTriageReport | null>(null);
   const [codeAuditReport, setCodeAuditReport] = useState<CodeAuditReport | null>(null);
+  const [importedLh, setImportedLh] = useState<LighthouseImportResult | null>(null);
+  const [lhErr, setLhErr] = useState<string | null>(null);
+  const [lhBusy, setLhBusy] = useState(false);
   const [severityFilter, setSeverityFilter] = useState<string>('all');
+
+  async function onLighthouseUpload(file: File | undefined) {
+    if (!file) return;
+    setLhBusy(true);
+    setLhErr(null);
+    try {
+      const res = await importLighthouseJson(file);
+      setImportedLh(res);
+    } catch (ex) {
+      setLhErr(ex instanceof Error ? ex.message : 'Failed to import Lighthouse JSON');
+    } finally {
+      setLhBusy(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -168,7 +187,7 @@ export function FullReviewPage() {
     }
   };
 
-  const lh = report?.web_audit.lighthouse;
+  const lh = importedLh?.lighthouse || report?.web_audit.lighthouse;
   const net = report?.web_audit.network;
   const installed = catalog?.installed_models || [];
 
@@ -316,6 +335,69 @@ export function FullReviewPage() {
         </div>
       </form>
 
+      <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-[6px] p-3.5 text-xs">
+        <div className="space-y-0.5">
+          <div className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+            <Gauge className="h-4 w-4 text-[var(--accent)]" />
+            Import Real Chrome Lighthouse JSON (Works on Logged-In Pages)
+          </div>
+          <p className="text-[11px] text-[var(--ink-secondary)]">
+            Chrome DevTools → Lighthouse → Analyze → <strong>Save as JSON</strong>, then upload here. No session cookies leave your browser.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {importedLh && (
+            <span className="font-mono text-[10px]" style={{ color: 'var(--ok)' }}>
+              Loaded v{importedLh.version} ({importedLh.lighthouse.performance}/{importedLh.lighthouse.accessibility}/{importedLh.lighthouse.best_practices}/{importedLh.lighthouse.seo})
+            </span>
+          )}
+          <label className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[4px] px-3 font-mono text-[11px]">
+            {lhBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+            {importedLh ? 'Replace JSON' : 'Upload .json'}
+            <input
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                void onLighthouseUpload(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </label>
+        </div>
+        {lhErr && (
+          <div role="alert" className="w-full rounded-[4px] border px-3 py-1.5 text-[11px]" style={{ borderColor: 'var(--danger-border)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}>
+            {lhErr}
+          </div>
+        )}
+      </div>
+
+      {!report && importedLh && (
+        <section className="panel space-y-3 rounded-[6px] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
+              <Gauge className="h-4 w-4 text-[var(--accent)]" />
+              Real Chrome Lighthouse ({importedLh.lighthouse.engine})
+            </div>
+            <span className="font-mono text-[10px] text-[var(--ink-muted)]">{importedLh.url}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { label: 'Performance', value: importedLh.lighthouse.performance },
+              { label: 'Accessibility', value: importedLh.lighthouse.accessibility },
+              { label: 'Best Practices', value: importedLh.lighthouse.best_practices },
+              { label: 'SEO', value: importedLh.lighthouse.seo },
+            ].map((c) => (
+              <div key={c.label} className="rounded-[6px] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-center">
+                <div className="tabular font-mono text-2xl font-bold" style={{ color: scoreTone(c.value) }}>{c.value}</div>
+                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">{c.label}</div>
+              </div>
+            ))}
+          </div>
+          <div className="font-mono text-[10px] text-[var(--ink-muted)]">{importedLh.lighthouse.note}</div>
+        </section>
+      )}
+
       <CodeInspectorPanel
         selectedModel={selectedModels[0] || undefined}
         availableModels={installed.map((m) => m.name)}
@@ -326,6 +408,7 @@ export function FullReviewPage() {
         review={report}
         bounty={bountyReport}
         codeAudit={codeAuditReport}
+        lhFindings={importedLh?.security_findings || null}
       />
 
       {report && (() => {
