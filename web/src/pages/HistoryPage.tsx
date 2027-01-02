@@ -167,55 +167,56 @@ export function HistoryPage() {
         </Link>
       </div>
 
-      {dbStats && authState === 'ok' && (
-        <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-[6px] px-4 py-2.5 font-mono text-[11px]">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--ink-secondary)]">
-            <span className="inline-flex items-center gap-1.5 text-[var(--ink)]">
-              <Database className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
-              {dbStats.dialect}
-            </span>
-            <span className="text-[var(--ink-muted)]">{dbStats.target}</span>
-            <span className="tabular">{dbStats.latency_ms} ms</span>
-            <span className="tabular">scans: {dbStats.scans_count}</span>
-            <span className="tabular">osv cache: {dbStats.osv_cache_count}</span>
-            {dbStats.pool_size != null && <span className="tabular">pool: {dbStats.pool_size}</span>}
+      <div className="min-h-[600px] space-y-6">
+        {dbStats && authState === 'ok' && (
+          <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-[6px] px-4 py-2.5 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--ink-secondary)]">
+              <span className="inline-flex items-center gap-1.5 text-[var(--ink)]">
+                <Database className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                {dbStats.dialect}
+              </span>
+              <span className="text-[var(--ink-muted)]">{dbStats.target}</span>
+              <span className="tabular">{dbStats.latency_ms} ms</span>
+              <span className="tabular">scans: {dbStats.scans_count}</span>
+              <span className="tabular">osv cache: {dbStats.osv_cache_count}</span>
+              {dbStats.pool_size != null && <span className="tabular">pool: {dbStats.pool_size}</span>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {cacheMsg && <span className="text-[var(--ok)]">{cacheMsg}</span>}
+              <button
+                type="button"
+                onClick={() => handleClearCache(true)}
+                disabled={clearingCache}
+                className="btn-secondary h-7 rounded-[4px] px-2.5 text-[11px] disabled:opacity-50"
+              >
+                Prune expired
+              </button>
+              <button
+                type="button"
+                onClick={() => handleClearCache(false)}
+                onBlur={() => {
+                  if (confirmClearCache) setConfirmClearCache(false);
+                }}
+                disabled={clearingCache || dbStats.osv_cache_count === 0}
+                title={confirmClearCache ? 'Click again to clear all cached OSV rows' : 'Clear all cached OSV rows'}
+                className="btn-secondary h-7 rounded-[4px] px-2.5 text-[11px] disabled:opacity-50"
+                style={
+                  confirmClearCache
+                    ? { borderColor: 'var(--danger-border)', color: 'var(--danger)' }
+                    : undefined
+                }
+              >
+                {confirmClearCache ? 'Confirm clear' : 'Clear cache'}
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {cacheMsg && <span className="text-[var(--ok)]">{cacheMsg}</span>}
-            <button
-              type="button"
-              onClick={() => handleClearCache(true)}
-              disabled={clearingCache}
-              className="btn-secondary h-7 rounded-[4px] px-2.5 text-[11px] disabled:opacity-50"
-            >
-              Prune expired
-            </button>
-            <button
-              type="button"
-              onClick={() => handleClearCache(false)}
-              onBlur={() => {
-                if (confirmClearCache) setConfirmClearCache(false);
-              }}
-              disabled={clearingCache || dbStats.osv_cache_count === 0}
-              title={confirmClearCache ? 'Click again to clear all cached OSV rows' : 'Clear all cached OSV rows'}
-              className="btn-secondary h-7 rounded-[4px] px-2.5 text-[11px] disabled:opacity-50"
-              style={
-                confirmClearCache
-                  ? { borderColor: 'var(--danger-border)', color: 'var(--danger)' }
-                  : undefined
-              }
-            >
-              {confirmClearCache ? 'Confirm clear' : 'Clear cache'}
-            </button>
-          </div>
-        </div>
-      )}
+        )}
 
-      {loading ? (
-        <div className="flex items-center gap-2 py-12 font-mono text-xs text-[var(--ink-muted)]">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading history...
-        </div>
-      ) : authState !== 'ok' ? (
+        {loading ? (
+          <div className="flex min-h-[360px] items-start gap-2 pt-4 font-mono text-xs text-[var(--ink-muted)]">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading history...
+          </div>
+        ) : authState !== 'ok' ? (
         <AuthPrompt invalid={authState === 'invalid'} context="scan history" />
       ) : error ? (
         <div
@@ -327,6 +328,7 @@ export function HistoryPage() {
           </table>
         </div>
       )}
+      </div>
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">

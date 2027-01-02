@@ -45,5 +45,6 @@ Target: **<2,000 ms** core scan + generation. Vulnerability lookup (OSV.dev), gi
 - **OSV.dev lookup:** measured separately in Phase 3 / API scans (depends on internet latency & cache hit rate).
 - **Git clone (`--url`):** measured separately per API scan (excluded from warm local scan timings).
 - **`--deep` native resolver:** opt-in sandboxed CLI mode; excluded from default offline benchmark.
+- **Web app & REST API benchmark:** production bundle sizes, 12-endpoint HTTP latency (`1.93–35.82 ms`), and 8-route headless Chromium Core Web Vitals (`FCP`, `LCP`, `CLS`) are published in [WEB_BENCHMARK.md](./WEB_BENCHMARK.md) (`scripts/benchmark_web.py`).
 
 > Note: Medium (500) and Large (2,000) scale benchmarks use synthetically generated valid `uv.lock` + `package-lock.json` files to test parsing, graph merging, emission, and official schema validation latency at scale without checking huge vendor trees into git.

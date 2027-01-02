@@ -92,7 +92,7 @@ sbomforge db clear-cache --expired-only
 
 ## Benchmarks & Limitations
 
-- Full measured report (hardware, ground-truth recall/precision, warm-start timings, Syft `v1.58.0` comparison): [docs/BENCHMARK.md](docs/BENCHMARK.md).
+- Full measured report (hardware, ground-truth recall/precision, warm-start timings, Syft `v1.58.0` comparison): [docs/BENCHMARK.md](docs/BENCHMARK.md) · Web app & REST API benchmark (bundle, 12 endpoints, 8 Chromium routes): [docs/WEB_BENCHMARK.md](docs/WEB_BENCHMARK.md).
   - **Python** (`uv.lock` vs installed `.venv`): **100.0% recall** (82/82), **98.8% precision**.
   - **JavaScript/TS** (`package-lock.json` v3 vs `npm ls --all --json`): **100.0% recall** (70/70), **100.0% precision**.
   - **Go** (`go.mod` + `go.sum` vs `go list -m -json all`): **100.0% recall** (1/1), **100.0% precision**.
