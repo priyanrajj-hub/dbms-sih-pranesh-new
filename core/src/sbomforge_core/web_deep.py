@@ -56,6 +56,7 @@ class WebLibAdvisory(BaseModel):
     cve_id: str | None = None
     severity: str = "unknown"  # critical | high | medium | low | unknown
     cvss_score: float | None = None
+    epss_score: float | None = None
     in_kev: bool = False
     summary: str = ""
     fixed_version: str | None = None
@@ -426,6 +427,33 @@ def inspect_public_metadata(
             if path == "/.well-known/security.txt":
                 if ok and "contact:" in txt.lower():
                     highlights = [ln.strip()[:100] for ln in txt.splitlines() if ln.lower().startswith(("contact:", "expires:", "policy:"))][:5]
+                    exp_line = next((ln.split(":", 1)[1].strip() for ln in txt.splitlines() if ln.lower().startswith("expires:")), "")
+                    if exp_line:
+                        with contextlib.suppress(ValueError):
+                            exp_dt = datetime.fromisoformat(exp_line.replace("Z", "+00:00"))
+                            if exp_dt.tzinfo is None:
+                                exp_dt = exp_dt.replace(tzinfo=UTC)
+                            days_exp = (exp_dt - datetime.now(UTC)).days
+                            if days_exp < 0:
+                                findings.append(SecurityFinding(
+                                    id=_fid("WEB-SECURITY-TXT-EXPIRED", base_url), rule_id="WEB-SECURITY-TXT-EXPIRED", category="web",
+                                    severity=Severity.LOW, confidence=Confidence.HIGH,
+                                    title=f"RFC 9116 security.txt expired ({abs(days_exp)}d ago)",
+                                    description=f"security.txt Expires field ({exp_line}) is in the past.",
+                                    remediation="Renew /.well-known/security.txt with an updated future Expires timestamp.",
+                                    file=full, cwe="CWE-16", owasp="A05:2021-Security Misconfiguration",
+                                    snippet=f"Expires: {exp_line}", context="web",
+                                ))
+                            elif days_exp < 30:
+                                findings.append(SecurityFinding(
+                                    id=_fid("WEB-SECURITY-TXT-EXPIRING", base_url), rule_id="WEB-SECURITY-TXT-EXPIRING", category="web",
+                                    severity=Severity.LOW, confidence=Confidence.HIGH,
+                                    title=f"RFC 9116 security.txt expires soon ({days_exp}d)",
+                                    description=f"security.txt Expires field ({exp_line}) is less than 30 days away.",
+                                    remediation="Refresh /.well-known/security.txt Expires timestamp before expiry.",
+                                    file=full, cwe="CWE-16", owasp="A05:2021-Security Misconfiguration",
+                                    snippet=f"Expires: {exp_line}", context="web",
+                                ))
                     checks.append(PublicFileCheck(path=path, present=True, status_code=r.status_code, detail="RFC 9116 security.txt published.", highlights=highlights))
                 else:
                     checks.append(PublicFileCheck(path=path, present=False, status_code=r.status_code, detail="No valid RFC 9116 security.txt found."))
@@ -583,6 +611,25 @@ def check_client_libs_osv(
                     )
                 )
             lib.advisories = advisories
+            # Batched FIRST.org EPSS lookup for public CVE IDs (best-effort, zero secrets sent)
+            if check_kev:
+                cve_ids = sorted({a.cve_id for a in advisories if a.cve_id})
+                if cve_ids:
+                    with contextlib.suppress(Exception):
+                        er = client.get(
+                            "https://api.first.org/data/v1/epss",
+                            params={"cve": ",".join(cve_ids[:50])},
+                            timeout=5.0,
+                        )
+                        if er.status_code == 200:
+                            epss_map = {
+                                str(row.get("cve") or "").upper(): round(float(row["epss"]), 4)
+                                for row in ((er.json() or {}).get("data") or [])
+                                if isinstance(row, dict) and row.get("epss") is not None
+                            }
+                            for adv in advisories:
+                                if adv.cve_id and adv.cve_id in epss_map:
+                                    adv.epss_score = epss_map[adv.cve_id]
             finding_sev = max_sev if max_sev != Severity.UNKNOWN else Severity.MEDIUM
             fix_hint = next((a.fixed_version for a in advisories if a.fixed_version), None)
             rem = (
@@ -605,7 +652,7 @@ def check_client_libs_osv(
 
 
 _EXCERPT_SECRET_HINT_RE = re.compile(
-    r"(?i)(?:api_?key|secret|token|pass(?:word|wd)?|pwd|auth|cred(?:ential)?|dsn|private_?key|client_?secret)"
+    r"(?i)(?:api_?key|secret|token|pass(?:word|wd)?|pwd|client_?secret|private_?key|auth_?token)\s*[:=]"
 )
 _EXCERPT_QUOTED_RE = re.compile(r"""(["'])(?:(?=(\\?))\2.){6,}?\1""")
 
@@ -876,11 +923,21 @@ def inspect_same_origin_js_bundles(
                     ln = txt[: m.start()].count("\n") + 1
                     fname = urlparse(js_url).path.rsplit("/", 1)[-1] or js_url
                     excerpt = format_code_excerpt(txt_lines, ln, secret_res=secret_res)
+                    is_static_tmpl = (
+                        srid == "WEB-JS-INNERHTML"
+                        and bool(re.search(r"innerHTML\s*=\s*[`'\"]\s*<[a-z]", txt[m.start() : m.end() + 80], re.IGNORECASE))
+                        and "${" not in txt[m.start() : m.end() + 80]
+                    )
+                    desc = (
+                        f"Matched likely static HTML template assignment in {js_url} (line {ln}) — verify no untrusted input reaches this sink."
+                        if is_static_tmpl
+                        else f"Matched pattern in served JS bundle {js_url} (line {ln})."
+                    )
                     findings.append(SecurityFinding(
                         id=_fid(srid, js_url), rule_id=srid, category="web",
                         severity=ssev, confidence=Confidence.MEDIUM,
-                        title=f"{stitle} ({fname})",
-                        description=f"Matched pattern in served JS bundle {js_url} (line {ln}).",
+                        title=f"{stitle} ({fname})" + (" [static template?]" if is_static_tmpl else ""),
+                        description=desc,
                         remediation="Audit the flagged bundle call site for untrusted data flow and replace with safe APIs.",
                         file=js_url, line=ln, cwe=scwe, owasp="A03:2021-Injection",
                         snippet=excerpt or m.group(0)[:140], context="web",

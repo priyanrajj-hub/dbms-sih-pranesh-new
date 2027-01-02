@@ -188,3 +188,26 @@ def test_hosting_errors_inline_scripts_and_repo_hints() -> None:
     for f in inf:
         assert fake_tok not in f.snippet
     assert "https://github.com/acme-org/web-app" in gh
+
+
+def test_expired_security_txt_and_assignment_redaction() -> None:
+    from sbomforge_core.web_deep import format_code_excerpt
+
+    lines = [
+        '"use strict"; const authority = "public";',
+        'const fake_db_pwd = "Sup3rSecr3tValue!";',
+    ]
+    out = format_code_excerpt(lines, 1)
+    assert '"use strict"' in out
+    assert '"public"' in out
+    assert "Sup3rSecr3tValue!" not in out
+    assert "<REDACTED>" in out
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/.well-known/security.txt":
+            return httpx.Response(200, text="Contact: mailto:sec@example.org\nExpires: 2020-01-01T00:00:00Z\n")
+        return httpx.Response(404)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        _, pf_f = inspect_public_metadata("https://example.org", client)
+        assert any(f.rule_id == "WEB-SECURITY-TXT-EXPIRED" for f in pf_f)

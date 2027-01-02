@@ -217,7 +217,7 @@ class FullReviewRequest(BaseModel):
 
 class BountyTriageRequest(BaseModel):
     review: dict[str, Any]
-    models: list[str] = []
+    models: list[str] | None = None
 
 
 class CodeAuditRequest(BaseModel):
@@ -1097,9 +1097,10 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
             review = FullReviewReport.model_validate(body.review)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Invalid FullReviewReport payload: {exc}") from exc
-        chosen_models = [m.strip() for m in body.models if m.strip()]
-        if not chosen_models and settings.ai_model:
-            chosen_models = [settings.ai_model]
+        if body.models is None:
+            chosen_models = [settings.ai_model] if settings.ai_model else []
+        else:
+            chosen_models = [m.strip() for m in body.models if m.strip()]
         return run_weighted_bounty_triage(
             review,
             models=chosen_models,

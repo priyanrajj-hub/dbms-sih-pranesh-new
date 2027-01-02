@@ -201,6 +201,7 @@ export interface WebLibAdvisory {
   cve_id?: string | null;
   severity: string;
   cvss_score?: number | null;
+  epss_score?: number | null;
   in_kev: boolean;
   summary: string;
   fixed_version?: string | null;

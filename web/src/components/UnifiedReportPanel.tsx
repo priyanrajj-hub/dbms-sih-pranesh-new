@@ -105,10 +105,17 @@ function buildUnifiedRows(
   }
 
   if (review) {
+    const epssById = new Map<string, number>();
+    for (const lib of review.web_audit.detected_libs || []) {
+      for (const adv of lib.advisories || []) {
+        if (typeof adv.epss_score === 'number') epssById.set(adv.id, adv.epss_score);
+      }
+    }
     // 1. Confirmed-live CVEs
     for (const it of review.applicability?.items || []) {
       if (it.status !== 'confirmed_live') continue;
       const b = bountyById.get(`CVE-${it.vuln_id}`);
+      const epss = epssById.get(it.vuln_id);
       const sevLevel = (b?.sev && b.sev in SEV_RANK ? b.sev : mapRawSev(it.severity, { inKev: it.in_kev })) as SevKey;
       rows.push({
         id: `CVE-${it.vuln_id}`,
@@ -120,7 +127,7 @@ function buildUnifiedRows(
         owasp: 'A06:2021',
         location: it.evidence || `${it.package}@${it.version || '?'}`,
         line: null,
-        title: `${it.package}@${it.version || '?'} — ${it.vuln_id}`,
+        title: `${it.package}@${it.version || '?'} — ${it.vuln_id}${epss !== undefined ? ` (EPSS ${(epss * 100).toFixed(1)}%)` : ''}`,
         codeSnap: `<script src="${it.evidence || it.package}">  // loaded live${it.in_kev ? ' [CISA KEV]' : ''}`,
         verdict: b?.finalClass || 'confirmed_live',
         confidencePct: b?.conf ?? null,
@@ -267,6 +274,34 @@ function renderUnifiedMarkdown(rows: UnifiedRow[], target: string, counts: Recor
   return lines.join('\n');
 }
 
+function csvCell(v: string): string {
+  const s = v.replace(/\r?\n/g, ' ');
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function renderUnifiedCsv(rows: UnifiedRow[]): string {
+  const header = ['Level', 'Type', 'Source', 'RuleOrID', 'CWE', 'OWASP', 'Location', 'Line', 'Verdict', 'Title', 'CodeSnap', 'Remediation'].join(',');
+  const body = rows.map((r) =>
+    [
+      sevMeta(r.severityLevel).label,
+      r.errorType,
+      SRC_LABELS[r.source],
+      r.ruleOrId,
+      r.cwe,
+      r.owasp,
+      r.location,
+      r.line === null ? '' : String(r.line),
+      r.verdict,
+      r.title,
+      r.codeSnap,
+      r.remediation,
+    ]
+      .map(csvCell)
+      .join(','),
+  );
+  return [header, ...body].join('\n');
+}
+
 function downloadFile(content: string, filename: string, mime: string) {
   const blob = new Blob([content], { type: mime });
   const u = URL.createObjectURL(blob);
@@ -344,6 +379,13 @@ export function UnifiedReportPanel({
             className="btn-secondary inline-flex h-7 items-center gap-1 rounded-[4px] px-2.5 font-mono text-[11px]"
           >
             <Download className="h-3 w-3" /> .md
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadFile(renderUnifiedCsv(visible), 'sbomforge-full-bounty-code-report.csv', 'text/csv;charset=utf-8')}
+            className="btn-secondary inline-flex h-7 items-center gap-1 rounded-[4px] px-2.5 font-mono text-[11px]"
+          >
+            <Download className="h-3 w-3" /> .csv
           </button>
           <button
             type="button"

@@ -112,7 +112,7 @@ export function CodeInspectorPanel({
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="input h-8 w-full rounded-[4px] px-2.5 py-0 font-mono text-[11px] leading-8"
+                className="input h-8 w-full truncate rounded-[4px] px-2.5 py-0 font-mono text-[11px]"
               >
                 {LANGUAGES.map((l) => (
                   <option key={l.value} value={l.value}>{l.label}</option>
@@ -135,7 +135,7 @@ export function CodeInspectorPanel({
                 value={activeModel}
                 onChange={(e) => setModel(e.target.value)}
                 disabled={availableModels.length === 0}
-                className="input h-8 w-full rounded-[4px] px-2.5 py-0 font-mono text-[11px] leading-8 disabled:opacity-60"
+                className="input h-8 w-full truncate rounded-[4px] px-2.5 py-0 font-mono text-[11px] disabled:opacity-60"
               >
                 {availableModels.length === 0 ? (
                   <option value="">No local model</option>
