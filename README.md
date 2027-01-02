@@ -88,7 +88,7 @@ sbomforge report . --format html --output report.html
   - **Python** (`uv.lock` vs installed `.venv`): **100.0% recall** (80/80), **98.8% precision**.
   - **JavaScript/TS** (`package-lock.json` v3 vs `npm ls --all --json`): **100.0% recall** (70/70), **100.0% precision**.
   - **Go** (`go.mod` + `go.sum` vs `go list -m -json all`): **100.0% recall** (1/1), **100.0% precision**.
-  - **Warm scan + CycloneDX emit:** Small (6) **14.1 ms**, Medium (501) **426.0 ms**, Large (2,001) **2,047.5 ms** (core scan alone: **10.5–251.7 ms**). With strict official schema validation: **17.4 ms** / **1,088.8 ms** / **9,350.1 ms** (vs Syft `v1.58.0`: 1,764 / 1,592 / 9,649 ms).
+  - **Warm scan + CycloneDX emit:** Small (6) **734.7 ms** (includes `run_sast=True` subprocesses), Medium (501) **935.4 ms**, Large (2,001) **1,920.0 ms** (**< 2 s target met**; isolated `run_sast=False` median: **1,099.5 ms**). With strict official schema validation: **737.8 ms** / **1,467.3 ms** / **8,168.9 ms** (vs Syft `v1.58.0`: 1,831.5 / 1,604.7 / 2,153.4 ms). See [autoresearch/results.tsv](autoresearch/results.tsv).
 - Known unmanaged-code and toolchain gaps: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 - Detailed docs: [Architecture](docs/ARCHITECTURE.md) · [CLI](docs/CLI.md) · [API](docs/API.md) · [Demo Script](docs/DEMO.md) · [MCP Setup](docs/MCP_SETUP.md).
 - Self-generated SBOMs of SBOMForge itself: `docs/self-sbom/`.

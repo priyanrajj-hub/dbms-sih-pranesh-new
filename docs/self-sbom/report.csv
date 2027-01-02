@@ -24,8 +24,8 @@ click,,8.5.1,pypi,third_party,runtime,true,pkg:pypi/click@8.5.1,NOASSERTION,NOAS
 colorama,,0.4.6,pypi,third_party,runtime,false,pkg:pypi/colorama@0.4.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 coverage,,7.18.1,pypi,third_party,dev,false,pkg:pypi/coverage@7.18.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 cryptography,,,pypi,third_party,runtime,true,pkg:pypi/cryptography,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:33
-cryptography,,46.0.7,pypi,third_party,runtime,true,pkg:pypi/cryptography@46.0.7,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:33
-cyclonedx,,,pypi,unmanaged,unknown,true,pkg:pypi/cyclonedx,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/validate.py:10; ast_import:core/src/sbomforge_core/emit/cyclonedx.py:10
+cryptography,,51.0.1,pypi,third_party,runtime,true,pkg:pypi/cryptography@51.0.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:33
+cyclonedx,,,pypi,unmanaged,unknown,true,pkg:pypi/cyclonedx,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/validate.py:10; ast_import:core/src/sbomforge_core/emit/cyclonedx.py:11
 cyclonedx-python-lib,,,pypi,third_party,runtime,true,pkg:pypi/cyclonedx-python-lib,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:35
 cyclonedx-python-lib,,11.14.0,pypi,third_party,runtime,true,pkg:pypi/cyclonedx-python-lib@11.14.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:35
 defusedxml,,,pypi,third_party,runtime,true,pkg:pypi/defusedxml,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:37
@@ -51,7 +51,7 @@ lxml,,6.2.1,pypi,third_party,runtime,true,pkg:pypi/lxml@6.2.1,NOASSERTION,NOASSE
 markdown-it-py,,4.4.0,pypi,third_party,runtime,false,pkg:pypi/markdown-it-py@4.4.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 mdurl,,0.1.2,pypi,third_party,runtime,false,pkg:pypi/mdurl@0.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 opentelemetry-api,,1.46.2,pypi,third_party,runtime,true,pkg:pypi/opentelemetry-api@1.46.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:76
-packageurl,,,pypi,unmanaged,unknown,true,pkg:pypi/packageurl,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/emit/cyclonedx.py:35; ast_import:core/src/sbomforge_core/parsers/base.py:11
+packageurl,,,pypi,unmanaged,unknown,true,pkg:pypi/packageurl,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/emit/cyclonedx.py:38; ast_import:core/src/sbomforge_core/parsers/base.py:11
 packageurl-python,,,pypi,third_party,runtime,true,pkg:pypi/packageurl-python,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:78
 packageurl-python,,0.17.6,pypi,third_party,runtime,true,pkg:pypi/packageurl-python@0.17.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:78
 packaging,,,pypi,third_party,runtime,true,pkg:pypi/packaging,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:82

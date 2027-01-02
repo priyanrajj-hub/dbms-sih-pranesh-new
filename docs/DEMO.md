@@ -47,6 +47,6 @@ sbomforge validate demo.spdx.json
 
 ## Minute 4–5: Supply Chain Safety & Benchmarks
 Open [docs/BENCHMARK.md](./BENCHMARK.md) and `.github/workflows/ci.yml`:
-- Real Python (100% recall / 98.7% precision), npm (100% / 100%), Go (100% / 100%) results.
-- Small/Medium scan+emit under 1 s; honest disclosure of 2,000-pkg `jsonschema` validation time vs Syft `1.58.0`.
+- Real Python (100.0% recall / 98.8% precision), npm (100.0% / 100.0%), Go (100.0% / 100.0%) results.
+- Small/Medium/Large (2,001) `Scan+Emit` all under 2 s (**1,920.0 ms** with SAST, **1,099.5 ms** isolated `run_sast=False`); honest disclosure of `jsonschema` validation time vs Syft `1.58.0`.
 - Full 40-char SHA-pinned GitHub Actions, locked `uv.lock` + `pnpm-lock.yaml`, zero Trivy (`CVE-2026-33634`), non-root Docker containers.
