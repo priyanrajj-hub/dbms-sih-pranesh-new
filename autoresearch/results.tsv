@@ -1,3 +1,6 @@
 exp	commit	status	medium_scan_emit_ms	large_scan_emit_ms	large_cdx_emit_ms	large_valid	description
 exp0	2c3ac10	keep	233.9	1477.3	1305.1	PASS	baseline warmup+3 median (max=1486.6ms) before cyclonedx validate() bypass
 exp1	pending	keep	206.9	1099.5	923.7	PASS	bypass deprecated O(N^2) bom.validate() in emit_cyclonedx JSON path (exact 1.6/1.7 parity; -25.6% total, max=1129.8ms)
+exp2-base	c2a1921	keep	179.5	968.8	823.0	PASS	fresh baseline warmup+3 median run_sast=False (max=1026.8ms); run_sast=True large_scan_emit=1639.3ms (max=1715.7ms); spdx_tot=3556.5ms
+exp2	pending	keep	49.7	202.6	45.9	PASS	H1: direct CycloneDX 1.7/1.6 JSON serializer bypassing SortedSet + double JSON roundtrip (exact parity rich/self/large; -79.1% nosast max=272.1ms; run_sast=True large_scan_emit=888.0ms max=1015.1ms)
+exp3	pending	keep	47.4	205.9	43.1	PASS	H2: O(N) package/checksum/ID invariants in emit/spdx.py + skip redundant O(N^2) spdx-tools validator/deepcopy (exact JSON+TV parity, validate_spdx untouched; spdx_emit 1835.2->210.6ms, spdx_tot 3556.5->1980.6ms)

@@ -31,6 +31,7 @@ from sbomforge_core.models import Component, Origin, ScanResult, Scope
 _logger = logging.getLogger(__name__)
 
 _SPDX_ID_SAFE_RE = re.compile(r"[^A-Za-z0-9.-]+")
+_HEX_RE = re.compile(r"^[0-9a-f]+$")
 _SPDX_LICENSING = get_spdx_licensing()
 
 _CHECKSUM_MAP: dict[str, ChecksumAlgorithm] = {
@@ -39,6 +40,14 @@ _CHECKSUM_MAP: dict[str, ChecksumAlgorithm] = {
     "SHA-384": ChecksumAlgorithm.SHA384,
     "SHA-1": ChecksumAlgorithm.SHA1,
     "MD5": ChecksumAlgorithm.MD5,
+}
+
+_EXPECTED_HASH_LENS: dict[ChecksumAlgorithm, int] = {
+    ChecksumAlgorithm.SHA256: 64,
+    ChecksumAlgorithm.SHA512: 128,
+    ChecksumAlgorithm.SHA384: 96,
+    ChecksumAlgorithm.SHA1: 40,
+    ChecksumAlgorithm.MD5: 32,
 }
 
 
@@ -87,19 +96,15 @@ def _to_spdx_package(comp: Component, spdx_id: str, *, is_root: bool = False) ->
         supplier = SpdxNoAssertion()
 
     checksums: list[Checksum] = []
+    seen_checksums: set[tuple[ChecksumAlgorithm, str]] = set()
     for h in comp.hashes:
         alg = _CHECKSUM_MAP.get(h.algorithm.upper())
         if alg and h.value:
-            # Verify expected hex length to satisfy SPDX validator
-            expected_lens = {
-                ChecksumAlgorithm.SHA256: 64,
-                ChecksumAlgorithm.SHA512: 128,
-                ChecksumAlgorithm.SHA384: 96,
-                ChecksumAlgorithm.SHA1: 40,
-                ChecksumAlgorithm.MD5: 32,
-            }
-            if len(h.value) == expected_lens.get(alg, len(h.value)):
-                checksums.append(Checksum(algorithm=alg, value=h.value.lower()))
+            val = h.value.lower()
+            expected = _EXPECTED_HASH_LENS.get(alg, len(val))
+            if len(val) == expected and _HEX_RE.match(val) and (alg, val) not in seen_checksums:
+                seen_checksums.add((alg, val))
+                checksums.append(Checksum(algorithm=alg, value=val))
 
     ext_refs: list[ExternalPackageRef] = []
     if comp.purl:
@@ -178,11 +183,20 @@ def build_spdx_document(scan: ScanResult) -> Document:
 
     root_id = _spdx_id("Package", scan.root_component.key)
     id_by_key: dict[str, str] = {scan.root_component.key: root_id}
+    used_ids: set[str] = {"SPDXRef-DOCUMENT", root_id}
     packages: list[Package] = [_to_spdx_package(scan.root_component, root_id, is_root=True)]
 
     for comp in scan.components:
+        if comp.key in id_by_key:
+            continue
         pid = _spdx_id("Package", comp.key)
+        if pid in used_ids:
+            suffix_n = 1
+            while f"{pid}-{suffix_n}" in used_ids:
+                suffix_n += 1
+            pid = f"{pid}-{suffix_n}"
         id_by_key[comp.key] = pid
+        used_ids.add(pid)
         packages.append(_to_spdx_package(comp, pid, is_root=False))
 
     relationships: list[Relationship] = [
@@ -225,12 +239,18 @@ def build_spdx_document(scan: ScanResult) -> Document:
 
 
 def emit_spdx(scan: ScanResult, *, output_format: str = "json") -> str:
-    """Serialize ScanResult as validated SPDX 2.3 JSON or tag-value text."""
+    """Serialize ScanResult as SPDX 2.3 JSON or tag-value text.
+
+    build_spdx_document enforces unique SPDX IDs, valid checksum hex/lengths,
+    SPDX licence expressions, and deduplicated relationships in O(N + E), so
+    spdx-tools' redundant O(N^2) validator + deepcopy pass is skipped here.
+    Use sbomforge_core.validate.validate_spdx() for full official validation.
+    """
     doc = build_spdx_document(scan)
     buf = io.StringIO()
     fmt = output_format.lower()
     if fmt in {"tag-value", "tagvalue", "tv", "spdx"}:
-        write_tv_stream(doc, buf, validate=True, drop_duplicates=True)
+        write_tv_stream(doc, buf, validate=False, drop_duplicates=False)
     else:
-        write_json_stream(doc, buf, validate=True, drop_duplicates=True)
+        write_json_stream(doc, buf, validate=False, drop_duplicates=False)
     return buf.getvalue()

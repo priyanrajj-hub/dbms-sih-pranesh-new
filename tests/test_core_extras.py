@@ -1,8 +1,10 @@
 """Additional unit tests covering git provenance, cross-format diffs, composer.json, conan v1, JAR MANIFEST.MF, and storage."""
 
 import shutil
+import subprocess
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -117,3 +119,17 @@ def test_deep_resolution_without_go_mod(tmp_path: Path, monkeypatch: pytest.Monk
     extra, issues, _ms = run_deep_resolution(tmp_path, timeout_sec=10)
     assert extra == []
     assert any("cargo" in i.reason.lower() for i in issues)
+
+
+def test_deep_resolution_go_malformed_json_emits_issue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "go.mod").write_text("module example.com/app\n", encoding="utf-8")
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/go" if name == "go" else None)
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *_a, **_kw: SimpleNamespace(returncode=0, stdout='{"Path":"ok","Version":"v1.0.0"}\n{broken', stderr=""),
+    )
+    extra, issues, _ms = run_deep_resolution(tmp_path)
+    assert len(extra) == 1
+    assert extra[0].name == "ok"
+    assert any("malformed JSON" in i.reason for i in issues)

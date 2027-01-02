@@ -84,6 +84,10 @@ def scan(
         console.print(f"[red]Error:[/red] signing key not found: {sign_key}")
         raise typer.Exit(EXIT_USAGE)
 
+    if sign_key is not None and output is None:
+        console.print("[red]Error:[/red] --sign-key requires --output")
+        raise typer.Exit(EXIT_USAGE)
+
     import os
 
     ai_cfg = None
@@ -138,9 +142,10 @@ def scan(
 
     if output is not None:
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(payload, encoding="utf-8")
+        raw = payload.encode("utf-8")
+        output.write_bytes(raw)
         if sign_key is not None:
-            sig_env = sign_sbom_bytes(payload.encode("utf-8"), sign_key, artifact_name=output.name)
+            sig_env = sign_sbom_bytes(raw, sign_key, artifact_name=output.name)
             output.with_suffix(output.suffix + ".sig.json").write_text(sig_env, encoding="utf-8")
     else:
         sys.stdout.write(payload)

@@ -1,5 +1,5 @@
 name: "SBOMForge Scan"
-description: "Generate and validate CycloneDX/SPDX SBOMs, run OSV vulnerability checks (third-party only), upload artifacts, and enforce policy gates."
+description: "Generate and schema-validate CycloneDX/SPDX SBOMs, run OSV vulnerability checks (third-party only), upload artifacts, and enforce policy gates (exit 0/3/4/5)."
 author: "SBOMForge"
 
 inputs:
@@ -32,7 +32,7 @@ inputs:
     required: false
     default: "false"
   fail-on:
-    description: "Fail build when findings meet or exceed severity (low|medium|high|critical)"
+    description: "Exit 4 when findings meet or exceed severity (low|medium|high|critical|unknown); license policy exits 5, schema validation exits 3"
     required: false
     default: ""
   config:
@@ -51,6 +51,9 @@ outputs:
   vex-path:
     description: "Path to generated VDR/VEX document"
     value: ${{ inputs.vex-output }}
+  exit-code:
+    description: "SBOMForge CLI exit code (0=ok, 3=schema invalid, 4=vuln threshold, 5=license policy)"
+    value: ${{ steps.scan.outputs.exit-code }}
 
 runs:
   using: "composite"
@@ -85,12 +88,18 @@ runs:
         CFG_PATH: ${{ inputs.config }}
       run: |
         set -euo pipefail
-        ARGS=(scan "$TARGET_PATH" --format "$SBOM_FORMAT" --spec-version "$SPEC_VER" --output "$OUT_FILE" --vex-output "$VEX_FILE")
+        ARGS=(scan "$TARGET_PATH" --format "$SBOM_FORMAT" --output "$OUT_FILE" --vex-output "$VEX_FILE")
+        if [ "$SBOM_FORMAT" = "cyclonedx" ]; then ARGS+=(--spec-version "$SPEC_VER"); fi
         if [ "$CHECK_VULNS" = "true" ]; then ARGS+=(--vulns); fi
         if [ "$OFFLINE" = "true" ]; then ARGS+=(--offline); fi
         if [ -n "$FAIL_ON" ]; then ARGS+=(--fail-on "$FAIL_ON"); fi
         if [ -n "$CFG_PATH" ]; then ARGS+=(--config "$CFG_PATH"); fi
+        set +e
         sbomforge "${ARGS[@]}"
+        RC=$?
+        set -e
+        echo "exit-code=$RC" >> "$GITHUB_OUTPUT"
+        exit "$RC"
 
     - name: Upload SBOM artifact
       if: always()

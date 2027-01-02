@@ -1,6 +1,6 @@
 # SBOMForge Benchmark Report
 
-Generated: `2027-01-02T15:24:14.800118Z` by `scripts/benchmark.py` (`make benchmark`).
+Generated: `2027-01-02T15:52:52.411587Z` by `scripts/benchmark.py` (`make benchmark`).
 
 ## Hardware & Environment
 
@@ -16,13 +16,13 @@ Recall target: **>95%** with lockfiles. Ecosystems without native toolchains ins
 
 | Ecosystem | Ground-Truth Tool | Truth | Found | TP | FP | FN | Precision | Recall | Status |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Python (lockfile: repo uv.lock vs installed .venv) | `importlib.metadata (Python 3.13.7)` | 80 | 81 | 80 | 1 | 0 | 98.8% | 100.0% | measured |
+| Python (lockfile: repo uv.lock vs installed .venv) | `importlib.metadata (Python 3.13.7)` | 82 | 83 | 82 | 1 | 0 | 98.8% | 100.0% | measured |
 | JavaScript/TS (lockfile: package-lock.json v3) | `npm ls --all --json` | 70 | 70 | 70 | 0 | 0 | 100.0% | 100.0% | measured |
 | Go (go.mod + go.sum) | `go list -m -json all` | 1 | 1 | 1 | 0 | 0 | 100.0% | 100.0% | measured |
 | Java (Maven) | — | — | — | — | — | — | — | — | skipped (`mvn` not installed on host) |
 | Java (Gradle) | — | — | — | — | — | — | — | — | skipped (`gradle` not installed on host) |
 | Rust (Cargo) | — | — | — | — | — | — | — | — | skipped (`cargo` not installed on host) |
-| .NET SDK | — | — | — | — | — | — | — | — | skipped (dotnet runtime present, no SDK installed on host) |
+| .NET SDK | — | — | — | — | — | — | — | — | skipped (runtimes only (Microsoft.NETCore.App 6.0.16, Microsoft.NETCore.App 8.0.21); no .NET SDK installed (dotnet restore/list unavailable)) |
 | PHP (Composer) | — | — | — | — | — | — | — | — | skipped (`composer` not installed on host) |
 | Ruby (Bundler) | — | — | — | — | — | — | — | — | skipped (`bundle` not installed on host) |
 
@@ -36,9 +36,9 @@ Target: **<2,000 ms** core scan + generation. Vulnerability lookup (OSV.dev), gi
 
 | Project | Components | Core Scan (ms) | CDX Emit (ms) | CDX Validate (ms) | Scan+Emit (ms) | Scan+Emit+Val (ms) | SPDX Emit+Val (ms) | Valid? | Syft (ms) | Syft # |
 |---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
-| Small (uv_project fixture) | 6 | 732.2 | 2.5 | 3.1 | 734.7 | 737.8 | 21.3 | PASS | 1831.5 | 7 |
-| Medium (synthetic 500-pkg uv.lock + package-lock.json) | 501 | 746.9 | 188.4 | 532.0 | 935.4 | 1467.3 | 396.6 | PASS | 1604.7 | 504 |
-| Large (synthetic 2,000-pkg uv.lock + package-lock.json) | 2001 | 979.4 | 940.6 | 6248.8 | 1920.0 | 8168.9 | 4406.5 | PASS | 2153.4 | 2004 |
+| Small (uv_project fixture) | 6 | 656.7 | 0.4 | 2.9 | 657.1 | 660.0 | 19.0 | PASS | 1724.7 | 7 |
+| Medium (synthetic 500-pkg uv.lock + package-lock.json) | 501 | 686.6 | 11.4 | 366.4 | 698.0 | 1064.5 | 206.9 | PASS | 1288.1 | 504 |
+| Large (synthetic 2,000-pkg uv.lock + package-lock.json) | 2001 | 879.7 | 45.3 | 3930.7 | 925.0 | 4855.7 | 1974.9 | PASS | 2007.5 | 2004 |
 
 ## Separate Phase Timings (Network / External)
 

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
-from cyclonedx.contrib.bom.utils import BomDependencyGraphFlatMerger, BomRefDiscriminator
 from cyclonedx.contrib.license.factories import LicenseFactory
 from cyclonedx.model import (
     ExternalReference,
@@ -23,6 +24,7 @@ from cyclonedx.model.component import Component as CdxComponent
 from cyclonedx.model.component import ComponentScope, ComponentType
 from cyclonedx.model.contact import OrganizationalContact, OrganizationalEntity
 from cyclonedx.model.dependency import Dependency
+from cyclonedx.model.license import LicenseExpression
 from cyclonedx.model.tool import ToolRepository
 from cyclonedx.model.vulnerability import (
     BomTarget,
@@ -73,9 +75,32 @@ _SEVERITY_MAP: dict[Severity, VulnerabilitySeverity] = {
     Severity.UNKNOWN: VulnerabilitySeverity.UNKNOWN,
 }
 
+_SCOPE_JSON_MAP: dict[Scope, str] = {
+    Scope.RUNTIME: "required",
+    Scope.OPTIONAL: "optional",
+    Scope.DEV: "excluded",
+    Scope.TEST: "excluded",
+    Scope.BUILD: "optional",
+}
+
+_HASH_HEX_LEN: dict[str, int] = {
+    "SHA-256": 64,
+    "SHA-512": 128,
+    "SHA-384": 96,
+    "SHA-1": 40,
+    "MD5": 32,
+}
+
+_HEX_RE = re.compile(r"^[0-9a-f]+$")
+
 _SCHEMA_MAP: dict[str, SchemaVersion] = {
     "1.7": SchemaVersion.V1_7,
     "1.6": SchemaVersion.V1_6,
+}
+
+_SCHEMA_URI_MAP: dict[str, str] = {
+    "1.7": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+    "1.6": "http://cyclonedx.org/schema/bom-1.6.schema.json",
 }
 
 
@@ -330,6 +355,268 @@ def _to_cdx_vulnerability(finding: VulnerabilityFinding) -> Vulnerability:
     )
 
 
+def _build_licenses_json(
+    raw_licenses: list[str],
+    factory: LicenseFactory,
+    cache: dict[str, tuple[str, dict[str, Any]] | None],
+) -> list[dict[str, Any]] | None:
+    expr_entry: dict[str, Any] | None = None
+    expr_key: str | None = None
+    disjunctive: dict[tuple[str, str], dict[str, Any]] = {}
+    for lic in raw_licenses:
+        cleaned = lic.strip()
+        if not cleaned or cleaned.upper() == "NOASSERTION":
+            continue
+        if cleaned in cache:
+            parsed = cache[cleaned]
+        else:
+            try:
+                made = factory.make_from_string(cleaned)
+                if isinstance(made, LicenseExpression):
+                    parsed = ("expr", {"expression": made.value})
+                elif getattr(made, "id", None):
+                    parsed = ("id", {"license": {"id": made.id}})
+                else:
+                    parsed = ("name", {"license": {"name": made.name}})
+            except Exception as exc:
+                _logger.debug("Skipping unparseable CycloneDX licence %r: %s", cleaned, exc)
+                parsed = None
+            cache[cleaned] = parsed
+        if parsed is None:
+            continue
+        kind, payload = parsed
+        if kind == "expr":
+            val = payload["expression"]
+            if expr_key is None or val < expr_key:
+                expr_key = val
+                expr_entry = payload
+        else:
+            key = payload["license"].get("id") or payload["license"].get("name") or ""
+            disjunctive[(kind, key)] = payload
+    if expr_entry is not None:
+        return [expr_entry]
+    if not disjunctive:
+        return None
+    return [disjunctive[k] for k in sorted(disjunctive)]
+
+
+def _safe_purl_str(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    try:
+        return PackageURL.from_string(raw).to_string()
+    except ValueError:
+        return None
+
+
+def _make_cdx_component_dict(
+    comp: Component,
+    factory: LicenseFactory,
+    spec_version: str,
+    *,
+    is_root: bool = False,
+    license_cache: dict[str, tuple[str, dict[str, Any]] | None],
+) -> dict[str, Any]:
+    d: dict[str, Any] = {
+        "bom-ref": comp.key,
+        "name": comp.name,
+        "type": "application" if is_root else "library",
+    }
+    if comp.description:
+        d["description"] = comp.description
+
+    ext_refs: dict[tuple[str, str], dict[str, str]] = {}
+    if comp.homepage and comp.homepage.startswith(("http://", "https://")):
+        try:
+            url = str(XsUri(comp.homepage))
+            ext_refs[("website", url)] = {"type": "website", "url": url}
+        except Exception as exc:
+            _logger.debug("Skipping invalid homepage URI %r: %s", comp.homepage, exc)
+    if comp.download_url and comp.download_url.startswith(("http://", "https://")):
+        try:
+            url = str(XsUri(comp.download_url))
+            ext_refs[("distribution", url)] = {"type": "distribution", "url": url}
+        except Exception as exc:
+            _logger.debug("Skipping invalid download URI %r: %s", comp.download_url, exc)
+    if is_root and comp.properties.get("git_remote", "").startswith(("http://", "https://")):
+        try:
+            url = str(XsUri(comp.properties["git_remote"]))
+            ext_refs[("vcs", url)] = {"type": "vcs", "url": url}
+        except Exception as exc:
+            _logger.debug("Skipping invalid VCS URI %r: %s", comp.properties["git_remote"], exc)
+    if ext_refs:
+        d["externalReferences"] = [ext_refs[k] for k in sorted(ext_refs)]
+
+    if comp.namespace:
+        d["group"] = comp.namespace
+
+    if comp.hashes:
+        hashes: dict[tuple[str, str], dict[str, str]] = {}
+        for h in comp.hashes:
+            alg = h.algorithm.upper()
+            if alg in _HASH_ALG_MAP and h.value:
+                val = h.value.lower()
+                if len(val) == _HASH_HEX_LEN[alg] and _HEX_RE.match(val):
+                    hashes[(alg, val)] = {"alg": alg, "content": val}
+                else:
+                    try:
+                        ht = HashType(alg=_HASH_ALG_MAP[alg], content=val)
+                        hashes[(alg, ht.content)] = {"alg": alg, "content": ht.content}
+                    except ValueError:
+                        continue
+        if hashes:
+            d["hashes"] = [hashes[k] for k in sorted(hashes)]
+
+    if spec_version == "1.7":
+        d["isExternal"] = comp.origin == Origin.THIRD_PARTY
+
+    licenses = _build_licenses_json(comp.licenses, factory, license_cache)
+    if licenses:
+        d["licenses"] = licenses
+
+    prop_pairs: set[tuple[str, str]] = {
+        ("sbomforge:origin", comp.origin.value),
+        ("sbomforge:ecosystem", comp.ecosystem),
+        ("sbomforge:confidence", comp.confidence.value),
+        ("sbomforge:incomplete", "true" if comp.incomplete else "false"),
+    }
+    if comp.is_direct is not None:
+        prop_pairs.add(("sbomforge:direct", "true" if comp.is_direct else "false"))
+    if comp.version_constraint:
+        prop_pairs.add(("sbomforge:version_constraint", comp.version_constraint))
+    for i, ev in enumerate(comp.evidence[:10]):
+        summary = f"{ev.method}:{ev.file}" + (f":{ev.line}" if ev.line else "")
+        prop_pairs.add((f"sbomforge:evidence:{i}", summary))
+    for k, v in comp.properties.items():
+        prop_pairs.add((f"sbomforge:{k}", str(v)))
+    d["properties"] = [{"name": n, "value": v} for n, v in sorted(prop_pairs)]
+
+    purl_str = _safe_purl_str(comp.purl)
+    if purl_str:
+        d["purl"] = purl_str
+
+    if not is_root:
+        scope_val = _SCOPE_JSON_MAP.get(comp.scope)
+        if scope_val:
+            d["scope"] = scope_val
+
+    if comp.supplier and comp.supplier.upper() != "NOASSERTION":
+        d["supplier"] = {"name": comp.supplier}
+
+    if comp.version:
+        d["version"] = comp.version
+
+    return d
+
+
+def _build_cyclonedx_json_dict(
+    scan: ScanResult,
+    *,
+    spec_version: str,
+    include_vulnerabilities: bool,
+) -> dict[str, Any]:
+    sv = _SCHEMA_MAP[spec_version]
+    factory = LicenseFactory()
+    license_cache: dict[str, tuple[str, dict[str, Any]] | None] = {}
+
+    meta_props: set[tuple[str, str]] = {
+        ("sbomforge:incomplete", "true" if scan.metadata.incomplete else "false"),
+        ("sbomforge:deep_mode", "true" if scan.metadata.deep_mode else "false"),
+    }
+    if scan.metadata.git.commit:
+        meta_props.add(("sbomforge:git_commit", scan.metadata.git.commit))
+    if scan.metadata.git.branch:
+        meta_props.add(("sbomforge:git_branch", scan.metadata.git.branch))
+    if scan.metadata.ecosystems_detected:
+        meta_props.add(("sbomforge:ecosystems", ",".join(scan.metadata.ecosystems_detected)))
+    if scan.metadata.manifests_only:
+        meta_props.add(("sbomforge:manifests_only", ",".join(scan.metadata.manifests_only)))
+
+    tool_dict: dict[str, str] = {"name": scan.metadata.tool_name, "type": "application"}
+    if scan.metadata.tool_version:
+        tool_dict["version"] = scan.metadata.tool_version
+
+    root_dict = _make_cdx_component_dict(
+        scan.root_component,
+        factory,
+        spec_version,
+        is_root=True,
+        license_cache=license_cache,
+    )
+    metadata: dict[str, Any] = {}
+    if scan.metadata.author:
+        metadata["authors"] = [{"name": scan.metadata.author}]
+    metadata["component"] = root_dict
+    metadata["properties"] = [{"name": n, "value": v} for n, v in sorted(meta_props)]
+    if scan.metadata.supplier and scan.metadata.supplier.upper() != "NOASSERTION":
+        metadata["supplier"] = {"name": scan.metadata.supplier}
+    metadata["timestamp"] = _parse_iso_dt(scan.metadata.timestamp).isoformat()
+    metadata["tools"] = {"components": [tool_dict]}
+
+    used_refs: set[str] = {scan.root_component.key}
+    comp_dicts: list[dict[str, Any]] = []
+    valid_refs: set[str] = {scan.root_component.key}
+    for comp in scan.components:
+        cd = _make_cdx_component_dict(
+            comp,
+            factory,
+            spec_version,
+            is_root=False,
+            license_cache=license_cache,
+        )
+        if comp.key in used_refs:
+            alt = f"{comp.key}#{len(used_refs)}"
+            while alt in used_refs:
+                alt = f"{alt}_"
+            cd["bom-ref"] = alt
+            used_refs.add(alt)
+        else:
+            used_refs.add(comp.key)
+            valid_refs.add(comp.key)
+        comp_dicts.append(cd)
+
+    comp_dicts.sort(
+        key=lambda c: (
+            c.get("type", ""),
+            c.get("group", ""),
+            c.get("name", ""),
+            c.get("version", ""),
+            c.get("bom-ref", ""),
+        )
+    )
+
+    deps_map: dict[str, set[str]] = {}
+    for edge in scan.edges:
+        if edge.parent in valid_refs and edge.child in valid_refs:
+            deps_map.setdefault(edge.parent, set()).add(edge.child)
+
+    dependencies: list[dict[str, Any]] = []
+    for ref in sorted(valid_refs):
+        children = deps_map.get(ref)
+        if children:
+            dependencies.append({"ref": ref, "dependsOn": sorted(children)})
+        else:
+            dependencies.append({"ref": ref})
+
+    bom_dict: dict[str, Any] = {
+        "$schema": _SCHEMA_URI_MAP[spec_version],
+        "bomFormat": "CycloneDX",
+        "specVersion": spec_version,
+        "serialNumber": f"urn:uuid:{uuid.uuid4()}",
+        "version": 1,
+        "metadata": metadata,
+        "components": comp_dicts,
+        "dependencies": dependencies,
+    }
+    if include_vulnerabilities and scan.vulnerabilities.findings:
+        view_cls = SCHEMA_VERSIONS[sv]
+        bom_dict["vulnerabilities"] = [
+            json.loads(_to_cdx_vulnerability(f).as_json(view_=view_cls))  # type: ignore[attr-defined]
+            for f in scan.vulnerabilities.findings
+        ]
+    return bom_dict
+
+
 def emit_cyclonedx(
     scan: ScanResult,
     *,
@@ -338,25 +625,23 @@ def emit_cyclonedx(
     include_vulnerabilities: bool = False,
     indent: int = 2,
 ) -> str:
-    """Serialize ScanResult as CycloneDX JSON or XML (skips deprecated O(N^2) bom.validate when graph is complete)."""
-    bom = build_cyclonedx_bom(
+    """Serialize ScanResult as CycloneDX JSON or XML."""
+    if spec_version not in _SCHEMA_MAP:
+        raise ValueError(f"Unsupported CycloneDX spec version: {spec_version} (expected 1.6 or 1.7)")
+    if output_format.lower() == "xml":
+        bom = build_cyclonedx_bom(
+            scan,
+            spec_version=spec_version,
+            include_vulnerabilities=include_vulnerabilities,
+        )
+        outputter = make_outputter(bom, OutputFormat.XML, _SCHEMA_MAP[spec_version])
+        return outputter.output_as_string(indent=indent)
+    bom_dict = _build_cyclonedx_json_dict(
         scan,
         spec_version=spec_version,
         include_vulnerabilities=include_vulnerabilities,
     )
-    sv = _SCHEMA_MAP[spec_version]
-    if output_format.lower() == "xml":
-        outputter = make_outputter(bom, OutputFormat.XML, sv)
-        return outputter.output_as_string(indent=indent)
-    outputter = make_outputter(bom, OutputFormat.JSON, sv)
-    # build_cyclonedx_bom already emits one Dependency entry per component in O(N + E),
-    # so bypass cyclonedx-python-lib's deprecated O(N^2) bom.validate() -> register_dependency() scan.
-    with BomRefDiscriminator.from_bom(bom), BomDependencyGraphFlatMerger(bom):
-        bom_json = json.loads(bom.as_json(view_=SCHEMA_VERSIONS[sv]))  # type: ignore[attr-defined]
-    bom_json["$schema"] = outputter._get_schema_uri()  # noqa: SLF001
-    bom_json["bomFormat"] = "CycloneDX"
-    bom_json["specVersion"] = sv.to_version()
-    return json.dumps(bom_json, indent=indent)
+    return json.dumps(bom_dict, indent=indent)
 
 
 def emit_cyclonedx_vex(

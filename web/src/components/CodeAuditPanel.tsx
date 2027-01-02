@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Code2, Loader2, Sparkles } from 'lucide-react';
 import {
   draftFindingPatch,
@@ -46,6 +46,12 @@ export function CodeInspectorPanel({
   availableModels: string[];
   onReport?: (report: CodeAuditReport) => void;
 }) {
+  const idPrefix = useId();
+  const langId = `${idPrefix}-lang`;
+  const fileId = `${idPrefix}-file`;
+  const modelId = `${idPrefix}-model`;
+  const codeId = `${idPrefix}-code`;
+
   const [open, setOpen] = useState(true);
   const [language, setLanguage] = useState('auto');
   const [filename, setFilename] = useState('');
@@ -108,8 +114,9 @@ export function CodeInspectorPanel({
         <form onSubmit={onSubmit} className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Language</label>
+              <label htmlFor={langId} className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Language</label>
               <select
+                id={langId}
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
                 className="input h-8 w-full truncate rounded-[4px] px-2.5 py-0 font-mono text-[11px]"
@@ -120,8 +127,9 @@ export function CodeInspectorPanel({
               </select>
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Filename (Optional)</label>
+              <label htmlFor={fileId} className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Filename (Optional)</label>
               <input
+                id={fileId}
                 type="text"
                 value={filename}
                 onChange={(e) => setFilename(e.target.value)}
@@ -130,8 +138,9 @@ export function CodeInspectorPanel({
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">AI Model (Optional)</label>
+              <label htmlFor={modelId} className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">AI Model (Optional)</label>
               <select
+                id={modelId}
                 value={activeModel}
                 onChange={(e) => setModel(e.target.value)}
                 disabled={availableModels.length === 0}
@@ -148,7 +157,9 @@ export function CodeInspectorPanel({
             </div>
           </div>
 
+          <label htmlFor={codeId} className="sr-only">Source code to analyze</label>
           <textarea
+            id={codeId}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             rows={7}

@@ -7,6 +7,8 @@ import json
 import tomllib
 from pathlib import Path
 
+from defusedxml import ElementTree as SafeET
+
 from sbomforge_core.config import SbomForgeConfig
 from sbomforge_core.models import (
     Component,
@@ -73,6 +75,28 @@ def _read_manifest_identity(path: Path) -> tuple[str | None, str | None, str]:
             )
         except Exception:
             return (None, None, "cargo")
+    if path.name == "pom.xml":
+        try:
+            root = SafeET.parse(path).getroot()
+            if root is None:
+                return (None, None, "maven")
+            aid: str | None = None
+            ver: str | None = None
+            parent_ver: str | None = None
+            for child in root:
+                tag = child.tag.rsplit("}", 1)[-1] if "}" in child.tag else child.tag
+                if tag == "artifactId" and child.text and child.text.strip():
+                    aid = child.text.strip()
+                elif tag == "version" and child.text and child.text.strip():
+                    ver = child.text.strip()
+                elif tag == "parent":
+                    for pchild in child:
+                        ptag = pchild.tag.rsplit("}", 1)[-1] if "}" in pchild.tag else pchild.tag
+                        if ptag == "version" and pchild.text and pchild.text.strip():
+                            parent_ver = pchild.text.strip()
+            return (aid, ver or parent_ver, "maven")
+        except Exception:
+            return (None, None, "maven")
     return (None, None, "generic")
 
 

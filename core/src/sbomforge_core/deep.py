@@ -68,7 +68,17 @@ def run_deep_resolution(project_root: Path, *, timeout_sec: int = 60) -> tuple[l
                                 idx += 1
                             if idx >= len(raw):
                                 break
-                            obj, idx = dec.raw_decode(raw, idx)
+                            try:
+                                obj, idx = dec.raw_decode(raw, idx)
+                            except json.JSONDecodeError as exc:
+                                issues.append(
+                                    CompletenessIssue(
+                                        file="go.mod",
+                                        ecosystem="golang",
+                                        reason=f"--deep go list returned malformed JSON: {exc}",
+                                    )
+                                )
+                                break
                             if obj.get("Main") or not obj.get("Path") or not obj.get("Version"):
                                 continue
                             mod_path = str(obj["Path"])

@@ -559,15 +559,75 @@ class PnpmLockParser(ParserPlugin):
         ns, name = _split_npm_name(k)
         return ns, name, None
 
+    @staticmethod
+    def _load_merged_yaml(raw_text: str) -> dict[str, dict[object, object]] | None:
+        """Load and merge one or more YAML documents (pnpm v9+ emits multiple `---` docs)."""
+        packages: dict[object, object] = {}
+        snapshots: dict[object, dict[object, object]] = {}
+        importers: dict[object, dict[object, object]] = {}
+        saw_dict = False
+
+        for doc in yaml.safe_load_all(raw_text):
+            if not isinstance(doc, dict):
+                continue
+            saw_dict = True
+
+            doc_packages = doc.get("packages")
+            if isinstance(doc_packages, dict):
+                packages.update(doc_packages)
+
+            doc_snapshots = doc.get("snapshots")
+            if isinstance(doc_snapshots, dict):
+                for snap_id, snap_meta in doc_snapshots.items():
+                    if not isinstance(snap_meta, dict):
+                        continue
+                    existing_snap = snapshots.get(snap_id)
+                    if existing_snap is None:
+                        snapshots[snap_id] = dict(snap_meta)
+                        continue
+                    for k, v in snap_meta.items():
+                        prev = existing_snap.get(k)
+                        if isinstance(v, dict) and isinstance(prev, dict):
+                            merged_nested = dict(prev)
+                            merged_nested.update(v)
+                            existing_snap[k] = merged_nested
+                        else:
+                            existing_snap[k] = v
+
+            doc_importers = doc.get("importers")
+            if isinstance(doc_importers, dict):
+                for imp_path, imp_meta in doc_importers.items():
+                    if not isinstance(imp_meta, dict):
+                        continue
+                    existing_imp = importers.setdefault(imp_path, {})
+                    for sec, sec_val in imp_meta.items():
+                        prev_sec = existing_imp.get(sec)
+                        if isinstance(sec_val, dict) and isinstance(prev_sec, dict):
+                            merged_sec = dict(prev_sec)
+                            merged_sec.update(sec_val)
+                            existing_imp[sec] = merged_sec
+                        elif isinstance(sec_val, dict):
+                            existing_imp[sec] = dict(sec_val)
+                        else:
+                            existing_imp[sec] = sec_val
+
+        if not saw_dict:
+            return None
+        return {
+            "packages": packages,
+            "snapshots": snapshots,
+            "importers": importers,
+        }
+
     def parse(self, ctx: ParseContext) -> ParseResult:
         result = ParseResult(ecosystem="npm", is_lockfile=True)
-        data = yaml.safe_load(ctx.file_path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
+        data = self._load_merged_yaml(ctx.file_path.read_text(encoding="utf-8"))
+        if data is None:
             return result
 
-        packages = data.get("packages") or {}
-        snapshots = data.get("snapshots") or {}
-        importers = data.get("importers") or {}
+        packages = data["packages"]
+        snapshots = data["snapshots"]
+        importers = data["importers"]
 
         key_by_pkg_id: dict[str, str] = {}
         comp_by_key: dict[str, Component] = {}
@@ -648,6 +708,8 @@ class PnpmLockParser(ParserPlugin):
                     ("dependencies", Scope.RUNTIME),
                     ("optionalDependencies", Scope.OPTIONAL),
                     ("devDependencies", Scope.DEV),
+                    ("packageManagerDependencies", Scope.DEV),
+                    ("configDependencies", Scope.DEV),
                 ):
                     deps = imp.get(sec)
                     if not isinstance(deps, dict):

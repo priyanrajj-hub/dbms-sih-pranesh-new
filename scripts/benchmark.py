@@ -350,7 +350,16 @@ def _check_missing_toolchains() -> list[dict[str, str]]:
         if binary == "dotnet" and found:
             sdks = _run_cmd([found, "--list-sdks"], REPO_ROOT)
             if not sdks.stdout.strip():
-                out.append({"ecosystem": label, "status": "skipped", "reason": "dotnet runtime present, no SDK installed on host"})
+                rt = _run_cmd([found, "--list-runtimes"], REPO_ROOT)
+                rt_list = ", ".join(
+                    " ".join(ln.split()[:2]) for ln in rt.stdout.splitlines() if ln.strip()
+                )
+                detail = f"runtimes only ({rt_list})" if rt_list else "runtime only"
+                out.append({
+                    "ecosystem": label,
+                    "status": "skipped",
+                    "reason": f"{detail}; no .NET SDK installed (dotnet restore/list unavailable)",
+                })
             continue
         if not found:
             out.append({"ecosystem": label, "status": "skipped", "reason": f"`{binary}` not installed on host"})

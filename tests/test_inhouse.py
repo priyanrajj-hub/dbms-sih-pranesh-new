@@ -3,7 +3,9 @@
 import zipfile
 from pathlib import Path
 
-from sbomforge_core.models import Confidence, Origin
+from sbomforge_core.config import SbomForgeConfig
+from sbomforge_core.inhouse.first_party import detect_first_party_modules
+from sbomforge_core.models import Confidence, GitInfo, Origin
 from sbomforge_core.scanner import scan_project
 
 
@@ -111,3 +113,41 @@ def test_inhouse_modules_ast_imports_and_vendored(tmp_path: Path) -> None:
     assert jar_comp.version == "1.15"
     assert jar_comp.purl == "pkg:maven/commons-codec/commons-codec@1.15"
     assert jar_comp.evidence[0].method == "jar_metadata"
+
+
+def test_first_party_pom_xml_identity_and_namespace_strip(tmp_path: Path) -> None:
+    svc_ns = tmp_path / "services" / "billing"
+    svc_ns.mkdir(parents=True)
+    pom_ns = svc_ns / "pom.xml"
+    pom_ns.write_text(
+        '<project xmlns="http://maven.apache.org/POM/4.0.0">'
+        "<artifactId>billing-svc</artifactId>"
+        "<version>2.3.1</version>"
+        "</project>",
+        encoding="utf-8",
+    )
+
+    svc_parent = tmp_path / "services" / "orders"
+    svc_parent.mkdir(parents=True)
+    pom_parent = svc_parent / "pom.xml"
+    pom_parent.write_text(
+        '<project xmlns="http://maven.apache.org/POM/4.0.0">'
+        "<parent><groupId>com.acme</groupId><artifactId>root</artifactId><version>4.0.0</version></parent>"
+        "<artifactId>orders-svc</artifactId>"
+        "</project>",
+        encoding="utf-8",
+    )
+
+    svc_bad = tmp_path / "modules" / "broken-java"
+    svc_bad.mkdir(parents=True)
+    pom_bad = svc_bad / "pom.xml"
+    pom_bad.write_text("<project><broken", encoding="utf-8")
+
+    found = detect_first_party_modules(tmp_path, [pom_ns, pom_parent, pom_bad], SbomForgeConfig(), GitInfo())
+    by_name = {c.name: c for c in found}
+    assert set(by_name) == {"billing-svc", "orders-svc", "broken-java"}
+    assert by_name["billing-svc"].ecosystem == "maven"
+    assert by_name["billing-svc"].version == "2.3.1"
+    assert by_name["orders-svc"].ecosystem == "maven"
+    assert by_name["orders-svc"].version == "4.0.0"
+    assert by_name["broken-java"].ecosystem == "maven"

@@ -76,3 +76,92 @@ def test_pnpm_v9_parser() -> None:
     assert by_name["chalk"].scope == Scope.RUNTIME
     assert by_name["eslint"].scope == Scope.DEV
     assert (by_name["chalk"].key, by_name["ansi-styles"].key) in {(e.parent, e.child) for e in scan.edges}
+
+
+def test_pnpm_v9_multidoc_lockfile(tmp_path: Path) -> None:
+    lockfile = tmp_path / "pnpm-lock.yaml"
+    lockfile.write_text(
+        """---
+lockfileVersion: '9.0'
+
+importers:
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.31.0
+        version: 12.31.0
+
+packages:
+  '@pnpm/exe.win32-x64@12.31.0':
+    resolution: {integrity: sha512-aaa==}
+  pnpm@12.31.0:
+    resolution: {integrity: sha512-bbb==}
+
+snapshots:
+  '@pnpm/exe.win32-x64@12.31.0':
+    optional: true
+  pnpm@12.31.0:
+    optionalDependencies:
+      '@pnpm/exe.win32-x64': 12.31.0
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+
+importers:
+  .:
+    dependencies:
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      vite:
+        specifier: 8.4.6
+        version: 8.4.6
+
+packages:
+  react@19.3.1:
+    resolution: {integrity: sha512-ccc==}
+  react-dom@19.3.1:
+    resolution: {integrity: sha512-ddd==}
+  scheduler@0.28.0:
+    resolution: {integrity: sha512-eee==}
+  vite@8.4.6:
+    resolution: {integrity: sha512-fff==}
+    dev: true
+
+snapshots:
+  react@19.3.1: {}
+  react-dom@19.3.1(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      scheduler: 0.28.0
+  scheduler@0.28.0: {}
+  vite@8.4.6: {}
+---
+""",
+        encoding="utf-8",
+    )
+
+    scan = scan_project(tmp_path)
+    by_name = {f"{c.namespace}/{c.name}" if c.namespace else c.name: c for c in scan.components}
+
+    assert scan.metadata.incomplete is False
+    assert scan.metadata.completeness_issues == []
+    assert "pnpm-lock.yaml" in scan.metadata.lockfiles_used
+    assert set(by_name) == {"pnpm", "@pnpm/exe.win32-x64", "react", "react-dom", "scheduler", "vite"}
+
+    assert by_name["pnpm"].version == "12.31.0"
+    assert by_name["pnpm"].is_direct is True
+    assert by_name["react-dom"].is_direct is True
+    assert by_name["vite"].is_direct is True
+    assert by_name["vite"].scope == Scope.DEV
+    assert by_name["scheduler"].is_direct is False
+
+    edge_pairs = {(e.parent, e.child) for e in scan.edges}
+    assert (by_name["pnpm"].key, by_name["@pnpm/exe.win32-x64"].key) in edge_pairs
+    assert (by_name["react-dom"].key, by_name["scheduler"].key) in edge_pairs
+    assert (by_name["react-dom"].key, by_name["react"].key) in edge_pairs

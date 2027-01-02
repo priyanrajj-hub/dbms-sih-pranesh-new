@@ -93,10 +93,11 @@ sbomforge db clear-cache --expired-only
 ## Benchmarks & Limitations
 
 - Full measured report (hardware, ground-truth recall/precision, warm-start timings, Syft `v1.58.0` comparison): [docs/BENCHMARK.md](docs/BENCHMARK.md).
-  - **Python** (`uv.lock` vs installed `.venv`): **100.0% recall** (80/80), **98.8% precision**.
+  - **Python** (`uv.lock` vs installed `.venv`): **100.0% recall** (82/82), **98.8% precision**.
   - **JavaScript/TS** (`package-lock.json` v3 vs `npm ls --all --json`): **100.0% recall** (70/70), **100.0% precision**.
   - **Go** (`go.mod` + `go.sum` vs `go list -m -json all`): **100.0% recall** (1/1), **100.0% precision**.
-  - **Warm scan + CycloneDX emit:** Small (6) **734.7 ms** (includes `run_sast=True` subprocesses), Medium (501) **935.4 ms**, Large (2,001) **1,920.0 ms** (**< 2 s target met**; isolated `run_sast=False` median: **1,099.5 ms**). With strict official schema validation: **737.8 ms** / **1,467.3 ms** / **8,168.9 ms** (vs Syft `v1.58.0`: 1,831.5 / 1,604.7 / 2,153.4 ms). See [autoresearch/results.tsv](autoresearch/results.tsv).
+  - **Warm scan + CycloneDX emit:** Small (6) **657.1 ms** (includes `run_sast=True` subprocesses), Medium (501) **698.0 ms**, Large (2,001) **925.0 ms** (**< 2 s target met** with >1.0 s headroom; CDX emit **45.3 ms**; isolated `run_sast=False` median: **205.9 ms**). SPDX 2.3 Emit+Validate: **19.0 ms** / **206.9 ms** / **1,974.9 ms**. With strict CDX official schema validation: **660.0 ms** / **1,064.5 ms** / **4,855.7 ms** (vs Syft `v1.58.0`: 1,724.7 / 1,288.1 / 2,007.5 ms). See [autoresearch/results.tsv](autoresearch/results.tsv).
+- Full NTRO SIH1449 traceability matrix & Figma wireframe spec: [docs/SIH1449_COMPLIANCE.md](docs/SIH1449_COMPLIANCE.md) · Live Figma deck: [SBOMForge — SIH1449 Architecture & UI Kit](https://www.figma.com/design/i9e2Xbvkhn9UFQv9ZdNzux).
 - Known unmanaged-code and toolchain gaps: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 - Detailed docs: [Architecture](docs/ARCHITECTURE.md) · [CLI](docs/CLI.md) · [API](docs/API.md) · [Demo Script](docs/DEMO.md) · [MCP Setup](docs/MCP_SETUP.md).
 - Self-generated SBOMs of SBOMForge itself: `docs/self-sbom/`.

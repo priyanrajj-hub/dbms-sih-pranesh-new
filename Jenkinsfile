@@ -1,4 +1,5 @@
-// Declarative Jenkins pipeline for SBOMForge (pinned image; zero Trivy usage)
+// Declarative Jenkins pipeline for SBOMForge (pinned image; zero Trivy / CVE-2026-33634)
+// CLI exit codes: 0=ok, 1=error, 2=usage, 3=schema invalid, 4=--fail-on threshold, 5=license policy
 pipeline {
   agent {
     docker {
@@ -39,11 +40,13 @@ pipeline {
             VULN_FLAG="--vulns"
           fi
           GATE_RC=0
+          SPDX_RC=0
           sbomforge scan . --format cyclonedx --spec-version 1.7 --output "${SBOM_OUT}" --vex-output "${VEX_OUT}" ${VULN_FLAG} --fail-on "${FAIL_ON_SEVERITY}" || GATE_RC=$?
-          sbomforge scan . --format spdx --output "${SPDX_OUT}"
-          sbomforge validate "${SBOM_OUT}"
-          sbomforge validate "${SPDX_OUT}"
-          exit "${GATE_RC}"
+          sbomforge scan . --format spdx --output "${SPDX_OUT}" || SPDX_RC=$?
+          if [ -f "${SBOM_OUT}" ] || [ "${GATE_RC}" -eq 0 ]; then sbomforge validate "${SBOM_OUT}"; fi
+          if [ -f "${SPDX_OUT}" ] || [ "${SPDX_RC}" -eq 0 ]; then sbomforge validate "${SPDX_OUT}"; fi
+          if [ "${GATE_RC}" -ne 0 ]; then exit "${GATE_RC}"; fi
+          exit "${SPDX_RC}"
         '''
       }
     }

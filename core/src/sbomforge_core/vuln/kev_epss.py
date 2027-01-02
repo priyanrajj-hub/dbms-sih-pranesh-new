@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from contextlib import closing, nullcontext
 
 import httpx
 
@@ -30,7 +31,7 @@ def _collect_cves(summary: VulnerabilitySummary) -> dict[str, list[int]]:
 
 
 def _load_kev_map(
-    client: httpx.Client,
+    client: httpx.Client | None,
     *,
     storage: Storage | None,
     offline: bool,
@@ -42,7 +43,7 @@ def _load_kev_map(
             payload, _ = cached
             if isinstance(payload, dict) and isinstance(payload.get("cves"), dict):
                 return {str(k): str(v) for k, v in payload["cves"].items()}
-    if offline:
+    if offline or client is None:
         return {}
     try:
         resp = client.get(CISA_KEV_URL)
@@ -79,16 +80,15 @@ def enrich_kev_epss(
     if not cve_map:
         return {"cves_seen": 0, "kev_hits": 0, "epss_hits": 0}
 
-    owns_client = False
-    client = http_client
-    if client is None and not offline:
-        client = httpx.Client(timeout=timeout_sec)
-        owns_client = True
-
     kev_hits = 0
     epss_hits = 0
-    try:
-        kev_map = _load_kev_map(client, storage=storage, offline=offline) if client is not None else _load_kev_map(httpx.Client(), storage=storage, offline=True)
+    client_ctx = (
+        closing(httpx.Client(timeout=timeout_sec))
+        if http_client is None and not offline
+        else nullcontext(http_client)
+    )
+    with client_ctx as client:
+        kev_map = _load_kev_map(client, storage=storage, offline=offline)
         for cve, indices in cve_map.items():
             if cve in kev_map:
                 for i in indices:
@@ -118,8 +118,5 @@ def enrich_kev_epss(
                         epss_hits += 1
                 except Exception as exc:
                     _logger.warning("EPSS lookup failed: %s", exc)
-    finally:
-        if owns_client and client is not None:
-            client.close()
 
     return {"cves_seen": len(cve_map), "kev_hits": kev_hits, "epss_hits": epss_hits}

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import httpx
+import pytest
 from typer.testing import CliRunner
 
 from sbomforge_cli.main import EXIT_LICENSE_POLICY, EXIT_VULN_THRESHOLD, app
@@ -18,12 +19,15 @@ from sbomforge_core.models import (
     ScanMetadata,
     ScanResult,
     Severity,
+    VulnerabilityFinding,
+    VulnerabilitySummary,
     VulnStatus,
 )
 from sbomforge_core.policy import evaluate_policy
 from sbomforge_core.scanner import scan_project
 from sbomforge_core.storage import Storage
 from sbomforge_core.validate import validate_cyclonedx_json
+from sbomforge_core.vuln.kev_epss import enrich_kev_epss
 from sbomforge_core.vuln.osv import check_vulnerabilities_osv
 
 UV_FIXTURE = Path(__file__).parent / "fixtures" / "python" / "uv_project"
@@ -178,3 +182,23 @@ def test_cross_format_sbom_diff_and_signing(tmp_path: Path) -> None:
     env = sign_sbom_bytes(payload, priv, artifact_name="a.cdx.json")
     assert verify_sbom_bytes(payload, env, pub) is True
     assert verify_sbom_bytes(payload + b" ", env, pub) is False
+
+
+def test_kev_epss_offline_does_not_instantiate_http_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_client(*_a: object, **_kw: object) -> None:
+        raise AssertionError("httpx.Client must not be constructed in offline mode")
+
+    monkeypatch.setattr("sbomforge_core.vuln.kev_epss.httpx.Client", fail_client)
+    summary = VulnerabilitySummary(
+        findings=[
+            VulnerabilityFinding(
+                id="CVE-2025-99999",
+                component_key="pypi:demo@1.0.0",
+                component_name="demo",
+                component_version="1.0.0",
+                severity=Severity.HIGH,
+            )
+        ]
+    )
+    res = enrich_kev_epss(summary, offline=True)
+    assert res == {"cves_seen": 1, "kev_hits": 0, "epss_hits": 0}

@@ -27,11 +27,11 @@ const ECOSYSTEMS = [
 
 export function LandingPage() {
   return (
-    <div className="space-y-14">
+    <div className="min-w-0 space-y-14">
       <section className="grid gap-10 border-b border-[var(--border)] pb-12 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-            SIH1449 / NTRO Smart Automation
+            SIH1449 · SAH/2023/S-3/0004 / NTRO Smart Automation
           </div>
           <h1 className="max-w-2xl text-3xl font-semibold leading-[1.12] tracking-[-0.025em] sm:text-[44px]">
             Software bills of materials for third-party and in-house code.
@@ -63,32 +63,39 @@ export function LandingPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-5">
-          <div className="overflow-hidden rounded-[6px] border border-[var(--border-strong)] bg-[var(--code-bg)] text-[var(--code-ink)]">
-            <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2">
-              <span className="font-mono text-[11px] text-white/60">cli — quickstart</span>
+        <div className="min-w-0 lg:col-span-5">
+          <div className="min-w-0 overflow-hidden rounded-[6px] border border-[var(--border-strong)] bg-[var(--code-bg)] text-[var(--code-ink)]">
+            <div className="flex min-w-0 items-center justify-between gap-2 border-b border-white/10 px-3.5 py-2">
+              <span className="truncate font-mono text-[11px] text-white/60">cli — quickstart</span>
               <CopyButton
                 text={CLI_SNIPPET}
                 label="Copy"
                 className="!border-white/15 !bg-white/5 !text-white/80 hover:!border-white/30 hover:!text-white"
               />
             </div>
-            <pre className="overflow-x-auto p-4 text-[12px] leading-[1.6]">{CLI_SNIPPET}</pre>
+            <pre className="w-full max-w-full overflow-x-auto p-4 text-[12px] leading-[1.6]">{CLI_SNIPPET}</pre>
           </div>
-          <div className="mt-3 grid grid-cols-3 border-t border-[var(--border)] pt-3 font-mono text-[11px]">
-            <div>
+          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--border)] pt-3 font-mono text-[11px]">
+            <div className="min-w-0">
               <div className="text-[var(--ink-muted)]">Formats</div>
               <div className="mt-0.5 text-[var(--ink)]">CDX 1.7/1.6 · SPDX 2.3</div>
             </div>
-            <div>
+            <div className="min-w-0">
+              <div className="text-[var(--ink-muted)]">Signing &amp; exec</div>
+              <div className="mt-0.5 text-[var(--ink)]">Ed25519 · static only</div>
+            </div>
+            <div className="min-w-0">
               <div className="text-[var(--ink-muted)]">Advisories</div>
               <div className="mt-0.5 text-[var(--ink)]">OSV.dev / VEX</div>
             </div>
-            <div>
-              <div className="text-[var(--ink-muted)]">Default exec</div>
-              <div className="mt-0.5 text-[var(--ink)]">Static only</div>
+            <div className="min-w-0">
+              <div className="text-[var(--ink-muted)]">Target &lt;2s</div>
+              <div className="mt-0.5 text-[var(--ink)]">925 ms · 206 ms no-SAST</div>
             </div>
           </div>
+          <p className="mt-2 font-mono text-[10px] leading-relaxed text-[var(--ink-muted)]">
+            Measured: 2,001 deps, warm offline scan + CDX emit (see <code className="text-[var(--ink-secondary)]">docs/BENCHMARK.md</code>).
+          </p>
         </div>
       </section>
 
@@ -110,7 +117,7 @@ export function LandingPage() {
             desc: 'Validates JSON, XML, and tag-value output before returning, audits all 7 NTIA minimum elements without invented values, and exposes exit codes for CI.',
           },
         ].map((item) => (
-          <div key={item.idx} className="border-t border-[var(--ink)] pt-4">
+          <div key={item.idx} className="min-w-0 border-t border-[var(--ink)] pt-4">
             <div className="font-mono text-[11px] text-[var(--ink-muted)]">{item.idx}</div>
             <h2 className="mt-2 text-[15px] font-semibold tracking-tight">{item.title}</h2>
             <p className="mt-2 text-[13px] leading-relaxed text-[var(--ink-secondary)]">{item.desc}</p>
@@ -118,14 +125,14 @@ export function LandingPage() {
         ))}
       </section>
 
-      <section className="space-y-4">
+      <section className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[15px] font-semibold tracking-tight">Supported ecosystems</h2>
           <span className="font-mono text-[11px] text-[var(--ink-muted)]">
             9 custom parsers · lockfiles preferred · manifest-only flagged incomplete
           </span>
         </div>
-        <div className="panel overflow-x-auto rounded-[6px]">
+        <div className="panel min-w-0 overflow-x-auto rounded-[6px]">
           <table className="min-w-full divide-y divide-[var(--border)] text-left text-[13px]">
             <thead className="bg-[var(--surface-subtle)] font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
               <tr>

@@ -1,4 +1,5 @@
-# GitLab CI example for SBOMForge (pinned images; zero Trivy usage)
+# GitLab CI example for SBOMForge (pinned image; zero Trivy / CVE-2026-33634)
+# CLI exit codes: 0=ok, 1=error, 2=usage, 3=schema invalid, 4=--fail-on threshold, 5=license policy
 stages:
   - sbom
 
@@ -13,10 +14,16 @@ sbomforge_scan:
   before_script:
     - pip install --no-cache-dir "./core" "./cli"
   script:
-    - sbomforge scan . --format cyclonedx --spec-version 1.7 --output "$SBOM_OUT" --vex-output "$VEX_OUT" --vulns --fail-on "$FAIL_ON_SEVERITY"
-    - sbomforge scan . --format spdx --output "$SPDX_OUT"
-    - sbomforge validate "$SBOM_OUT"
-    - sbomforge validate "$SPDX_OUT"
+    - |
+      set -eu
+      GATE_RC=0
+      SPDX_RC=0
+      sbomforge scan . --format cyclonedx --spec-version 1.7 --output "$SBOM_OUT" --vex-output "$VEX_OUT" --vulns --fail-on "$FAIL_ON_SEVERITY" || GATE_RC=$?
+      sbomforge scan . --format spdx --output "$SPDX_OUT" || SPDX_RC=$?
+      if [ -f "$SBOM_OUT" ] || [ "$GATE_RC" -eq 0 ]; then sbomforge validate "$SBOM_OUT"; fi
+      if [ -f "$SPDX_OUT" ] || [ "$SPDX_RC" -eq 0 ]; then sbomforge validate "$SPDX_OUT"; fi
+      if [ "$GATE_RC" -ne 0 ]; then exit "$GATE_RC"; fi
+      exit "$SPDX_RC"
   artifacts:
     when: always
     expire_in: 30 days

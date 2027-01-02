@@ -22,6 +22,7 @@ export function HistoryPage() {
   const [scans, setScans] = useState<ScanSummary[]>([]);
   const [dbStats, setDbStats] = useState<DbStatsResponse | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmClearCache, setConfirmClearCache] = useState(false);
   const [cacheMsg, setCacheMsg] = useState<string | null>(null);
   const [clearingCache, setClearingCache] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -113,6 +114,11 @@ export function HistoryPage() {
   };
 
   const handleClearCache = async (expiredOnly: boolean) => {
+    if (!expiredOnly && !confirmClearCache) {
+      setConfirmClearCache(true);
+      return;
+    }
+    setConfirmClearCache(false);
     setClearingCache(true);
     setCacheMsg(null);
     try {
@@ -187,10 +193,19 @@ export function HistoryPage() {
             <button
               type="button"
               onClick={() => handleClearCache(false)}
+              onBlur={() => {
+                if (confirmClearCache) setConfirmClearCache(false);
+              }}
               disabled={clearingCache || dbStats.osv_cache_count === 0}
+              title={confirmClearCache ? 'Click again to clear all cached OSV rows' : 'Clear all cached OSV rows'}
               className="btn-secondary h-7 rounded-[4px] px-2.5 text-[11px] disabled:opacity-50"
+              style={
+                confirmClearCache
+                  ? { borderColor: 'var(--danger-border)', color: 'var(--danger)' }
+                  : undefined
+              }
             >
-              Clear cache
+              {confirmClearCache ? 'Confirm clear' : 'Clear cache'}
             </button>
           </div>
         </div>
@@ -254,7 +269,9 @@ export function HistoryPage() {
                     )}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-[11px] text-[var(--ink-muted)]">
-                    {s.source_type}: {s.source_label.slice(0, 34)}
+                    <div className="max-w-[260px] truncate" title={s.source_label}>
+                      {s.source_type}: {s.source_label}
+                    </div>
                   </td>
                   <td className="px-3 py-2.5 font-mono text-[11px]">
                     <span className="inline-flex items-center gap-1.5">

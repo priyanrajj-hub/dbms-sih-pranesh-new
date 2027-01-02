@@ -1,16 +1,124 @@
 name,namespace,version,ecosystem,origin,scope,direct,purl,licenses,supplier,confidence,incomplete,vuln_status,vuln_count,evidence
-lucide-react,,1.96.0,npm,third_party,runtime,true,pkg:npm/lucide-react@1.96.0,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-react,,19.3.1,npm,third_party,runtime,true,pkg:npm/react@19.3.1,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-react-dom,,19.3.1,npm,third_party,runtime,true,pkg:npm/react-dom@19.3.1,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-react-router-dom,,7.18.8,npm,third_party,runtime,true,pkg:npm/react-router-dom@7.18.8,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
+cookie,,1.1.1,npm,third_party,runtime,false,pkg:npm/cookie@1.1.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+csstype,,3.2.4,npm,third_party,runtime,false,pkg:npm/csstype@3.2.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+detect-libc,,2.1.2,npm,third_party,runtime,false,pkg:npm/detect-libc@2.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+enhanced-resolve,,5.27.3,npm,third_party,runtime,false,pkg:npm/enhanced-resolve@5.27.3,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+fdir,,6.5.0,npm,third_party,runtime,false,pkg:npm/fdir@6.5.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+fsevents,,2.3.3,npm,third_party,runtime,false,pkg:npm/fsevents@2.3.3,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+graceful-fs,,4.2.12,npm,third_party,runtime,false,pkg:npm/graceful-fs@4.2.12,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+jiti,,2.7.0,npm,third_party,runtime,false,pkg:npm/jiti@2.7.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-android-arm64,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-android-arm64@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-darwin-arm64,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-darwin-arm64@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-darwin-x64,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-darwin-x64@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-freebsd-x64,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-freebsd-x64@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-linux-arm-gnueabihf,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-linux-arm-gnueabihf@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-linux-arm64-gnu,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-linux-arm64-gnu@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-linux-arm64-musl,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-linux-arm64-musl@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-linux-x64-gnu,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-linux-x64-gnu@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-linux-x64-musl,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-linux-x64-musl@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-win32-arm64-msvc,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-win32-arm64-msvc@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lightningcss-win32-x64-msvc,,1.33.0,npm,third_party,runtime,false,pkg:npm/lightningcss-win32-x64-msvc@1.33.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+lucide-react,,1.96.0,npm,third_party,runtime,true,pkg:npm/lucide-react@1.96.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+magic-string,,1.5.3,npm,third_party,runtime,false,pkg:npm/magic-string@1.5.3,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+nanoid,,3.3.20,npm,third_party,runtime,false,pkg:npm/nanoid@3.3.20,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+napi-windows-process-start-time,,0.1.0,npm,third_party,runtime,false,pkg:npm/napi-windows-process-start-time@0.1.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+picocolors,,1.1.1,npm,third_party,runtime,false,pkg:npm/picocolors@1.1.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+picomatch,,4.0.7,npm,third_party,runtime,false,pkg:npm/picomatch@4.0.7,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+pnpm,,12.31.0,npm,third_party,runtime,true,pkg:npm/pnpm@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+postcss,,8.5.35,npm,third_party,runtime,false,pkg:npm/postcss@8.5.35,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+react,,19.3.1,npm,third_party,runtime,true,pkg:npm/react@19.3.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+react-dom,,19.3.1,npm,third_party,runtime,true,pkg:npm/react-dom@19.3.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+react-router,,7.18.8,npm,third_party,runtime,false,pkg:npm/react-router@7.18.8,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+react-router-dom,,7.18.8,npm,third_party,runtime,true,pkg:npm/react-router-dom@7.18.8,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+rolldown,,1.6.0,npm,third_party,runtime,false,pkg:npm/rolldown@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
 sbomforge-web,,0.1.0,npm,first_party,runtime,true,pkg:generic/sbomforge-web@0.1.0,NOASSERTION,SBOMForge Project,high,false,not_checked,0,git_module:web/package.json
-tailwindcss,,4.3.5,npm,third_party,dev,true,pkg:npm/tailwindcss@4.3.5,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-typescript,,7.1.2,npm,third_party,dev,true,pkg:npm/typescript@7.1.2,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-vite,,8.4.6,npm,third_party,dev,true,pkg:npm/vite@8.4.6,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-vite,@tailwindcss,4.3.5,npm,third_party,dev,true,pkg:npm/%40tailwindcss/vite@4.3.5,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-react,@types,19.3.4,npm,third_party,dev,true,pkg:npm/%40types/react@19.3.4,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-react-dom,@types,19.3.0,npm,third_party,dev,true,pkg:npm/%40types/react-dom@19.3.0,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
-plugin-react,@vitejs,6.4.0,npm,third_party,dev,true,pkg:npm/%40vitejs/plugin-react@6.4.0,NOASSERTION,NOASSERTION,medium,false,not_checked,0,manifest:web/package.json
+scheduler,,0.28.0,npm,third_party,runtime,false,pkg:npm/scheduler@0.28.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+set-cookie-parser,,2.7.3,npm,third_party,runtime,false,pkg:npm/set-cookie-parser@2.7.3,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+source-map-js,,1.3.0,npm,third_party,runtime,false,pkg:npm/source-map-js@1.3.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+tailwindcss,,4.3.5,npm,third_party,runtime,true,pkg:npm/tailwindcss@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+tapable,,2.3.6,npm,third_party,runtime,false,pkg:npm/tapable@2.3.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+tinyglobby,,0.2.17,npm,third_party,runtime,false,pkg:npm/tinyglobby@0.2.17,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript,,7.1.2,npm,third_party,runtime,true,pkg:npm/typescript@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+vite,,8.4.6,npm,third_party,runtime,true,pkg:npm/vite@8.4.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+gen-mapping,@jridgewell,0.3.13,npm,third_party,runtime,false,pkg:npm/%40jridgewell/gen-mapping@0.3.13,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+remapping,@jridgewell,2.3.5,npm,third_party,runtime,false,pkg:npm/%40jridgewell/remapping@2.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+resolve-uri,@jridgewell,3.1.3,npm,third_party,runtime,false,pkg:npm/%40jridgewell/resolve-uri@3.1.3,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+sourcemap-codec,@jridgewell,1.6.0,npm,third_party,runtime,false,pkg:npm/%40jridgewell/sourcemap-codec@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+trace-mapping,@jridgewell,0.3.31,npm,third_party,runtime,false,pkg:npm/%40jridgewell/trace-mapping@0.3.31,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+types,@oxc-project,0.164.0,npm,third_party,runtime,false,pkg:npm/%40oxc-project/types@0.164.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.android-arm64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.android-arm64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.android-x64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.android-x64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.darwin-arm64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.darwin-arm64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.darwin-x64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.darwin-x64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.freebsd-x64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.freebsd-x64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.linux-arm64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.linux-arm64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.linux-arm64-musl,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.linux-arm64-musl@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.linux-loong64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.linux-loong64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.linux-ppc64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.linux-ppc64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.linux-riscv64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.linux-riscv64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.linux-s390x,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.linux-s390x@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.linux-x64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.linux-x64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.linux-x64-musl,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.linux-x64-musl@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.netbsd-x64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.netbsd-x64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.win32-arm64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.win32-arm64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+exe.win32-x64,@pnpm,12.31.0,npm,third_party,runtime,false,pkg:npm/%40pnpm/exe.win32-x64@12.31.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-android-arm-eabi,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-android-arm-eabi@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-android-arm64,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-android-arm64@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-darwin-arm64,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-darwin-arm64@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-darwin-x64,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-darwin-x64@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-freebsd-x64,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-freebsd-x64@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-linux-arm-gnueabihf,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-linux-arm-gnueabihf@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-linux-arm64-gnu,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-linux-arm64-gnu@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-linux-arm64-musl,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-linux-arm64-musl@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-linux-ppc64-gnu,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-linux-ppc64-gnu@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-linux-s390x-gnu,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-linux-s390x-gnu@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-linux-x64-gnu,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-linux-x64-gnu@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-linux-x64-musl,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-linux-x64-musl@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-openharmony-arm64,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-openharmony-arm64@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-wasm32-wasi,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-wasm32-wasi@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-win32-arm64-msvc,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-win32-arm64-msvc@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+binding-win32-x64-msvc,@rolldown,1.6.0,npm,third_party,runtime,false,pkg:npm/%40rolldown/binding-win32-x64-msvc@1.6.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+pluginutils,@rolldown,1.1.2,npm,third_party,runtime,false,pkg:npm/%40rolldown/pluginutils@1.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+node,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/node@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-android-arm64,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-android-arm64@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-darwin-arm64,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-darwin-arm64@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-darwin-x64,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-darwin-x64@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-freebsd-x64,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-freebsd-x64@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-linux-arm-gnueabihf,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-linux-arm-gnueabihf@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-linux-arm64-gnu,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-linux-arm64-gnu@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-linux-arm64-musl,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-linux-arm64-musl@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-linux-x64-gnu,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-linux-x64-gnu@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-linux-x64-musl,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-linux-x64-musl@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-wasm32-wasi,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-wasm32-wasi@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-win32-arm64-msvc,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-win32-arm64-msvc@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+oxide-win32-x64-msvc,@tailwindcss,4.3.5,npm,third_party,runtime,false,pkg:npm/%40tailwindcss/oxide-win32-x64-msvc@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+vite,@tailwindcss,4.3.5,npm,third_party,runtime,true,pkg:npm/%40tailwindcss/vite@4.3.5,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+react,@types,19.3.4,npm,third_party,runtime,true,pkg:npm/%40types/react@19.3.4,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+react-dom,@types,19.3.0,npm,third_party,runtime,true,pkg:npm/%40types/react-dom@19.3.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
+typescript-aix-ppc64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-aix-ppc64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-android-arm64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-android-arm64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-darwin-arm64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-darwin-arm64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-darwin-x64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-darwin-x64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-freebsd-arm64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-freebsd-arm64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-freebsd-x64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-freebsd-x64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-linux-arm,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-linux-arm@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-linux-arm64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-linux-arm64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-linux-loong64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-linux-loong64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-linux-mips64el,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-linux-mips64el@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-linux-ppc64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-linux-ppc64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-linux-riscv64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-linux-riscv64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-linux-s390x,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-linux-s390x@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-linux-x64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-linux-x64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-netbsd-arm64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-netbsd-arm64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-netbsd-x64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-netbsd-x64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-openbsd-arm64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-openbsd-arm64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-openbsd-x64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-openbsd-x64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-sunos-x64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-sunos-x64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-win32-arm64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-win32-arm64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+typescript-win32-x64,@typescript,7.1.2,npm,third_party,runtime,false,pkg:npm/%40typescript/typescript-win32-x64@7.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml
+plugin-react,@vitejs,6.4.0,npm,third_party,runtime,true,pkg:npm/%40vitejs/plugin-react@6.4.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:web/pnpm-lock.yaml; manifest:web/package.json
 annotated-doc,,0.0.7,pypi,third_party,runtime,true,pkg:pypi/annotated-doc@0.0.7,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:3
 annotated-types,,0.9.0,pypi,third_party,runtime,true,pkg:pypi/annotated-types@0.9.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:5
 anyio,,4.16.0,pypi,third_party,runtime,true,pkg:pypi/anyio@4.16.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:7
@@ -25,7 +133,7 @@ colorama,,0.4.6,pypi,third_party,runtime,false,pkg:pypi/colorama@0.4.6,NOASSERTI
 coverage,,7.18.1,pypi,third_party,dev,false,pkg:pypi/coverage@7.18.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 cryptography,,,pypi,third_party,runtime,true,pkg:pypi/cryptography,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:33
 cryptography,,51.0.1,pypi,third_party,runtime,true,pkg:pypi/cryptography@51.0.1,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:33
-cyclonedx,,,pypi,unmanaged,unknown,true,pkg:pypi/cyclonedx,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/validate.py:10; ast_import:core/src/sbomforge_core/emit/cyclonedx.py:11
+cyclonedx,,,pypi,unmanaged,unknown,true,pkg:pypi/cyclonedx,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/validate.py:10; ast_import:core/src/sbomforge_core/emit/cyclonedx.py:13
 cyclonedx-python-lib,,,pypi,third_party,runtime,true,pkg:pypi/cyclonedx-python-lib,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:35
 cyclonedx-python-lib,,11.14.0,pypi,third_party,runtime,true,pkg:pypi/cyclonedx-python-lib@11.14.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:35
 defusedxml,,,pypi,third_party,runtime,true,pkg:pypi/defusedxml,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:37
@@ -51,7 +159,7 @@ lxml,,6.2.1,pypi,third_party,runtime,true,pkg:pypi/lxml@6.2.1,NOASSERTION,NOASSE
 markdown-it-py,,4.4.0,pypi,third_party,runtime,false,pkg:pypi/markdown-it-py@4.4.0,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 mdurl,,0.1.2,pypi,third_party,runtime,false,pkg:pypi/mdurl@0.1.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock
 opentelemetry-api,,1.46.2,pypi,third_party,runtime,true,pkg:pypi/opentelemetry-api@1.46.2,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:76
-packageurl,,,pypi,unmanaged,unknown,true,pkg:pypi/packageurl,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/emit/cyclonedx.py:38; ast_import:core/src/sbomforge_core/parsers/base.py:11
+packageurl,,,pypi,unmanaged,unknown,true,pkg:pypi/packageurl,NOASSERTION,NOASSERTION,low,true,not_checked,0,ast_import:core/src/sbomforge_core/emit/cyclonedx.py:40; ast_import:core/src/sbomforge_core/parsers/base.py:11
 packageurl-python,,,pypi,third_party,runtime,true,pkg:pypi/packageurl-python,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:78
 packageurl-python,,0.17.6,pypi,third_party,runtime,true,pkg:pypi/packageurl-python@0.17.6,NOASSERTION,NOASSERTION,high,false,not_checked,0,lockfile:uv.lock; manifest:requirements.txt:78
 packaging,,,pypi,third_party,runtime,true,pkg:pypi/packaging,NOASSERTION,NOASSERTION,low,true,not_checked,0,manifest:core/pyproject.toml; manifest:requirements.txt:82
