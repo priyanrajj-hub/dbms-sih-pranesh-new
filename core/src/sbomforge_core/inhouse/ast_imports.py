@@ -53,6 +53,8 @@ _PY_IMPORT_TO_PYPI: dict[str, str] = {
     "nacl": "pynacl",
     "OpenSSL": "pyopenssl",
     "openssl": "pyopenssl",
+    "cyclonedx": "cyclonedx-python-lib",
+    "packageurl": "packageurl-python",
 }
 
 _NODE_BUILTINS: frozenset[str] = frozenset({

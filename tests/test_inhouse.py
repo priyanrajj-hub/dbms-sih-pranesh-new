@@ -151,3 +151,43 @@ def test_first_party_pom_xml_identity_and_namespace_strip(tmp_path: Path) -> Non
     assert by_name["orders-svc"].ecosystem == "maven"
     assert by_name["orders-svc"].version == "4.0.0"
     assert by_name["broken-java"].ecosystem == "maven"
+
+
+def test_uv_workspace_lockfile_covers_members_without_hiding_unrelated(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "ws-root"\nversion = "0.1.0"\n'
+        '[tool.uv.workspace]\nmembers = ["pkg-a"]\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "uv.lock").write_text(
+        'version = 1\n\n'
+        '[[package]]\nname = "ws-root"\nsource = { virtual = "." }\n\n'
+        '[[package]]\nname = "pkg-a"\nversion = "0.1.0"\nsource = { editable = "pkg-a" }\n'
+        'dependencies = [{ name = "cyclonedx-python-lib" }, { name = "packageurl-python" }]\n\n'
+        '[[package]]\nname = "cyclonedx-python-lib"\nversion = "11.14.0"\n\n'
+        '[[package]]\nname = "packageurl-python"\nversion = "0.17.6"\n',
+        encoding="utf-8",
+    )
+    pkg_a = tmp_path / "pkg-a"
+    pkg_a.mkdir()
+    (pkg_a / "pyproject.toml").write_text(
+        '[project]\nname = "pkg-a"\nversion = "0.1.0"\n'
+        'dependencies = ["cyclonedx-python-lib>=11.14,<12", "packageurl-python>=0.17,<0.18"]\n',
+        encoding="utf-8",
+    )
+    (pkg_a / "app.py").write_text("import cyclonedx\nimport packageurl\n", encoding="utf-8")
+
+    # Unrelated sub-directory manifest must STILL flag incomplete=True
+    sub = tmp_path / "unrelated"
+    sub.mkdir()
+    (sub / "requirements.txt").write_text("httpx>=0.27\n", encoding="utf-8")
+
+    scan = scan_project(tmp_path)
+    cdx_rows = [c for c in scan.components if c.name == "cyclonedx-python-lib"]
+    purl_rows = [c for c in scan.components if c.name == "packageurl-python"]
+    assert len(cdx_rows) == 1 and cdx_rows[0].version == "11.14.0"
+    assert len(purl_rows) == 1 and purl_rows[0].version == "0.17.6"
+    assert not any(c.origin == Origin.UNMANAGED for c in scan.components)
+    assert not any(i.file == "pkg-a/pyproject.toml" for i in scan.metadata.completeness_issues)
+    assert any(i.file == "unrelated/requirements.txt" for i in scan.metadata.completeness_issues)
+    assert scan.metadata.incomplete is True

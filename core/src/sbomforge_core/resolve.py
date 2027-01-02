@@ -101,15 +101,46 @@ def merge_parse_results(
     Returns (components, edges, issues, lockfiles_used, manifests_only).
     """
     lockfile_dirs: set[tuple[Path, str]] = set()
+    lockfile_members_by_dir: dict[tuple[Path, str], set[str]] = defaultdict(set)
+    manifest_workspace_dirs: set[tuple[Path, str]] = set()
     lockfiles_used: list[str] = []
     manifests_only: list[str] = []
     workspace_members: set[str] = set()
 
     for fpath, res in results:
+        norm_members = {m.lower().replace("_", "-") for m in res.workspace_members}
         workspace_members.update(m.lower() for m in res.workspace_members)
+        workspace_members.update(norm_members)
         if res.is_lockfile:
             lockfile_dirs.add((fpath.parent, res.ecosystem))
+            lockfile_members_by_dir[(fpath.parent, res.ecosystem)].update(norm_members)
             lockfiles_used.append(fpath.as_posix())
+        else:
+            for mem in res.workspace_members:
+                if any(sep in mem for sep in ("/", "\\")) or (fpath.parent / mem).is_dir():
+                    manifest_workspace_dirs.add(((fpath.parent / mem).resolve(strict=False), res.ecosystem))
+
+    def _is_covered_by_lockfile(fpath: Path, res: ParseResult) -> bool:
+        if (fpath.parent, res.ecosystem) in lockfile_dirs:
+            return True
+        if res.is_lockfile:
+            return False
+        resolved_parent = fpath.parent.resolve(strict=False)
+        norm_root = (res.root_name or "").lower().replace("_", "-")
+        for ldir, eco in lockfile_dirs:
+            if eco != res.ecosystem:
+                continue
+            try:
+                resolved_parent.relative_to(ldir.resolve(strict=False))
+            except ValueError:
+                continue
+            # Only treat an ancestor lockfile as covering a child manifest when the
+            # manifest belongs to the ancestor workspace (never unrelated fixtures).
+            if (resolved_parent, eco) in manifest_workspace_dirs or (
+                norm_root and norm_root in lockfile_members_by_dir[(ldir, eco)]
+            ):
+                return True
+        return False
 
     by_key: dict[str, Component] = {}
     versioned_ids: set[tuple[str, str, str]] = set()
@@ -121,7 +152,7 @@ def merge_parse_results(
     ordered = sorted(results, key=lambda pair: (0 if pair[1].is_lockfile else 1, pair[0].as_posix()))
 
     for fpath, res in ordered:
-        has_lock_in_dir = (fpath.parent, res.ecosystem) in lockfile_dirs
+        has_lock_in_dir = _is_covered_by_lockfile(fpath, res)
         if not res.is_lockfile and not has_lock_in_dir:
             if res.components:
                 manifests_only.append(fpath.as_posix())
@@ -135,6 +166,7 @@ def merge_parse_results(
                 config.is_internal_name(comp.name, comp.namespace)
                 or config.is_internal_registry(comp.registry_url)
                 or comp.name.lower() in workspace_members
+                or comp.name.lower().replace("_", "-") in workspace_members
             ):
                 comp.origin = Origin.FIRST_PARTY
                 if comp.supplier is None and config.supplier != "NOASSERTION":

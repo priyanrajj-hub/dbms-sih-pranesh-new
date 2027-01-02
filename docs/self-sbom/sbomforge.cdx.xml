@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
-<bom xmlns="http://cyclonedx.org/schema/bom/1.7" serialNumber="urn:uuid:3ea37303-fb7b-461b-b078-f8e5b1844b8c" version="1">
+<bom xmlns="http://cyclonedx.org/schema/bom/1.7" serialNumber="urn:uuid:a2dccf68-c111-45f1-bddc-25d68e70290a" version="1">
   <metadata>
-    <timestamp>2027-01-02T15:56:58.588081+00:00</timestamp>
+    <timestamp>2027-01-02T16:05:39.783304+00:00</timestamp>
     <tools>
       <components>
         <component type="application">
@@ -32,7 +32,7 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">generic</property>
         <property name="sbomforge:evidence:0">git_module:.</property>
-        <property name="sbomforge:git_commit">c2a192123bc537219b03378463931f7a9ff7a6c6</property>
+        <property name="sbomforge:git_commit">4bd00f80f3bf2a417cb2cc983bb89c0156644540</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">first_party</property>
@@ -45,9 +45,8 @@
       <property name="sbomforge:deep_mode">false</property>
       <property name="sbomforge:ecosystems">npm,pypi</property>
       <property name="sbomforge:git_branch">main</property>
-      <property name="sbomforge:git_commit">c2a192123bc537219b03378463931f7a9ff7a6c6</property>
-      <property name="sbomforge:incomplete">true</property>
-      <property name="sbomforge:manifests_only">api/pyproject.toml,cli/pyproject.toml,core/pyproject.toml</property>
+      <property name="sbomforge:git_commit">4bd00f80f3bf2a417cb2cc983bb89c0156644540</property>
+      <property name="sbomforge:incomplete">false</property>
     </properties>
   </metadata>
   <components>
@@ -1951,24 +1950,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:33</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:33</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:cryptography@UNKNOWN" isExternal="true">
-      <name>cryptography</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/cryptography</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:33</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;52,&gt;=50.0</property>
       </properties>
     </component>
     <component type="library" bom-ref="npm:csstype@3.2.4" isExternal="true">
@@ -1988,20 +1973,6 @@
         <property name="sbomforge:origin">third_party</property>
       </properties>
     </component>
-    <component type="library" bom-ref="unmanaged:pypi:cyclonedx" isExternal="false">
-      <name>cyclonedx</name>
-      <purl>pkg:pypi/cyclonedx</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">ast_import:core/src/sbomforge_core/validate.py:10</property>
-        <property name="sbomforge:evidence:1">ast_import:core/src/sbomforge_core/emit/cyclonedx.py:13</property>
-        <property name="sbomforge:import_name">cyclonedx</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">unmanaged</property>
-      </properties>
-    </component>
     <component type="library" bom-ref="pypi:cyclonedx-python-lib@11.14.0" isExternal="true">
       <name>cyclonedx-python-lib</name>
       <version>11.14.0</version>
@@ -2016,24 +1987,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:35</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:35</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:cyclonedx-python-lib@UNKNOWN" isExternal="true">
-      <name>cyclonedx-python-lib</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/cyclonedx-python-lib</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:35</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;12,&gt;=11.14</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:defusedxml@0.7.1" isExternal="true">
@@ -2050,24 +2007,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:37</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:37</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:defusedxml@UNKNOWN" isExternal="true">
-      <name>defusedxml</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/defusedxml</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:37</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;0.8,&gt;=0.7.1</property>
       </properties>
     </component>
     <component type="library" bom-ref="npm:detect-libc@2.1.2" isExternal="true">
@@ -2118,24 +2061,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:41</property>
+        <property name="sbomforge:evidence:1">manifest:api/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:41</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:fastapi@UNKNOWN" isExternal="true">
-      <name>fastapi</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/fastapi</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:api/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:41</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;1,&gt;=0.115</property>
       </properties>
     </component>
     <component type="library" bom-ref="npm:fdir@6.5.0" isExternal="true">
@@ -2432,24 +2361,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:53</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:53</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:httpx@UNKNOWN" isExternal="true">
-      <name>httpx</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/httpx</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:53</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;1,&gt;=0.28</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:idna@3.22" isExternal="true">
@@ -3068,20 +2983,6 @@
         <property name="sbomforge:origin">third_party</property>
       </properties>
     </component>
-    <component type="library" bom-ref="unmanaged:pypi:packageurl" isExternal="false">
-      <name>packageurl</name>
-      <purl>pkg:pypi/packageurl</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">ast_import:core/src/sbomforge_core/emit/cyclonedx.py:40</property>
-        <property name="sbomforge:evidence:1">ast_import:core/src/sbomforge_core/parsers/base.py:11</property>
-        <property name="sbomforge:import_name">packageurl</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">unmanaged</property>
-      </properties>
-    </component>
     <component type="library" bom-ref="pypi:packageurl-python@0.17.6" isExternal="true">
       <name>packageurl-python</name>
       <version>0.17.6</version>
@@ -3096,24 +2997,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:78</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:78</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:packageurl-python@UNKNOWN" isExternal="true">
-      <name>packageurl-python</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/packageurl-python</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:78</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;0.18,&gt;=0.17.6</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:packaging@26.4" isExternal="true">
@@ -3130,24 +3017,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:82</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:82</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:packaging@UNKNOWN" isExternal="true">
-      <name>packaging</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/packaging</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:82</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;27,&gt;=24.2</property>
       </properties>
     </component>
     <component type="library" bom-ref="npm:picocolors@1.1.1" isExternal="true">
@@ -3205,22 +3078,9 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:playwright@UNKNOWN" isExternal="true">
-      <name>playwright</name>
-      <scope>optional</scope>
-      <purl>pkg:pypi/playwright</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;2,&gt;=1.50</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:pluggy@1.7.0" isExternal="true">
@@ -3308,25 +3168,11 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:86</property>
+        <property name="sbomforge:evidence:1">manifest:api/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:3">manifest:requirements.txt:86</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:psycopg@UNKNOWN" isExternal="true">
-      <name>psycopg</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/psycopg</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:api/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:2">manifest:requirements.txt:86</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;4,&gt;=3.2</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:psycopg-binary@3.3.11" isExternal="true">
@@ -3442,24 +3288,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:94</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:94</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:pydantic@UNKNOWN" isExternal="true">
-      <name>pydantic</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/pydantic</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:94</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;3,&gt;=2.10</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:pydantic-core@2.50.5" isExternal="true">
@@ -3705,24 +3537,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:106</property>
+        <property name="sbomforge:evidence:1">manifest:api/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:106</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:python-multipart@UNKNOWN" isExternal="true">
-      <name>python-multipart</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/python-multipart</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:api/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:106</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;1,&gt;=0.0.20</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:pyyaml@6.0.5" isExternal="true">
@@ -3794,24 +3612,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:108</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:108</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:pyyaml@UNKNOWN" isExternal="true">
-      <name>pyyaml</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/pyyaml</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:108</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;7,&gt;=6.0.2</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:rdflib@7.6.0" isExternal="true">
@@ -3994,22 +3798,9 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
+        <property name="sbomforge:evidence:1">manifest:cli/pyproject.toml</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:rich@UNKNOWN" isExternal="true">
-      <name>rich</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/rich</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:cli/pyproject.toml</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;15,&gt;=13.9</property>
       </properties>
     </component>
     <component type="library" bom-ref="npm:rolldown@1.6.0" isExternal="true">
@@ -4202,7 +3993,7 @@
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">git_module:api/pyproject.toml</property>
         <property name="sbomforge:git_branch">main</property>
-        <property name="sbomforge:git_commit">c2a192123bc537219b03378463931f7a9ff7a6c6</property>
+        <property name="sbomforge:git_commit">4bd00f80f3bf2a417cb2cc983bb89c0156644540</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:module_path">api</property>
@@ -4244,7 +4035,7 @@
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">git_module:cli/pyproject.toml</property>
         <property name="sbomforge:git_branch">main</property>
-        <property name="sbomforge:git_commit">c2a192123bc537219b03378463931f7a9ff7a6c6</property>
+        <property name="sbomforge:git_commit">4bd00f80f3bf2a417cb2cc983bb89c0156644540</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:module_path">cli</property>
@@ -4285,7 +4076,7 @@
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">git_module:core/pyproject.toml</property>
         <property name="sbomforge:git_branch">main</property>
-        <property name="sbomforge:git_commit">c2a192123bc537219b03378463931f7a9ff7a6c6</property>
+        <property name="sbomforge:git_commit">4bd00f80f3bf2a417cb2cc983bb89c0156644540</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:module_path">core</property>
@@ -4305,26 +4096,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:pyproject.toml</property>
+        <property name="sbomforge:evidence:1">manifest:api/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:cli/pyproject.toml</property>
+        <property name="sbomforge:evidence:3">manifest:pyproject.toml</property>
         <property name="sbomforge:incomplete">false</property>
-        <property name="sbomforge:origin">first_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:sbomforge-core@UNKNOWN" isExternal="false">
-      <supplier>
-        <name>SBOMForge Project</name>
-      </supplier>
-      <name>sbomforge-core</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/sbomforge-core</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:api/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:cli/pyproject.toml</property>
-        <property name="sbomforge:evidence:2">manifest:pyproject.toml</property>
-        <property name="sbomforge:incomplete">true</property>
         <property name="sbomforge:origin">first_party</property>
       </properties>
     </component>
@@ -4345,7 +4120,7 @@
         <property name="sbomforge:ecosystem">npm</property>
         <property name="sbomforge:evidence:0">git_module:web/package.json</property>
         <property name="sbomforge:git_branch">main</property>
-        <property name="sbomforge:git_commit">c2a192123bc537219b03378463931f7a9ff7a6c6</property>
+        <property name="sbomforge:git_commit">4bd00f80f3bf2a417cb2cc983bb89c0156644540</property>
         <property name="sbomforge:git_remote">https://github.com/priyanrajj-hub/dbms-sih-pranesh-new.git</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:module_path">web</property>
@@ -4509,24 +4284,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:136</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:136</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:spdx-tools@UNKNOWN" isExternal="true">
-      <name>spdx-tools</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/spdx-tools</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:136</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;0.9,&gt;=0.8.5</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:sqlalchemy@2.1.10" isExternal="true">
@@ -4603,24 +4364,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:138</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:138</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:sqlalchemy@UNKNOWN" isExternal="true">
-      <name>sqlalchemy</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/sqlalchemy</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:138</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;3,&gt;=2.0.36</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:starlette@1.11.2" isExternal="true">
@@ -4739,24 +4486,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:142</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:142</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:tree-sitter@UNKNOWN" isExternal="true">
-      <name>tree-sitter</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/tree-sitter</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:142</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;1,&gt;=0.23</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:tree-sitter-javascript@0.25.0" isExternal="true">
@@ -4780,24 +4513,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:144</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:144</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:tree-sitter-javascript@UNKNOWN" isExternal="true">
-      <name>tree-sitter-javascript</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/tree-sitter-javascript</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:144</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;1,&gt;=0.23</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:tree-sitter-typescript@0.23.2" isExternal="true">
@@ -4820,24 +4539,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:146</property>
+        <property name="sbomforge:evidence:1">manifest:core/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:146</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:tree-sitter-typescript@UNKNOWN" isExternal="true">
-      <name>tree-sitter-typescript</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/tree-sitter-typescript</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:core/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:146</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;1,&gt;=0.23</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:typer@0.30.1" isExternal="true">
@@ -4854,22 +4559,9 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
+        <property name="sbomforge:evidence:1">manifest:cli/pyproject.toml</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:typer@UNKNOWN" isExternal="true">
-      <name>typer</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/typer</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:cli/pyproject.toml</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;1,&gt;=0.15</property>
       </properties>
     </component>
     <component type="library" bom-ref="npm:typescript@7.1.2" isExternal="true">
@@ -4999,24 +4691,10 @@
         <property name="sbomforge:direct">true</property>
         <property name="sbomforge:ecosystem">pypi</property>
         <property name="sbomforge:evidence:0">lockfile:uv.lock</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:174</property>
+        <property name="sbomforge:evidence:1">manifest:api/pyproject.toml</property>
+        <property name="sbomforge:evidence:2">manifest:requirements.txt:174</property>
         <property name="sbomforge:incomplete">false</property>
         <property name="sbomforge:origin">third_party</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pypi:uvicorn@UNKNOWN" isExternal="true">
-      <name>uvicorn</name>
-      <scope>required</scope>
-      <purl>pkg:pypi/uvicorn</purl>
-      <properties>
-        <property name="sbomforge:confidence">low</property>
-        <property name="sbomforge:direct">true</property>
-        <property name="sbomforge:ecosystem">pypi</property>
-        <property name="sbomforge:evidence:0">manifest:api/pyproject.toml</property>
-        <property name="sbomforge:evidence:1">manifest:requirements.txt:174</property>
-        <property name="sbomforge:incomplete">true</property>
-        <property name="sbomforge:origin">third_party</property>
-        <property name="sbomforge:version_constraint">&lt;1,&gt;=0.34</property>
       </properties>
     </component>
     <component type="library" bom-ref="pypi:uvloop@0.24.0" isExternal="true">
@@ -5622,7 +5300,6 @@
     <dependency ref="pypi:cryptography@51.0.1">
       <dependency ref="pypi:cffi@2.1.1"/>
     </dependency>
-    <dependency ref="pypi:cryptography@UNKNOWN"/>
     <dependency ref="pypi:cyclonedx-python-lib@11.14.0">
       <dependency ref="pypi:jsonschema@4.26.0"/>
       <dependency ref="pypi:license-expression@30.4.4"/>
@@ -5633,9 +5310,7 @@
       <dependency ref="pypi:sortedcontainers@2.4.0"/>
       <dependency ref="pypi:typing-extensions@4.16.0"/>
     </dependency>
-    <dependency ref="pypi:cyclonedx-python-lib@UNKNOWN"/>
     <dependency ref="pypi:defusedxml@0.7.1"/>
-    <dependency ref="pypi:defusedxml@UNKNOWN"/>
     <dependency ref="pypi:fastapi@0.169.1">
       <dependency ref="pypi:annotated-doc@0.0.7"/>
       <dependency ref="pypi:anyio@4.16.0"/>
@@ -5645,7 +5320,6 @@
       <dependency ref="pypi:typing-extensions@4.16.0"/>
       <dependency ref="pypi:typing-inspection@0.4.5"/>
     </dependency>
-    <dependency ref="pypi:fastapi@UNKNOWN"/>
     <dependency ref="pypi:fqdn@1.6.0"/>
     <dependency ref="pypi:greenlet@3.5.6"/>
     <dependency ref="pypi:h11@0.16.0"/>
@@ -5660,7 +5334,6 @@
       <dependency ref="pypi:httpcore@1.0.9"/>
       <dependency ref="pypi:idna@3.22"/>
     </dependency>
-    <dependency ref="pypi:httpx@UNKNOWN"/>
     <dependency ref="pypi:idna@3.22"/>
     <dependency ref="pypi:iniconfig@2.3.1"/>
     <dependency ref="pypi:isoduration@20.11.0">
@@ -5698,13 +5371,10 @@
       <dependency ref="pypi:typing-extensions@4.16.0"/>
     </dependency>
     <dependency ref="pypi:packageurl-python@0.17.6"/>
-    <dependency ref="pypi:packageurl-python@UNKNOWN"/>
     <dependency ref="pypi:packaging@26.4"/>
-    <dependency ref="pypi:packaging@UNKNOWN"/>
     <dependency ref="pypi:playwright@1.66.1">
       <dependency ref="pypi:greenlet@3.5.6"/>
     </dependency>
-    <dependency ref="pypi:playwright@UNKNOWN"/>
     <dependency ref="pypi:pluggy@1.7.0"/>
     <dependency ref="pypi:ply@3.11"/>
     <dependency ref="pypi:psycopg-binary@3.3.11"/>
@@ -5713,7 +5383,6 @@
       <dependency ref="pypi:typing-extensions@4.16.0"/>
       <dependency ref="pypi:tzdata@2026.6"/>
     </dependency>
-    <dependency ref="pypi:psycopg@UNKNOWN"/>
     <dependency ref="pypi:py-serializable@2.2.0">
       <dependency ref="pypi:defusedxml@0.7.1"/>
     </dependency>
@@ -5727,7 +5396,6 @@
       <dependency ref="pypi:typing-extensions@4.16.0"/>
       <dependency ref="pypi:typing-inspection@0.4.5"/>
     </dependency>
-    <dependency ref="pypi:pydantic@UNKNOWN"/>
     <dependency ref="pypi:pygments@2.21.1"/>
     <dependency ref="pypi:pyparsing@3.3.4"/>
     <dependency ref="pypi:pytest-cov@7.1.0">
@@ -5747,9 +5415,7 @@
     </dependency>
     <dependency ref="pypi:python-dotenv@1.2.5"/>
     <dependency ref="pypi:python-multipart@0.0.37"/>
-    <dependency ref="pypi:python-multipart@UNKNOWN"/>
     <dependency ref="pypi:pyyaml@6.0.5"/>
-    <dependency ref="pypi:pyyaml@UNKNOWN"/>
     <dependency ref="pypi:rdflib@7.6.0">
       <dependency ref="pypi:pyparsing@3.3.4"/>
     </dependency>
@@ -5769,7 +5435,6 @@
       <dependency ref="pypi:markdown-it-py@4.4.0"/>
       <dependency ref="pypi:pygments@2.21.1"/>
     </dependency>
-    <dependency ref="pypi:rich@UNKNOWN"/>
     <dependency ref="pypi:rpds-py@2026.12.2"/>
     <dependency ref="pypi:ruff@0.17.8"/>
     <dependency ref="pypi:sbomforge-api@0.1.0">
@@ -5801,7 +5466,6 @@
       <dependency ref="pypi:tree-sitter-typescript@0.23.2"/>
       <dependency ref="pypi:tree-sitter@0.27.0"/>
     </dependency>
-    <dependency ref="pypi:sbomforge-core@UNKNOWN"/>
     <dependency ref="pypi:sbomforge-workspace@0.1.0">
       <dependency ref="pypi:pytest-cov@7.1.0"/>
       <dependency ref="pypi:pytest@9.2.0"/>
@@ -5824,21 +5488,16 @@
       <dependency ref="pypi:uritools@7.0.3"/>
       <dependency ref="pypi:xmltodict@1.1.1"/>
     </dependency>
-    <dependency ref="pypi:spdx-tools@UNKNOWN"/>
     <dependency ref="pypi:sqlalchemy@2.1.10">
       <dependency ref="pypi:typing-extensions@4.16.0"/>
     </dependency>
-    <dependency ref="pypi:sqlalchemy@UNKNOWN"/>
     <dependency ref="pypi:starlette@1.11.2">
       <dependency ref="pypi:anyio@4.16.0"/>
       <dependency ref="pypi:typing-extensions@4.16.0"/>
     </dependency>
     <dependency ref="pypi:tree-sitter-javascript@0.25.0"/>
-    <dependency ref="pypi:tree-sitter-javascript@UNKNOWN"/>
     <dependency ref="pypi:tree-sitter-typescript@0.23.2"/>
-    <dependency ref="pypi:tree-sitter-typescript@UNKNOWN"/>
     <dependency ref="pypi:tree-sitter@0.27.0"/>
-    <dependency ref="pypi:tree-sitter@UNKNOWN"/>
     <dependency ref="pypi:typer@0.30.1">
       <dependency ref="pypi:annotated-doc@0.0.7"/>
       <dependency ref="pypi:colorama@0.4.6"/>
@@ -5846,7 +5505,6 @@
       <dependency ref="pypi:rich@14.3.4"/>
       <dependency ref="pypi:shellingham@1.5.4"/>
     </dependency>
-    <dependency ref="pypi:typer@UNKNOWN"/>
     <dependency ref="pypi:typing-extensions@4.16.0"/>
     <dependency ref="pypi:typing-inspection@0.4.5">
       <dependency ref="pypi:typing-extensions@4.16.0"/>
@@ -5864,7 +5522,6 @@
       <dependency ref="pypi:watchfiles@1.3.0"/>
       <dependency ref="pypi:websockets@17.4"/>
     </dependency>
-    <dependency ref="pypi:uvicorn@UNKNOWN"/>
     <dependency ref="pypi:uvloop@0.24.0"/>
     <dependency ref="pypi:watchfiles@1.3.0">
       <dependency ref="pypi:anyio@4.16.0"/>
@@ -5900,19 +5557,14 @@
       <dependency ref="pypi:cffi@2.1.1"/>
       <dependency ref="pypi:click@8.5.1"/>
       <dependency ref="pypi:cryptography@51.0.1"/>
-      <dependency ref="pypi:cryptography@UNKNOWN"/>
       <dependency ref="pypi:cyclonedx-python-lib@11.14.0"/>
-      <dependency ref="pypi:cyclonedx-python-lib@UNKNOWN"/>
       <dependency ref="pypi:defusedxml@0.7.1"/>
-      <dependency ref="pypi:defusedxml@UNKNOWN"/>
       <dependency ref="pypi:fastapi@0.169.1"/>
-      <dependency ref="pypi:fastapi@UNKNOWN"/>
       <dependency ref="pypi:fqdn@1.6.0"/>
       <dependency ref="pypi:h11@0.16.0"/>
       <dependency ref="pypi:httpcore@1.0.9"/>
       <dependency ref="pypi:httptools@0.9.0"/>
       <dependency ref="pypi:httpx@0.29.0"/>
-      <dependency ref="pypi:httpx@UNKNOWN"/>
       <dependency ref="pypi:idna@3.22"/>
       <dependency ref="pypi:isoduration@20.11.0"/>
       <dependency ref="pypi:jsonpointer@3.13"/>
@@ -5923,75 +5575,55 @@
       <dependency ref="pypi:lxml@6.2.1"/>
       <dependency ref="pypi:opentelemetry-api@1.46.2"/>
       <dependency ref="pypi:packageurl-python@0.17.6"/>
-      <dependency ref="pypi:packageurl-python@UNKNOWN"/>
       <dependency ref="pypi:packaging@26.4"/>
-      <dependency ref="pypi:packaging@UNKNOWN"/>
       <dependency ref="pypi:playwright@1.66.1"/>
-      <dependency ref="pypi:playwright@UNKNOWN"/>
       <dependency ref="pypi:ply@3.11"/>
       <dependency ref="pypi:psycopg-binary@3.3.11"/>
       <dependency ref="pypi:psycopg@3.3.11"/>
-      <dependency ref="pypi:psycopg@UNKNOWN"/>
       <dependency ref="pypi:py-serializable@2.2.0"/>
       <dependency ref="pypi:pycparser@3.12"/>
       <dependency ref="pypi:pydantic-core@2.50.5"/>
       <dependency ref="pypi:pydantic@2.14.4"/>
-      <dependency ref="pypi:pydantic@UNKNOWN"/>
       <dependency ref="pypi:pyparsing@3.3.4"/>
       <dependency ref="pypi:pytest-cov@7.1.0"/>
       <dependency ref="pypi:pytest@9.2.0"/>
       <dependency ref="pypi:python-dateutil@4.0.0"/>
       <dependency ref="pypi:python-dotenv@1.2.5"/>
       <dependency ref="pypi:python-multipart@0.0.37"/>
-      <dependency ref="pypi:python-multipart@UNKNOWN"/>
       <dependency ref="pypi:pyyaml@6.0.5"/>
-      <dependency ref="pypi:pyyaml@UNKNOWN"/>
       <dependency ref="pypi:rdflib@7.6.0"/>
       <dependency ref="pypi:referencing@0.37.0"/>
       <dependency ref="pypi:rfc3339-validator@0.1.4"/>
       <dependency ref="pypi:rfc3986-validator@0.1.1"/>
       <dependency ref="pypi:rfc3987-syntax@1.1.0"/>
       <dependency ref="pypi:rich@14.3.4"/>
-      <dependency ref="pypi:rich@UNKNOWN"/>
       <dependency ref="pypi:rpds-py@2026.12.2"/>
       <dependency ref="pypi:ruff@0.17.8"/>
       <dependency ref="pypi:sbomforge-api@0.1.0"/>
       <dependency ref="pypi:sbomforge-cli@0.1.0"/>
       <dependency ref="pypi:sbomforge-core@0.1.0"/>
-      <dependency ref="pypi:sbomforge-core@UNKNOWN"/>
       <dependency ref="pypi:sbomforge-workspace@0.1.0"/>
       <dependency ref="pypi:semantic-version@2.10.0"/>
       <dependency ref="pypi:six@1.17.0"/>
       <dependency ref="pypi:sortedcontainers@2.4.0"/>
       <dependency ref="pypi:spdx-tools@0.8.5"/>
-      <dependency ref="pypi:spdx-tools@UNKNOWN"/>
       <dependency ref="pypi:sqlalchemy@2.1.10"/>
-      <dependency ref="pypi:sqlalchemy@UNKNOWN"/>
       <dependency ref="pypi:starlette@1.11.2"/>
       <dependency ref="pypi:tree-sitter-javascript@0.25.0"/>
-      <dependency ref="pypi:tree-sitter-javascript@UNKNOWN"/>
       <dependency ref="pypi:tree-sitter-typescript@0.23.2"/>
-      <dependency ref="pypi:tree-sitter-typescript@UNKNOWN"/>
       <dependency ref="pypi:tree-sitter@0.27.0"/>
-      <dependency ref="pypi:tree-sitter@UNKNOWN"/>
       <dependency ref="pypi:typer@0.30.1"/>
-      <dependency ref="pypi:typer@UNKNOWN"/>
       <dependency ref="pypi:typing-extensions@4.16.0"/>
       <dependency ref="pypi:typing-inspection@0.4.5"/>
       <dependency ref="pypi:tzdata@2026.6"/>
       <dependency ref="pypi:uri-template@1.3.0"/>
       <dependency ref="pypi:uritools@7.0.3"/>
       <dependency ref="pypi:uvicorn@0.58.0"/>
-      <dependency ref="pypi:uvicorn@UNKNOWN"/>
       <dependency ref="pypi:uvloop@0.24.0"/>
       <dependency ref="pypi:watchfiles@1.3.0"/>
       <dependency ref="pypi:webcolors@26.12.1"/>
       <dependency ref="pypi:websockets@17.4"/>
       <dependency ref="pypi:xmltodict@1.1.1"/>
-      <dependency ref="unmanaged:pypi:cyclonedx"/>
-      <dependency ref="unmanaged:pypi:packageurl"/>
     </dependency>
-    <dependency ref="unmanaged:pypi:cyclonedx"/>
-    <dependency ref="unmanaged:pypi:packageurl"/>
   </dependencies>
 </bom>

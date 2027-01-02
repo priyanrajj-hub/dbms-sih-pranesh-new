@@ -2,7 +2,7 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:49d6e452-2d39-41d4-bfc5-85c75b5a8b66",
+  "serialNumber": "urn:uuid:77cc6044-0da6-4767-9f40-5b0ea10a6d4a",
   "version": 1,
   "metadata": {
     "authors": [
@@ -39,7 +39,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "c2a192123bc537219b03378463931f7a9ff7a6c6"
+          "value": "4bd00f80f3bf2a417cb2cc983bb89c0156644540"
         },
         {
           "name": "sbomforge:git_remote",
@@ -75,21 +75,17 @@
       },
       {
         "name": "sbomforge:git_commit",
-        "value": "c2a192123bc537219b03378463931f7a9ff7a6c6"
+        "value": "4bd00f80f3bf2a417cb2cc983bb89c0156644540"
       },
       {
         "name": "sbomforge:incomplete",
-        "value": "true"
-      },
-      {
-        "name": "sbomforge:manifests_only",
-        "value": "api/pyproject.toml,cli/pyproject.toml,core/pyproject.toml"
+        "value": "false"
       }
     ],
     "supplier": {
       "name": "SBOMForge Project"
     },
-    "timestamp": "2027-01-02T15:56:49.344588+00:00",
+    "timestamp": "2027-01-02T16:05:30.569625+00:00",
     "tools": {
       "components": [
         {
@@ -1410,47 +1406,6 @@
       "version": "7.18.1"
     },
     {
-      "bom-ref": "pypi:cryptography@UNKNOWN",
-      "name": "cryptography",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:33"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<52,>=50.0"
-        }
-      ],
-      "purl": "pkg:pypi/cryptography",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:cryptography@51.0.1",
       "name": "cryptography",
       "type": "library",
@@ -1723,6 +1678,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:33"
         },
         {
@@ -1779,87 +1738,6 @@
       "version": "3.2.4"
     },
     {
-      "bom-ref": "unmanaged:pypi:cyclonedx",
-      "name": "cyclonedx",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "ast_import:core/src/sbomforge_core/validate.py:10"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "ast_import:core/src/sbomforge_core/emit/cyclonedx.py:13"
-        },
-        {
-          "name": "sbomforge:import_name",
-          "value": "cyclonedx"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "unmanaged"
-        }
-      ],
-      "purl": "pkg:pypi/cyclonedx"
-    },
-    {
-      "bom-ref": "pypi:cyclonedx-python-lib@UNKNOWN",
-      "name": "cyclonedx-python-lib",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:35"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<12,>=11.14"
-        }
-      ],
-      "purl": "pkg:pypi/cyclonedx-python-lib",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:cyclonedx-python-lib@11.14.0",
       "name": "cyclonedx-python-lib",
       "type": "library",
@@ -1892,6 +1770,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:35"
         },
         {
@@ -1906,47 +1788,6 @@
       "purl": "pkg:pypi/cyclonedx-python-lib@11.14.0",
       "scope": "required",
       "version": "11.14.0"
-    },
-    {
-      "bom-ref": "pypi:defusedxml@UNKNOWN",
-      "name": "defusedxml",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:37"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<0.8,>=0.7.1"
-        }
-      ],
-      "purl": "pkg:pypi/defusedxml",
-      "scope": "required"
     },
     {
       "bom-ref": "pypi:defusedxml@0.7.1",
@@ -1981,6 +1822,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:37"
         },
         {
@@ -2077,47 +1922,6 @@
       "version": "5.27.3"
     },
     {
-      "bom-ref": "pypi:fastapi@UNKNOWN",
-      "name": "fastapi",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:api/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:41"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<1,>=0.115"
-        }
-      ],
-      "purl": "pkg:pypi/fastapi",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:fastapi@0.169.1",
       "name": "fastapi",
       "type": "library",
@@ -2150,6 +1954,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:api/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:41"
         },
         {
@@ -3062,47 +2870,6 @@
       "version": "0.9.0"
     },
     {
-      "bom-ref": "pypi:httpx@UNKNOWN",
-      "name": "httpx",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:53"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<1,>=0.28"
-        }
-      ],
-      "purl": "pkg:pypi/httpx",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:httpx@0.29.0",
       "name": "httpx",
       "type": "library",
@@ -3135,6 +2902,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:53"
         },
         {
@@ -4803,87 +4574,6 @@
       "version": "1.46.2"
     },
     {
-      "bom-ref": "unmanaged:pypi:packageurl",
-      "name": "packageurl",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "ast_import:core/src/sbomforge_core/emit/cyclonedx.py:40"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "ast_import:core/src/sbomforge_core/parsers/base.py:11"
-        },
-        {
-          "name": "sbomforge:import_name",
-          "value": "packageurl"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "unmanaged"
-        }
-      ],
-      "purl": "pkg:pypi/packageurl"
-    },
-    {
-      "bom-ref": "pypi:packageurl-python@UNKNOWN",
-      "name": "packageurl-python",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:78"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<0.18,>=0.17.6"
-        }
-      ],
-      "purl": "pkg:pypi/packageurl-python",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:packageurl-python@0.17.6",
       "name": "packageurl-python",
       "type": "library",
@@ -4916,6 +4606,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:78"
         },
         {
@@ -4930,47 +4624,6 @@
       "purl": "pkg:pypi/packageurl-python@0.17.6",
       "scope": "required",
       "version": "0.17.6"
-    },
-    {
-      "bom-ref": "pypi:packaging@UNKNOWN",
-      "name": "packaging",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:82"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<27,>=24.2"
-        }
-      ],
-      "purl": "pkg:pypi/packaging",
-      "scope": "required"
     },
     {
       "bom-ref": "pypi:packaging@26.4",
@@ -5005,6 +4658,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:82"
         },
         {
@@ -5101,43 +4758,6 @@
       "version": "4.0.7"
     },
     {
-      "bom-ref": "pypi:playwright@UNKNOWN",
-      "name": "playwright",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<2,>=1.50"
-        }
-      ],
-      "purl": "pkg:pypi/playwright",
-      "scope": "optional"
-    },
-    {
       "bom-ref": "pypi:playwright@1.66.1",
       "name": "playwright",
       "type": "library",
@@ -5195,6 +4815,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
         },
         {
           "name": "sbomforge:incomplete",
@@ -5382,51 +5006,6 @@
       "version": "8.5.35"
     },
     {
-      "bom-ref": "pypi:psycopg@UNKNOWN",
-      "name": "psycopg",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:api/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:2",
-          "value": "manifest:requirements.txt:86"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<4,>=3.2"
-        }
-      ],
-      "purl": "pkg:pypi/psycopg",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:psycopg@3.3.11",
       "name": "psycopg",
       "type": "library",
@@ -5459,6 +5038,14 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:api/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:3",
           "value": "manifest:requirements.txt:86"
         },
         {
@@ -5787,47 +5374,6 @@
       "version": "3.12"
     },
     {
-      "bom-ref": "pypi:pydantic@UNKNOWN",
-      "name": "pydantic",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:94"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<3,>=2.10"
-        }
-      ],
-      "purl": "pkg:pypi/pydantic",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:pydantic@2.14.4",
       "name": "pydantic",
       "type": "library",
@@ -5860,6 +5406,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:94"
         },
         {
@@ -6596,47 +6146,6 @@
       "version": "1.2.5"
     },
     {
-      "bom-ref": "pypi:python-multipart@UNKNOWN",
-      "name": "python-multipart",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:api/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:106"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<1,>=0.0.20"
-        }
-      ],
-      "purl": "pkg:pypi/python-multipart",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:python-multipart@0.0.37",
       "name": "python-multipart",
       "type": "library",
@@ -6669,6 +6178,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:api/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:106"
         },
         {
@@ -6683,47 +6196,6 @@
       "purl": "pkg:pypi/python-multipart@0.0.37",
       "scope": "required",
       "version": "0.0.37"
-    },
-    {
-      "bom-ref": "pypi:pyyaml@UNKNOWN",
-      "name": "pyyaml",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:108"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<7,>=6.0.2"
-        }
-      ],
-      "purl": "pkg:pypi/pyyaml",
-      "scope": "required"
     },
     {
       "bom-ref": "pypi:pyyaml@6.0.5",
@@ -6978,6 +6450,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:108"
         },
         {
@@ -7406,43 +6882,6 @@
       "version": "1.1.0"
     },
     {
-      "bom-ref": "pypi:rich@UNKNOWN",
-      "name": "rich",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:cli/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<15,>=13.9"
-        }
-      ],
-      "purl": "pkg:pypi/rich",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:rich@14.3.4",
       "name": "rich",
       "type": "library",
@@ -7472,6 +6911,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:cli/pyproject.toml"
         },
         {
           "name": "sbomforge:incomplete",
@@ -8127,7 +7570,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "c2a192123bc537219b03378463931f7a9ff7a6c6"
+          "value": "4bd00f80f3bf2a417cb2cc983bb89c0156644540"
         },
         {
           "name": "sbomforge:git_remote",
@@ -8227,7 +7670,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "c2a192123bc537219b03378463931f7a9ff7a6c6"
+          "value": "4bd00f80f3bf2a417cb2cc983bb89c0156644540"
         },
         {
           "name": "sbomforge:git_remote",
@@ -8291,50 +7734,6 @@
       "version": "0.1.0"
     },
     {
-      "bom-ref": "pypi:sbomforge-core@UNKNOWN",
-      "name": "sbomforge-core",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:api/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:cli/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:2",
-          "value": "manifest:pyproject.toml"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "first_party"
-        }
-      ],
-      "purl": "pkg:pypi/sbomforge-core",
-      "scope": "required",
-      "supplier": {
-        "name": "SBOMForge Project"
-      }
-    },
-    {
       "bom-ref": "firstparty:pypi:sbomforge-core@0.1.0",
       "name": "sbomforge-core",
       "type": "library",
@@ -8367,7 +7766,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "c2a192123bc537219b03378463931f7a9ff7a6c6"
+          "value": "4bd00f80f3bf2a417cb2cc983bb89c0156644540"
         },
         {
           "name": "sbomforge:git_remote",
@@ -8416,6 +7815,14 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:api/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
+          "value": "manifest:cli/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:3",
           "value": "manifest:pyproject.toml"
         },
         {
@@ -8467,7 +7874,7 @@
         },
         {
           "name": "sbomforge:git_commit",
-          "value": "c2a192123bc537219b03378463931f7a9ff7a6c6"
+          "value": "4bd00f80f3bf2a417cb2cc983bb89c0156644540"
         },
         {
           "name": "sbomforge:git_remote",
@@ -8839,47 +8246,6 @@
       "version": "1.3.0"
     },
     {
-      "bom-ref": "pypi:spdx-tools@UNKNOWN",
-      "name": "spdx-tools",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:136"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<0.9,>=0.8.5"
-        }
-      ],
-      "purl": "pkg:pypi/spdx-tools",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:spdx-tools@0.8.5",
       "name": "spdx-tools",
       "type": "library",
@@ -8912,6 +8278,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:136"
         },
         {
@@ -8926,47 +8296,6 @@
       "purl": "pkg:pypi/spdx-tools@0.8.5",
       "scope": "required",
       "version": "0.8.5"
-    },
-    {
-      "bom-ref": "pypi:sqlalchemy@UNKNOWN",
-      "name": "sqlalchemy",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:138"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<3,>=2.0.36"
-        }
-      ],
-      "purl": "pkg:pypi/sqlalchemy",
-      "scope": "required"
     },
     {
       "bom-ref": "pypi:sqlalchemy@2.1.10",
@@ -9241,6 +8570,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:138"
         },
         {
@@ -9429,47 +8762,6 @@
       "version": "0.2.17"
     },
     {
-      "bom-ref": "pypi:tree-sitter@UNKNOWN",
-      "name": "tree-sitter",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:142"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<1,>=0.23"
-        }
-      ],
-      "purl": "pkg:pypi/tree-sitter",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:tree-sitter@0.27.0",
       "name": "tree-sitter",
       "type": "library",
@@ -9626,6 +8918,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:142"
         },
         {
@@ -9640,47 +8936,6 @@
       "purl": "pkg:pypi/tree-sitter@0.27.0",
       "scope": "required",
       "version": "0.27.0"
-    },
-    {
-      "bom-ref": "pypi:tree-sitter-javascript@UNKNOWN",
-      "name": "tree-sitter-javascript",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:144"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<1,>=0.23"
-        }
-      ],
-      "purl": "pkg:pypi/tree-sitter-javascript",
-      "scope": "required"
     },
     {
       "bom-ref": "pypi:tree-sitter-javascript@0.25.0",
@@ -9743,6 +8998,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:144"
         },
         {
@@ -9757,47 +9016,6 @@
       "purl": "pkg:pypi/tree-sitter-javascript@0.25.0",
       "scope": "required",
       "version": "0.25.0"
-    },
-    {
-      "bom-ref": "pypi:tree-sitter-typescript@UNKNOWN",
-      "name": "tree-sitter-typescript",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:core/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:146"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<1,>=0.23"
-        }
-      ],
-      "purl": "pkg:pypi/tree-sitter-typescript",
-      "scope": "required"
     },
     {
       "bom-ref": "pypi:tree-sitter-typescript@0.23.2",
@@ -9856,6 +9074,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:core/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:146"
         },
         {
@@ -9870,43 +9092,6 @@
       "purl": "pkg:pypi/tree-sitter-typescript@0.23.2",
       "scope": "required",
       "version": "0.23.2"
-    },
-    {
-      "bom-ref": "pypi:typer@UNKNOWN",
-      "name": "typer",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:cli/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<1,>=0.15"
-        }
-      ],
-      "purl": "pkg:pypi/typer",
-      "scope": "required"
     },
     {
       "bom-ref": "pypi:typer@0.30.1",
@@ -9938,6 +9123,10 @@
         {
           "name": "sbomforge:evidence:0",
           "value": "lockfile:uv.lock"
+        },
+        {
+          "name": "sbomforge:evidence:1",
+          "value": "manifest:cli/pyproject.toml"
         },
         {
           "name": "sbomforge:incomplete",
@@ -10237,47 +9426,6 @@
       "version": "7.0.3"
     },
     {
-      "bom-ref": "pypi:uvicorn@UNKNOWN",
-      "name": "uvicorn",
-      "type": "library",
-      "properties": [
-        {
-          "name": "sbomforge:confidence",
-          "value": "low"
-        },
-        {
-          "name": "sbomforge:direct",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:ecosystem",
-          "value": "pypi"
-        },
-        {
-          "name": "sbomforge:evidence:0",
-          "value": "manifest:api/pyproject.toml"
-        },
-        {
-          "name": "sbomforge:evidence:1",
-          "value": "manifest:requirements.txt:174"
-        },
-        {
-          "name": "sbomforge:incomplete",
-          "value": "true"
-        },
-        {
-          "name": "sbomforge:origin",
-          "value": "third_party"
-        },
-        {
-          "name": "sbomforge:version_constraint",
-          "value": "<1,>=0.34"
-        }
-      ],
-      "purl": "pkg:pypi/uvicorn",
-      "scope": "required"
-    },
-    {
       "bom-ref": "pypi:uvicorn@0.58.0",
       "name": "uvicorn",
       "type": "library",
@@ -10310,6 +9458,10 @@
         },
         {
           "name": "sbomforge:evidence:1",
+          "value": "manifest:api/pyproject.toml"
+        },
+        {
+          "name": "sbomforge:evidence:2",
           "value": "manifest:requirements.txt:174"
         },
         {
@@ -15178,9 +14330,6 @@
       ]
     },
     {
-      "ref": "pypi:cryptography@UNKNOWN"
-    },
-    {
       "ref": "pypi:cyclonedx-python-lib@11.14.0",
       "dependsOn": [
         "pypi:jsonschema@4.26.0",
@@ -15194,13 +14343,7 @@
       ]
     },
     {
-      "ref": "pypi:cyclonedx-python-lib@UNKNOWN"
-    },
-    {
       "ref": "pypi:defusedxml@0.7.1"
-    },
-    {
-      "ref": "pypi:defusedxml@UNKNOWN"
     },
     {
       "ref": "pypi:fastapi@0.169.1",
@@ -15213,9 +14356,6 @@
         "pypi:typing-extensions@4.16.0",
         "pypi:typing-inspection@0.4.5"
       ]
-    },
-    {
-      "ref": "pypi:fastapi@UNKNOWN"
     },
     {
       "ref": "pypi:fqdn@1.6.0"
@@ -15244,9 +14384,6 @@
         "pypi:httpcore@1.0.9",
         "pypi:idna@3.22"
       ]
-    },
-    {
-      "ref": "pypi:httpx@UNKNOWN"
     },
     {
       "ref": "pypi:idna@3.22"
@@ -15318,22 +14455,13 @@
       "ref": "pypi:packageurl-python@0.17.6"
     },
     {
-      "ref": "pypi:packageurl-python@UNKNOWN"
-    },
-    {
       "ref": "pypi:packaging@26.4"
-    },
-    {
-      "ref": "pypi:packaging@UNKNOWN"
     },
     {
       "ref": "pypi:playwright@1.66.1",
       "dependsOn": [
         "pypi:greenlet@3.5.6"
       ]
-    },
-    {
-      "ref": "pypi:playwright@UNKNOWN"
     },
     {
       "ref": "pypi:pluggy@1.7.0"
@@ -15351,9 +14479,6 @@
         "pypi:typing-extensions@4.16.0",
         "pypi:tzdata@2026.6"
       ]
-    },
-    {
-      "ref": "pypi:psycopg@UNKNOWN"
     },
     {
       "ref": "pypi:py-serializable@2.2.0",
@@ -15378,9 +14503,6 @@
         "pypi:typing-extensions@4.16.0",
         "pypi:typing-inspection@0.4.5"
       ]
-    },
-    {
-      "ref": "pypi:pydantic@UNKNOWN"
     },
     {
       "ref": "pypi:pygments@2.21.1"
@@ -15419,13 +14541,7 @@
       "ref": "pypi:python-multipart@0.0.37"
     },
     {
-      "ref": "pypi:python-multipart@UNKNOWN"
-    },
-    {
       "ref": "pypi:pyyaml@6.0.5"
-    },
-    {
-      "ref": "pypi:pyyaml@UNKNOWN"
     },
     {
       "ref": "pypi:rdflib@7.6.0",
@@ -15462,9 +14578,6 @@
         "pypi:markdown-it-py@4.4.0",
         "pypi:pygments@2.21.1"
       ]
-    },
-    {
-      "ref": "pypi:rich@UNKNOWN"
     },
     {
       "ref": "pypi:rpds-py@2026.12.2"
@@ -15511,9 +14624,6 @@
       ]
     },
     {
-      "ref": "pypi:sbomforge-core@UNKNOWN"
-    },
-    {
       "ref": "pypi:sbomforge-workspace@0.1.0",
       "dependsOn": [
         "pypi:pytest-cov@7.1.0",
@@ -15550,16 +14660,10 @@
       ]
     },
     {
-      "ref": "pypi:spdx-tools@UNKNOWN"
-    },
-    {
       "ref": "pypi:sqlalchemy@2.1.10",
       "dependsOn": [
         "pypi:typing-extensions@4.16.0"
       ]
-    },
-    {
-      "ref": "pypi:sqlalchemy@UNKNOWN"
     },
     {
       "ref": "pypi:starlette@1.11.2",
@@ -15572,19 +14676,10 @@
       "ref": "pypi:tree-sitter-javascript@0.25.0"
     },
     {
-      "ref": "pypi:tree-sitter-javascript@UNKNOWN"
-    },
-    {
       "ref": "pypi:tree-sitter-typescript@0.23.2"
     },
     {
-      "ref": "pypi:tree-sitter-typescript@UNKNOWN"
-    },
-    {
       "ref": "pypi:tree-sitter@0.27.0"
-    },
-    {
-      "ref": "pypi:tree-sitter@UNKNOWN"
     },
     {
       "ref": "pypi:typer@0.30.1",
@@ -15595,9 +14690,6 @@
         "pypi:rich@14.3.4",
         "pypi:shellingham@1.5.4"
       ]
-    },
-    {
-      "ref": "pypi:typer@UNKNOWN"
     },
     {
       "ref": "pypi:typing-extensions@4.16.0"
@@ -15629,9 +14721,6 @@
         "pypi:watchfiles@1.3.0",
         "pypi:websockets@17.4"
       ]
-    },
-    {
-      "ref": "pypi:uvicorn@UNKNOWN"
     },
     {
       "ref": "pypi:uvloop@0.24.0"
@@ -15681,19 +14770,14 @@
         "pypi:cffi@2.1.1",
         "pypi:click@8.5.1",
         "pypi:cryptography@51.0.1",
-        "pypi:cryptography@UNKNOWN",
         "pypi:cyclonedx-python-lib@11.14.0",
-        "pypi:cyclonedx-python-lib@UNKNOWN",
         "pypi:defusedxml@0.7.1",
-        "pypi:defusedxml@UNKNOWN",
         "pypi:fastapi@0.169.1",
-        "pypi:fastapi@UNKNOWN",
         "pypi:fqdn@1.6.0",
         "pypi:h11@0.16.0",
         "pypi:httpcore@1.0.9",
         "pypi:httptools@0.9.0",
         "pypi:httpx@0.29.0",
-        "pypi:httpx@UNKNOWN",
         "pypi:idna@3.22",
         "pypi:isoduration@20.11.0",
         "pypi:jsonpointer@3.13",
@@ -15704,80 +14788,56 @@
         "pypi:lxml@6.2.1",
         "pypi:opentelemetry-api@1.46.2",
         "pypi:packageurl-python@0.17.6",
-        "pypi:packageurl-python@UNKNOWN",
         "pypi:packaging@26.4",
-        "pypi:packaging@UNKNOWN",
         "pypi:playwright@1.66.1",
-        "pypi:playwright@UNKNOWN",
         "pypi:ply@3.11",
         "pypi:psycopg-binary@3.3.11",
         "pypi:psycopg@3.3.11",
-        "pypi:psycopg@UNKNOWN",
         "pypi:py-serializable@2.2.0",
         "pypi:pycparser@3.12",
         "pypi:pydantic-core@2.50.5",
         "pypi:pydantic@2.14.4",
-        "pypi:pydantic@UNKNOWN",
         "pypi:pyparsing@3.3.4",
         "pypi:pytest-cov@7.1.0",
         "pypi:pytest@9.2.0",
         "pypi:python-dateutil@4.0.0",
         "pypi:python-dotenv@1.2.5",
         "pypi:python-multipart@0.0.37",
-        "pypi:python-multipart@UNKNOWN",
         "pypi:pyyaml@6.0.5",
-        "pypi:pyyaml@UNKNOWN",
         "pypi:rdflib@7.6.0",
         "pypi:referencing@0.37.0",
         "pypi:rfc3339-validator@0.1.4",
         "pypi:rfc3986-validator@0.1.1",
         "pypi:rfc3987-syntax@1.1.0",
         "pypi:rich@14.3.4",
-        "pypi:rich@UNKNOWN",
         "pypi:rpds-py@2026.12.2",
         "pypi:ruff@0.17.8",
         "pypi:sbomforge-api@0.1.0",
         "pypi:sbomforge-cli@0.1.0",
         "pypi:sbomforge-core@0.1.0",
-        "pypi:sbomforge-core@UNKNOWN",
         "pypi:sbomforge-workspace@0.1.0",
         "pypi:semantic-version@2.10.0",
         "pypi:six@1.17.0",
         "pypi:sortedcontainers@2.4.0",
         "pypi:spdx-tools@0.8.5",
-        "pypi:spdx-tools@UNKNOWN",
         "pypi:sqlalchemy@2.1.10",
-        "pypi:sqlalchemy@UNKNOWN",
         "pypi:starlette@1.11.2",
         "pypi:tree-sitter-javascript@0.25.0",
-        "pypi:tree-sitter-javascript@UNKNOWN",
         "pypi:tree-sitter-typescript@0.23.2",
-        "pypi:tree-sitter-typescript@UNKNOWN",
         "pypi:tree-sitter@0.27.0",
-        "pypi:tree-sitter@UNKNOWN",
         "pypi:typer@0.30.1",
-        "pypi:typer@UNKNOWN",
         "pypi:typing-extensions@4.16.0",
         "pypi:typing-inspection@0.4.5",
         "pypi:tzdata@2026.6",
         "pypi:uri-template@1.3.0",
         "pypi:uritools@7.0.3",
         "pypi:uvicorn@0.58.0",
-        "pypi:uvicorn@UNKNOWN",
         "pypi:uvloop@0.24.0",
         "pypi:watchfiles@1.3.0",
         "pypi:webcolors@26.12.1",
         "pypi:websockets@17.4",
-        "pypi:xmltodict@1.1.1",
-        "unmanaged:pypi:cyclonedx",
-        "unmanaged:pypi:packageurl"
+        "pypi:xmltodict@1.1.1"
       ]
-    },
-    {
-      "ref": "unmanaged:pypi:cyclonedx"
-    },
-    {
-      "ref": "unmanaged:pypi:packageurl"
     }
   ]
 }

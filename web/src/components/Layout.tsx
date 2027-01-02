@@ -162,27 +162,33 @@ export function Layout({ children }: LayoutProps) {
           </div>
         </div>
 
-        <nav
-          aria-label="Mobile navigation"
-          className="flex items-center gap-1 overflow-x-auto border-t border-[var(--border)] px-3 md:hidden"
-        >
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `relative flex h-10 shrink-0 items-center px-2.5 text-[12px] font-medium ${
-                  isActive
-                    ? 'text-[var(--ink)] after:absolute after:bottom-0 after:left-2.5 after:right-2.5 after:h-[2px] after:bg-[var(--ink)]'
-                    : 'text-[var(--ink-muted)]'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+        <div className="relative border-t border-[var(--border)] md:hidden">
+          <nav
+            aria-label="Mobile navigation"
+            className="flex items-center gap-1 overflow-x-auto px-3 pr-8"
+          >
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `relative flex h-10 shrink-0 items-center px-2.5 text-[12px] font-medium ${
+                    isActive
+                      ? 'text-[var(--ink)] after:absolute after:bottom-0 after:left-2.5 after:right-2.5 after:h-[2px] after:bg-[var(--ink)]'
+                      : 'text-[var(--ink-muted)]'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--surface)] to-transparent"
+          />
+        </div>
       </header>
 
       <main id="main-content" className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-8 sm:px-6">
