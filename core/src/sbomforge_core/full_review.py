@@ -32,6 +32,9 @@ _NON_REPO_OWNERS = frozenset({
     "orgs", "marketplace", "settings", "security", "docs", "explore", "enterprise",
     "trending", "collections", "events", "apps", "notifications", "issues", "pulls",
     "new", "site", "customer-stories", "solutions", "team", "blog", "readme", "contact",
+    "jquery", "twbs", "facebook", "reactjs", "vercel", "angular", "vuejs", "lodash",
+    "webpack", "babel", "moment", "fontawesome", "fortawesome", "axios", "google",
+    "microsoft", "mozilla", "w3c", "ietf", "tc39", "github", "mrdoob", "chartjs", "d3",
 })
 
 _THINK_TAG_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
@@ -154,6 +157,23 @@ def correlate_web_and_repo(web: WebAuditReport, scan: ScanResult | None) -> list
     netlify_file = next((f for f in deploy_files if f.endswith("netlify.toml")), None)
     nginx_file = next((f for f in (scan.metadata.files_scanned if scan else []) if "nginx" in f.lower()), None)
     edge_cfg = vercel_file or netlify_file or nginx_file
+
+    # 0. Hosting / Vercel / Cloudflare / HTTP 5xx runtime errors
+    for rule_id, hf in web_rules.items():
+        if rule_id.startswith("WEB-HOST-"):
+            plan.append(
+                CorrelatedIssue(
+                    priority="P0" if hf.severity.value == "critical" else ("P1" if hf.severity.value == "high" else "P2"),
+                    layer="edge/headers",
+                    title=hf.title,
+                    root_cause=hf.description,
+                    logic_chain=f"Live response triggered `{rule_id}` ({hf.snippet}) -> verify deployment health, logs, and config.",
+                    url_evidence=hf.snippet or hf.file,
+                    repo_evidence=edge_cfg,
+                    fix_steps=[hf.remediation],
+                    verify_check="Re-run Full Review and confirm HTTP 200 with zero WEB-HOST-* errors.",
+                )
+            )
 
     # 1. Critical exposed secrets (live URL <-> repo leaks)
     live_secrets = [f for f in web.findings if f.rule_id.startswith("WEB-SECRET-")]

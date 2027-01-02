@@ -942,18 +942,21 @@ def create_app(settings_override: ApiSettings | None = None) -> FastAPI:
         discovered_repos: list[str] = []
         chosen_repo = (body.repo_url or "").strip() or None
         if body.auto_discover_repo and not chosen_repo:
-            try:
-                import httpx as _httpx
+            if web_report.discovered_repos:
+                discovered_repos = discover_github_repos(web_report.discovered_repos)
+            if not discovered_repos:
+                try:
+                    import httpx as _httpx
 
-                validate_public_https_git_url(web_report.final_url, resolve_dns=True)
-                with _httpx.Client(timeout=8.0, follow_redirects=True) as hcl:
-                    r_html = hcl.get(web_report.final_url, headers={"User-Agent": "sbomforge-passive-audit/0.1"})
-                    if r_html.status_code < 400:
-                        discovered_repos = discover_github_repos([r_html.content[:512_000].decode("utf-8", errors="ignore")])
-                if discovered_repos:
-                    chosen_repo = discovered_repos[0]
-            except Exception:
-                discovered_repos = []
+                    validate_public_https_git_url(web_report.final_url, resolve_dns=True)
+                    with _httpx.Client(timeout=8.0, follow_redirects=True) as hcl:
+                        r_html = hcl.get(web_report.final_url, headers={"User-Agent": "sbomforge-passive-audit/0.1"})
+                        if r_html.status_code < 400:
+                            discovered_repos = discover_github_repos([r_html.content[:512_000].decode("utf-8", errors="ignore")])
+                except Exception:
+                    discovered_repos = []
+            if discovered_repos:
+                chosen_repo = discovered_repos[0]
 
         from sbomforge_core.full_review import CodeFindingSummary
 

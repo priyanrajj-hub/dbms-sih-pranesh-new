@@ -59,6 +59,7 @@ function classifyErrorType(ruleId: string, category: string, title: string): str
   const c = category.toLowerCase();
   const t = title.toLowerCase();
   if (r.includes('syntax')) return 'Syntax / Parse Error';
+  if (r.includes('host-')) return 'Hosting / Deployment Error';
   if (r.includes('sql') || t.includes('sql injection')) return 'SQL Injection';
   if (r.includes('secret') || r.includes('gitleaks') || c === 'secret' || c === 'leak') return 'Secret / Credential Leak';
   if (r.includes('cookie')) return 'Cookie / Session Flag';

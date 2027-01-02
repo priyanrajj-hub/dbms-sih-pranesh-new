@@ -32,6 +32,8 @@ from sbomforge_core.web_deep import (
     compute_grade_and_fixes,
     detect_client_libraries,
     fingerprint_tech_stack,
+    inspect_hosting_errors,
+    inspect_inline_scripts,
     inspect_public_metadata,
     inspect_same_origin_js_bundles,
     inspect_tls_certificate,
@@ -131,6 +133,7 @@ class WebAuditReport(BaseModel):
     detected_libs: list[WebDetectedLib] = Field(default_factory=list)
     js_bundles: list[JsBundleReport] = Field(default_factory=list)
     insights: WebDeepInsights | None = None
+    discovered_repos: list[str] = Field(default_factory=list)
     ai_triage: AITriageReport | None = None
 
 
@@ -1039,6 +1042,18 @@ def run_passive_web_audit(
                     seen_ids.add(df.id)
                     findings.append(df)
 
+        for hf in inspect_hosting_errors(final_url, resp.status_code, hdrs):
+            if hf.id not in seen_ids:
+                seen_ids.add(hf.id)
+                findings.append(hf)
+        inline_gh_hints: list[str] = []
+        if "html" in ctype and body_text:
+            inline_findings, inline_gh_hints = inspect_inline_scripts(final_url, body_text, _SECRET_CLIENT_RES)
+            for inf in inline_findings:
+                if inf.id not in seen_ids:
+                    seen_ids.add(inf.id)
+                    findings.append(inf)
+
         csp_directives, csp_findings = analyze_csp_directives(hdrs.get("content-security-policy"), final_url)
         findings.extend(f for f in csp_findings if f.id not in seen_ids and not seen_ids.add(f.id))
         hsts_findings = analyze_hsts(hdrs.get("strict-transport-security"), final_url)
@@ -1124,6 +1139,18 @@ def run_passive_web_audit(
                         seen_ids.add(lf.id)
                         findings.append(lf)
 
+        raw_repo_hints = [
+            *inline_gh_hints,
+            *(u for b in js_bundles for u in b.github_hints),
+            *(h for pf in public_files for h in pf.highlights if "github.com/" in h.lower()),
+        ]
+        if body_text:
+            import re as _re_gh
+
+            raw_repo_hints.extend(
+                m.group(0) for m in _re_gh.finditer(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", body_text, _re_gh.IGNORECASE)
+            )
+        discovered_repos_out = list(dict.fromkeys(raw_repo_hints))[:12]
         insights = compute_grade_and_fixes(hdrs, findings, https_used)
         lighthouse_scores: LighthouseScores | None = None
         if deep_inspect:
@@ -1185,6 +1212,7 @@ def run_passive_web_audit(
             detected_libs=detected_libs,
             js_bundles=js_bundles,
             insights=insights,
+            discovered_repos=discovered_repos_out,
         )
     finally:
         if owns_client:

@@ -15,6 +15,8 @@ from sbomforge_core.web_deep import (
     detect_client_libraries,
     emit_web_audit_sarif,
     fingerprint_tech_stack,
+    inspect_hosting_errors,
+    inspect_inline_scripts,
     inspect_public_metadata,
     inspect_same_origin_js_bundles,
 )
@@ -155,3 +157,34 @@ def test_sitemap_redirect_and_same_origin_sri_filtering() -> None:
         assert len(sri) == 1
         assert "(1)" in sri[0].title
         assert "cdn.thirdparty.net" in sri[0].snippet
+
+
+def test_hosting_errors_inline_scripts_and_repo_hints() -> None:
+    v_errs = inspect_hosting_errors(
+        "https://sbomforge.vercel.app",
+        402,
+        {"x-vercel-error": "DEPLOYMENT_DISABLED", "x-vercel-id": "bom1::test"},
+    )
+    assert len(v_errs) == 1
+    assert v_errs[0].rule_id == "WEB-HOST-VERCEL-DEPLOYMENT_DISABLED"
+    assert v_errs[0].severity.value == "high"
+
+    cf_errs = inspect_hosting_errors("https://example.org", 522, {"cf-ray": "abc123"})
+    assert len(cf_errs) == 1 and cf_errs[0].rule_id == "WEB-HOST-CF-522"
+
+    fake_tok = "ghp_" + "D" * 36
+    html_doc = (
+        "<html><body>\n"
+        "<script>\n"
+        f'const tok = "{fake_tok}";\n'
+        'document.body.innerHTML = location.hash;\n'
+        "// repo: https://github.com/acme-org/web-app\n"
+        "</script>\n"
+        "</body></html>"
+    )
+    inf, gh = inspect_inline_scripts("https://example.org", html_doc, _SECRET_CLIENT_RES)
+    assert any(f.rule_id == "WEB-JS-INNERHTML" and f.line == 4 for f in inf)
+    assert any(f.rule_id.endswith("-INLINE") and f.line == 3 for f in inf)
+    for f in inf:
+        assert fake_tok not in f.snippet
+    assert "https://github.com/acme-org/web-app" in gh

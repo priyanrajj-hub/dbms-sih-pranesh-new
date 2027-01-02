@@ -87,6 +87,7 @@ class JsBundleReport(BaseModel):
     source_map_hint: str | None = None
     sinks_found: list[str] = Field(default_factory=list)
     api_endpoints: list[str] = Field(default_factory=list)
+    github_hints: list[str] = Field(default_factory=list)
     secrets_redacted: int = 0
 
 
@@ -168,6 +169,26 @@ _JS_SINK_RES: list[tuple[str, str, Severity, str, re.Pattern[str]]] = [
 ]
 _API_PATH_RE = re.compile(r"""['"](/(?:api|v\d|graphql|auth|oauth|admin)[A-Za-z0-9_./{}-]{0,60})['"]""")
 _SOURCEMAP_RE = re.compile(r"//[#@]\s*sourceMappingURL=([^\s]+)")
+_GITHUB_HINT_RE = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(?:\.git)?", re.IGNORECASE)
+_INLINE_SCRIPT_RE = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
+_VERCEL_ERROR_REMEDIATIONS: dict[str, tuple[str, Severity]] = {
+    "DEPLOYMENT_DISABLED": ("Deployment disabled (often billing/fair-use limit or paused project). Check Vercel dashboard limits and re-enable.", Severity.HIGH),
+    "FUNCTION_INVOCATION_FAILED": ("Serverless function threw an unhandled exception. Inspect Vercel runtime logs for the failing route.", Severity.HIGH),
+    "MIDDLEWARE_INVOCATION_FAILED": ("Edge middleware crashed. Audit middleware exception handling and env vars.", Severity.HIGH),
+    "MIDDLEWARE_INVOCATION_TIMEOUT": ("Edge middleware exceeded timeout limit. Remove slow external calls from middleware.", Severity.MEDIUM),
+    "EDGE_FUNCTION_INVOCATION_FAILED": ("Edge function failed at runtime. Check Edge logs and Web API compatibility.", Severity.HIGH),
+    "RESOURCE_EXHAUSTED": ("Hosting compute/bandwidth quota exhausted. Check plan quotas and cache rules.", Severity.HIGH),
+    "NOT_FOUND": ("Vercel deployment or route returned NOT_FOUND. Verify routing rewrites and vercel.json outputDirectory.", Severity.MEDIUM),
+}
+_CF_ORIGIN_ERRORS: dict[int, str] = {
+    520: "Origin returned an unknown/empty response to Cloudflare.",
+    521: "Origin web server refused connection from Cloudflare.",
+    522: "TCP connection timed out between Cloudflare and origin.",
+    523: "Origin is unreachable from Cloudflare.",
+    524: "Origin took too long to respond (timeout).",
+    525: "TLS handshake failed between Cloudflare and origin.",
+    526: "Origin TLS certificate failed strict validation.",
+}
 
 _TECH_RULES: list[tuple[str, str, str, str, re.Pattern[str]]] = [
     ("Cloudflare", "cdn", "header", "server", re.compile(r"cloudflare", re.IGNORECASE)),
@@ -583,6 +604,224 @@ def check_client_libs_osv(
     return findings
 
 
+_EXCERPT_SECRET_HINT_RE = re.compile(
+    r"(?i)(?:api_?key|secret|token|pass(?:word|wd)?|pwd|auth|cred(?:ential)?|dsn|private_?key|client_?secret)"
+)
+_EXCERPT_QUOTED_RE = re.compile(r"""(["'])(?:(?=(\\?))\2.){6,}?\1""")
+
+
+def format_code_excerpt(
+    lines: list[str],
+    line_no: int | None,
+    *,
+    radius: int = 2,
+    redact_line: bool = False,
+    secret_res: list[tuple[str, str, re.Pattern[str]]] | None = None,
+) -> str:
+    """Build a redacted line-numbered excerpt without importing ai_hub/web_audit."""
+    if not lines:
+        return ""
+    clamped = min(len(lines), max(1, line_no or 1))
+    lo = max(1, clamped - radius)
+    hi = min(len(lines), clamped + radius)
+    out: list[str] = []
+    for i in range(lo, hi + 1):
+        is_hit = i == clamped
+        txt = lines[i - 1]
+        for _sr, _st, spat in secret_res or []:
+            txt = spat.sub(lambda m: m.group(0).replace(m.group(1), "<REDACTED>"), txt)
+        if (redact_line and is_hit) or _EXCERPT_SECRET_HINT_RE.search(txt):
+            txt = _EXCERPT_QUOTED_RE.sub(lambda m: f"{m.group(1)}<REDACTED>{m.group(1)}", txt)
+        out.append(f"{'>' if is_hit else ' '}{i:4d} | {txt[:180]}")
+    return "\n".join(out)
+
+
+def _extract_github_hints(text: str, *, limit: int = 8) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for m in _GITHUB_HINT_RE.finditer(text or ""):
+        owner = m.group(1)
+        repo = m.group(2).removesuffix(".git")
+        cand = f"https://github.com/{owner}/{repo}"
+        key = cand.lower()
+        if key not in seen:
+            seen.add(key)
+            out.append(cand)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def inspect_hosting_errors(
+    url: str,
+    status_code: int,
+    headers_map: dict[str, str],
+) -> list[SecurityFinding]:
+    """Passively detect Vercel, Netlify, Cloudflare, CloudFront, and HTTP 4xx/5xx hosting/deployment error states."""
+    findings: list[SecurityFinding] = []
+    ver_err = (headers_map.get("x-vercel-error") or "").strip().upper()
+    if ver_err:
+        desc, sev = _VERCEL_ERROR_REMEDIATIONS.get(
+            ver_err,
+            (f"Vercel reported error code '{ver_err}'. Check Vercel deployment/runtime logs.", Severity.MEDIUM),
+        )
+        ver_id = headers_map.get("x-vercel-id") or ""
+        findings.append(SecurityFinding(
+            id=_fid(f"WEB-HOST-VERCEL-{ver_err}", url),
+            rule_id=f"WEB-HOST-VERCEL-{ver_err}",
+            category="web",
+            severity=sev,
+            confidence=Confidence.HIGH,
+            title=f"Vercel deployment/runtime error: {ver_err} (HTTP {status_code})",
+            description=desc,
+            remediation="Resolve the Vercel error in the project dashboard/logs, verify environment variables, and re-deploy.",
+            file=url,
+            cwe="CWE-755",
+            owasp="A05:2021-Security Misconfiguration",
+            snippet=f"x-vercel-error: {ver_err}" + (f" | x-vercel-id: {ver_id}" if ver_id else ""),
+            context="web",
+        ))
+    if headers_map.get("cf-ray") and status_code in _CF_ORIGIN_ERRORS:
+        findings.append(SecurityFinding(
+            id=_fid(f"WEB-HOST-CF-{status_code}", url),
+            rule_id=f"WEB-HOST-CF-{status_code}",
+            category="web",
+            severity=Severity.HIGH,
+            confidence=Confidence.HIGH,
+            title=f"Cloudflare origin error HTTP {status_code}",
+            description=_CF_ORIGIN_ERRORS[status_code],
+            remediation="Check origin server health, firewall allowlists, TLS certificate validity, and upstream latency.",
+            file=url,
+            cwe="CWE-755",
+            owasp="A05:2021-Security Misconfiguration",
+            snippet=f"HTTP {status_code} | cf-ray: {headers_map.get('cf-ray', '')[:60]}",
+            context="web",
+        ))
+    if headers_map.get("x-amz-cf-id") and "error from cloudfront" in (headers_map.get("x-cache") or "").lower():
+        findings.append(SecurityFinding(
+            id=_fid("WEB-HOST-CLOUDFRONT-ERROR", url),
+            rule_id="WEB-HOST-CLOUDFRONT-ERROR",
+            category="web",
+            severity=Severity.MEDIUM,
+            confidence=Confidence.HIGH,
+            title=f"CloudFront origin error (HTTP {status_code})",
+            description="CloudFront returned an error cached from or generated against the origin.",
+            remediation="Inspect origin server logs, CloudFront behavior rules, and SSL/TLS origin policy.",
+            file=url,
+            cwe="CWE-755",
+            owasp="A05:2021-Security Misconfiguration",
+            snippet=f"x-cache: {headers_map.get('x-cache', '')[:80]}",
+            context="web",
+        ))
+    if status_code >= 500 and not findings:
+        findings.append(SecurityFinding(
+            id=_fid(f"WEB-HOST-HTTP-{status_code}", url),
+            rule_id="WEB-HOST-HTTP-ERROR",
+            category="web",
+            severity=Severity.HIGH,
+            confidence=Confidence.HIGH,
+            title=f"Server error response (HTTP {status_code})",
+            description=f"Target returned HTTP {status_code} on passive GET, indicating an application or upstream outage.",
+            remediation="Inspect server/reverse-proxy logs, add graceful fallback handling, and monitor availability.",
+            file=url,
+            cwe="CWE-755",
+            owasp="A05:2021-Security Misconfiguration",
+            snippet=f"HTTP {status_code}",
+            context="web",
+        ))
+    elif status_code in {402, 403, 404} and not ver_err and not findings:
+        platform = (
+            "Netlify" if headers_map.get("x-nf-request-id")
+            else "Vercel" if headers_map.get("x-vercel-id")
+            else "Fly.io" if headers_map.get("fly-request-id")
+            else "Render" if headers_map.get("x-render-origin-server")
+            else "Railway" if headers_map.get("x-railway-edge")
+            else "Web server"
+        )
+        findings.append(SecurityFinding(
+            id=_fid(f"WEB-HOST-HTTP-{status_code}", url),
+            rule_id="WEB-HOST-HTTP-ERROR",
+            category="web",
+            severity=Severity.MEDIUM if status_code == 402 else Severity.LOW,
+            confidence=Confidence.HIGH,
+            title=f"{platform} returned HTTP {status_code} on landing URL",
+            description="Landing URL returned an access, billing/quota, or missing-route HTTP error.",
+            remediation="Confirm deployment status, route configuration, and public accessibility of this URL.",
+            file=url,
+            cwe="CWE-755",
+            owasp="A05:2021-Security Misconfiguration",
+            snippet=f"HTTP {status_code} ({platform})",
+            context="web",
+        ))
+    return findings
+
+
+def inspect_inline_scripts(
+    base_url: str,
+    html_text: str,
+    secret_res: list[tuple[str, str, re.Pattern[str]]],
+    *,
+    max_blocks: int = 8,
+) -> tuple[list[SecurityFinding], list[str]]:
+    """Scan inline <script> blocks in publicly served HTML for risky DOM sinks, redacted secrets, and GitHub links."""
+    findings: list[SecurityFinding] = []
+    gh_hints: list[str] = []
+    if not html_text:
+        return findings, gh_hints
+    html_lines = html_text.splitlines()
+    for idx, m_blk in enumerate(_INLINE_SCRIPT_RE.finditer(html_text), 1):
+        if idx > max_blocks:
+            break
+        code = m_blk.group(1) or ""
+        if len(code.strip()) < 10:
+            continue
+        base_line = html_text[: m_blk.start(1)].count("\n") + 1
+        gh_hints.extend(_extract_github_hints(code, limit=4))
+        for srid, stitle, ssev, scwe, spat in _JS_SINK_RES:
+            m = spat.search(code)
+            if m:
+                ln = base_line + code[: m.start()].count("\n")
+                excerpt = format_code_excerpt(html_lines, ln, secret_res=secret_res)
+                findings.append(SecurityFinding(
+                    id=_fid(f"{srid}-INLINE", f"{base_url}:{ln}"),
+                    rule_id=srid,
+                    category="web",
+                    severity=ssev,
+                    confidence=Confidence.MEDIUM,
+                    title=f"{stitle} (inline <script> #{idx})",
+                    description="Potentially unsafe client-side pattern found in inline HTML script.",
+                    remediation="Replace unsafe DOM/eval APIs with safe alternatives (textContent, strict origins, HTTPS).",
+                    file=base_url,
+                    line=ln,
+                    cwe=scwe,
+                    owasp="A03:2021-Injection",
+                    snippet=excerpt or m.group(0)[:140],
+                    context="web",
+                ))
+        for sec_rule, sec_title, sec_pat in secret_res:
+            m = sec_pat.search(code)
+            if m:
+                ln = base_line + code[: m.start()].count("\n")
+                excerpt = format_code_excerpt(html_lines, ln, redact_line=True, secret_res=secret_res)
+                findings.append(SecurityFinding(
+                    id=_fid(f"{sec_rule}-INLINE", f"{base_url}:{ln}"),
+                    rule_id=f"{sec_rule}-INLINE",
+                    category="web",
+                    severity=Severity.CRITICAL,
+                    confidence=Confidence.HIGH,
+                    title=f"{sec_title} (inline <script> #{idx})",
+                    description="High-confidence credential pattern found in publicly served inline script (redacted).",
+                    remediation="Rotate the exposed credential immediately and move secret handling server-side.",
+                    file=base_url,
+                    line=ln,
+                    cwe="CWE-798",
+                    owasp="A07:2021-Identification and Authentication Failures",
+                    snippet=excerpt or "REDACTED",
+                    context="web",
+                ))
+    return findings, list(dict.fromkeys(gh_hints))[:8]
+
+
 def inspect_same_origin_js_bundles(
     base_url: str,
     script_urls: list[str],
@@ -629,37 +868,41 @@ def inspect_same_origin_js_bundles(
                     snippet=f"sourceMappingURL={sm_hint}", context="web",
                 ))
             sinks_found: list[str] = []
+            txt_lines = txt.splitlines()
             for srid, stitle, ssev, scwe, spat in _JS_SINK_RES:
                 m = spat.search(txt)
                 if m:
                     sinks_found.append(srid)
+                    ln = txt[: m.start()].count("\n") + 1
                     fname = urlparse(js_url).path.rsplit("/", 1)[-1] or js_url
+                    excerpt = format_code_excerpt(txt_lines, ln, secret_res=secret_res)
                     findings.append(SecurityFinding(
                         id=_fid(srid, js_url), rule_id=srid, category="web",
                         severity=ssev, confidence=Confidence.MEDIUM,
                         title=f"{stitle} ({fname})",
-                        description=f"Matched pattern in served JS bundle {js_url}.",
+                        description=f"Matched pattern in served JS bundle {js_url} (line {ln}).",
                         remediation="Audit the flagged bundle call site for untrusted data flow and replace with safe APIs.",
-                        file=js_url, cwe=scwe, owasp="A03:2021-Injection",
-                        snippet=m.group(0)[:140], context="web",
+                        file=js_url, line=ln, cwe=scwe, owasp="A03:2021-Injection",
+                        snippet=excerpt or m.group(0)[:140], context="web",
                     ))
             secrets_hit = 0
             for sec_rule, sec_title, sec_pat in secret_res:
                 m = sec_pat.search(txt)
                 if m:
                     secrets_hit += 1
-                    val = m.group(1).strip()
-                    red = f"{val[:4]}***{val[-2:]} (len={len(val)})" if len(val) > 8 else "***"
+                    ln = txt[: m.start()].count("\n") + 1
+                    excerpt = format_code_excerpt(txt_lines, ln, redact_line=True, secret_res=secret_res)
                     findings.append(SecurityFinding(
                         id=_fid(f"{sec_rule}-JS", js_url), rule_id=f"{sec_rule}-JS", category="web",
                         severity=Severity.CRITICAL, confidence=Confidence.HIGH,
                         title=f"{sec_title} (in JS bundle)",
                         description="High-confidence credential pattern discovered in publicly served JavaScript (redacted).",
                         remediation="Remove the secret from frontend code immediately, move server-side, and rotate the key.",
-                        file=js_url, cwe="CWE-798", owasp="A07:2021-Identification and Authentication Failures",
-                        snippet=f"REDACTED: {red}", context="web",
+                        file=js_url, line=ln, cwe="CWE-798", owasp="A07:2021-Identification and Authentication Failures",
+                        snippet=excerpt or "REDACTED", context="web",
                     ))
             api_paths = sorted(set(_API_PATH_RE.findall(txt)))[:20]
+            gh_hints = _extract_github_hints(txt, limit=6)
             reports.append(JsBundleReport(
                 url=js_url,
                 size_bytes=len(blob),
@@ -667,6 +910,7 @@ def inspect_same_origin_js_bundles(
                 source_map_hint=sm_hint,
                 sinks_found=sinks_found,
                 api_endpoints=api_paths,
+                github_hints=gh_hints,
                 secrets_redacted=secrets_hit,
             ))
     return reports, findings
