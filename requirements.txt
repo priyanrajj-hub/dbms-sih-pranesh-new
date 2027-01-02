@@ -30,7 +30,7 @@ click==8.5.1
     # via
     #   spdx-tools
     #   uvicorn
-cryptography==46.0.7
+cryptography==51.0.1
     # via sbomforge-core
 cyclonedx-python-lib==11.14.0
     # via sbomforge-core

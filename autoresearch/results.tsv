@@ -1,0 +1,3 @@
+exp	commit	status	medium_scan_emit_ms	large_scan_emit_ms	large_cdx_emit_ms	large_valid	description
+exp0	2c3ac10	keep	233.9	1477.3	1305.1	PASS	baseline warmup+3 median (max=1486.6ms) before cyclonedx validate() bypass
+exp1	pending	keep	206.9	1099.5	923.7	PASS	bypass deprecated O(N^2) bom.validate() in emit_cyclonedx JSON path (exact 1.6/1.7 parity; -25.6% total, max=1129.8ms)

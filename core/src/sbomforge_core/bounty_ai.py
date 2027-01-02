@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import json
-import re
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 from pydantic import BaseModel, Field
 
+from sbomforge_core._text import strip_think_tags
 from sbomforge_core.ai_hub import _call_chat_raw, _redact_text
 from sbomforge_core.ai_triage import _extract_json_block
 from sbomforge_core.full_review import FullReviewReport
-
-_THINK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
 
 _NOISE_PATTERNS = (
     "web-no-cache-control",
@@ -331,7 +329,7 @@ def run_weighted_bounty_triage(
                     timeout_sec=timeout_sec,
                     http_client=http_client,
                 )
-                cleaned = _THINK_RE.sub("", raw).strip()
+                cleaned = strip_think_tags(raw)
                 parsed = _extract_json_block(cleaned)
                 seen_mdl: set[str] = set()
                 for row in parsed.get("items") or []:

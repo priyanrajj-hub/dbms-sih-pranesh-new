@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 import httpx
 from pydantic import BaseModel, Field
 
+from sbomforge_core._text import extract_think_tag, strip_think_tags
 from sbomforge_core.ai_hub import _call_chat_raw, _redact_text
 from sbomforge_core.ai_triage import _extract_json_block
 from sbomforge_core.applicability import (
@@ -36,8 +37,6 @@ _NON_REPO_OWNERS = frozenset({
     "webpack", "babel", "moment", "fontawesome", "fortawesome", "axios", "google",
     "microsoft", "mozilla", "w3c", "ietf", "tc39", "github", "mrdoob", "chartjs", "d3",
 })
-
-_THINK_TAG_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
 
 
 class CorrelatedIssue(BaseModel):
@@ -464,9 +463,9 @@ _REVIEW_SYSTEM = (
 
 
 def _strip_think(raw: str) -> tuple[str, str | None]:
-    m = _THINK_TAG_RE.search(raw)
-    reasoning = m.group(1).strip()[:700] if m else None
-    cleaned = _THINK_TAG_RE.sub("", raw).strip()
+    found = extract_think_tag(raw)
+    reasoning = found[:700] if found else None
+    cleaned = strip_think_tags(raw)
     return cleaned, reasoning
 
 

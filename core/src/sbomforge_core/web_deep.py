@@ -16,6 +16,7 @@ import httpx
 from cryptography import x509
 from pydantic import BaseModel, Field
 
+from sbomforge_core._text import format_code_excerpt
 from sbomforge_core.models import Confidence, SecurityFinding, Severity
 from sbomforge_core.vuln.kev_epss import _load_kev_map
 from sbomforge_core.vuln.osv import (
@@ -649,38 +650,6 @@ def check_client_libs_osv(
     except Exception:
         return []
     return findings
-
-
-_EXCERPT_SECRET_HINT_RE = re.compile(
-    r"(?i)(?:api_?key|secret|token|pass(?:word|wd)?|pwd|client_?secret|private_?key|auth_?token)\s*[:=]"
-)
-_EXCERPT_QUOTED_RE = re.compile(r"""(["'])(?:(?=(\\?))\2.){6,}?\1""")
-
-
-def format_code_excerpt(
-    lines: list[str],
-    line_no: int | None,
-    *,
-    radius: int = 2,
-    redact_line: bool = False,
-    secret_res: list[tuple[str, str, re.Pattern[str]]] | None = None,
-) -> str:
-    """Build a redacted line-numbered excerpt without importing ai_hub/web_audit."""
-    if not lines:
-        return ""
-    clamped = min(len(lines), max(1, line_no or 1))
-    lo = max(1, clamped - radius)
-    hi = min(len(lines), clamped + radius)
-    out: list[str] = []
-    for i in range(lo, hi + 1):
-        is_hit = i == clamped
-        txt = lines[i - 1]
-        for _sr, _st, spat in secret_res or []:
-            txt = spat.sub(lambda m: m.group(0).replace(m.group(1), "<REDACTED>"), txt)
-        if (redact_line and is_hit) or _EXCERPT_SECRET_HINT_RE.search(txt):
-            txt = _EXCERPT_QUOTED_RE.sub(lambda m: f"{m.group(1)}<REDACTED>{m.group(1)}", txt)
-        out.append(f"{'>' if is_hit else ' '}{i:4d} | {txt[:180]}")
-    return "\n".join(out)
 
 
 def _extract_github_hints(text: str, *, limit: int = 8) -> list[str]:

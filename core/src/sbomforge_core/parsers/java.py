@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from xml.etree.ElementTree import Element
+from typing import TYPE_CHECKING
 
 from defusedxml import ElementTree as SafeET
+
+if TYPE_CHECKING:
+    from xml.etree.ElementTree import Element
 
 from sbomforge_core.models import (
     CompletenessIssue,

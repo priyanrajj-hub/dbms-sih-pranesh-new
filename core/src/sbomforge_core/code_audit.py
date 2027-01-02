@@ -16,6 +16,8 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, Field
 
+from sbomforge_core._text import format_code_excerpt as _shared_format_excerpt
+from sbomforge_core._text import strip_think_tags
 from sbomforge_core.ai_hub import _call_chat_raw, _redact_text
 from sbomforge_core.ai_triage import _extract_json_block
 from sbomforge_core.deep_ai_audit import _verify_against_lines
@@ -23,7 +25,6 @@ from sbomforge_core.models import SEVERITY_RANK, Severity
 from sbomforge_core.security_scan import run_security_scan
 
 _MAX_CODE_BYTES = 128 * 1024
-_THINK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
 
 _LANG_TO_FILENAME: dict[str, str] = {
     "python": "snippet.py",
@@ -153,19 +154,6 @@ def _detect_language(code: str, filename: str, language: str) -> tuple[str, str]
     return "javascript", "snippet.js"
 
 
-_SECRET_KEY_HINT_RE = re.compile(
-    r"(?i)(?:api_?key|secret|token|pass(?:word|wd)?|pwd|auth|cred(?:ential)?|dsn|private_?key|client_?secret)"
-)
-_QUOTED_VAL_RE = re.compile(r"""(["'])(?:(?=(\\?))\2.){6,}?\1""")
-
-
-def _redact_excerpt_line(line: str, *, force_redact: bool = False) -> str:
-    red = _redact_text(line)
-    if force_redact or _SECRET_KEY_HINT_RE.search(red):
-        red = _QUOTED_VAL_RE.sub(lambda m: f"{m.group(1)}<REDACTED>{m.group(1)}", red)
-    return red[:180]
-
-
 def format_code_excerpt(
     lines: list[str],
     line_no: int | None,
@@ -174,21 +162,13 @@ def format_code_excerpt(
     redact_line: bool = False,
 ) -> str:
     """Build a redacted line-numbered excerpt around a flagged line."""
-    if not lines:
-        return ""
-    if line_no is None or line_no < 1:
-        end = min(len(lines), 5)
-        return "\n".join(f"{i:4d} | {_redact_excerpt_line(lines[i - 1], force_redact=redact_line)}" for i in range(1, end + 1))
-    clamped = min(len(lines), max(1, line_no))
-    lo = max(1, clamped - radius)
-    hi = min(len(lines), clamped + radius)
-    out: list[str] = []
-    for i in range(lo, hi + 1):
-        is_hit = i == clamped
-        marker = ">" if is_hit else " "
-        txt = _redact_excerpt_line(lines[i - 1], force_redact=redact_line and is_hit)
-        out.append(f"{marker}{i:4d} | {txt}")
-    return "\n".join(out)
+    return _shared_format_excerpt(
+        lines,
+        line_no,
+        radius=radius,
+        redact_line=redact_line,
+        extra_redactor=_redact_text,
+    )
 
 
 def _check_syntax_errors(lang: str, fname: str, code: str, lines: list[str]) -> list[CodeFindingItem]:
@@ -346,7 +326,7 @@ def run_code_audit(
                 timeout_sec=timeout_sec,
                 http_client=http_client,
             )
-            cleaned = _THINK_RE.sub("", raw).strip()
+            cleaned = strip_think_tags(raw)
             parsed: dict[str, Any] = _extract_json_block(cleaned)
             models_used.append(model)
             fixed_full_code = str(parsed.get("fixed_full_code") or "")[:12000]

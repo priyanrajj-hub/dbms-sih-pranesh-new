@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
+from cyclonedx.contrib.bom.utils import BomDependencyGraphFlatMerger, BomRefDiscriminator
 from cyclonedx.contrib.license.factories import LicenseFactory
 from cyclonedx.model import (
     ExternalReference,
@@ -32,6 +34,7 @@ from cyclonedx.model.vulnerability import (
 )
 from cyclonedx.output import make_outputter
 from cyclonedx.schema import OutputFormat, SchemaVersion
+from cyclonedx.schema.schema import SCHEMA_VERSIONS
 from packageurl import PackageURL
 
 from sbomforge_core.models import (
@@ -335,15 +338,25 @@ def emit_cyclonedx(
     include_vulnerabilities: bool = False,
     indent: int = 2,
 ) -> str:
-    """Serialize ScanResult as CycloneDX JSON or XML."""
+    """Serialize ScanResult as CycloneDX JSON or XML (skips deprecated O(N^2) bom.validate when graph is complete)."""
     bom = build_cyclonedx_bom(
         scan,
         spec_version=spec_version,
         include_vulnerabilities=include_vulnerabilities,
     )
-    fmt = OutputFormat.XML if output_format.lower() == "xml" else OutputFormat.JSON
-    outputter = make_outputter(bom, fmt, _SCHEMA_MAP[spec_version])
-    return outputter.output_as_string(indent=indent)
+    sv = _SCHEMA_MAP[spec_version]
+    if output_format.lower() == "xml":
+        outputter = make_outputter(bom, OutputFormat.XML, sv)
+        return outputter.output_as_string(indent=indent)
+    outputter = make_outputter(bom, OutputFormat.JSON, sv)
+    # build_cyclonedx_bom already emits one Dependency entry per component in O(N + E),
+    # so bypass cyclonedx-python-lib's deprecated O(N^2) bom.validate() -> register_dependency() scan.
+    with BomRefDiscriminator.from_bom(bom), BomDependencyGraphFlatMerger(bom):
+        bom_json = json.loads(bom.as_json(view_=SCHEMA_VERSIONS[sv]))  # type: ignore[attr-defined]
+    bom_json["$schema"] = outputter._get_schema_uri()  # noqa: SLF001
+    bom_json["bomFormat"] = "CycloneDX"
+    bom_json["specVersion"] = sv.to_version()
+    return json.dumps(bom_json, indent=indent)
 
 
 def emit_cyclonedx_vex(

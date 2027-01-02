@@ -1,6 +1,6 @@
 # SBOMForge Benchmark Report
 
-Generated: `2026-12-29T14:54:32.463199Z` by `scripts/benchmark.py` (`make benchmark`).
+Generated: `2027-01-02T15:24:14.800118Z` by `scripts/benchmark.py` (`make benchmark`).
 
 ## Hardware & Environment
 
@@ -36,9 +36,9 @@ Target: **<2,000 ms** core scan + generation. Vulnerability lookup (OSV.dev), gi
 
 | Project | Components | Core Scan (ms) | CDX Emit (ms) | CDX Validate (ms) | Scan+Emit (ms) | Scan+Emit+Val (ms) | SPDX Emit+Val (ms) | Valid? | Syft (ms) | Syft # |
 |---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
-| Small (uv_project fixture) | 6 | 10.5 | 3.7 | 3.3 | 14.1 | 17.4 | 21.7 | PASS | 1764.2 | 7 |
-| Medium (synthetic 500-pkg uv.lock + package-lock.json) | 501 | 65.3 | 360.7 | 662.8 | 426.0 | 1088.8 | 505.9 | PASS | 1591.7 | 504 |
-| Large (synthetic 2,000-pkg uv.lock + package-lock.json) | 2001 | 251.7 | 1795.8 | 7302.6 | 2047.5 | 9350.1 | 5717.8 | PASS | 9648.6 | 2004 |
+| Small (uv_project fixture) | 6 | 732.2 | 2.5 | 3.1 | 734.7 | 737.8 | 21.3 | PASS | 1831.5 | 7 |
+| Medium (synthetic 500-pkg uv.lock + package-lock.json) | 501 | 746.9 | 188.4 | 532.0 | 935.4 | 1467.3 | 396.6 | PASS | 1604.7 | 504 |
+| Large (synthetic 2,000-pkg uv.lock + package-lock.json) | 2001 | 979.4 | 940.6 | 6248.8 | 1920.0 | 8168.9 | 4406.5 | PASS | 2153.4 | 2004 |
 
 ## Separate Phase Timings (Network / External)
 
